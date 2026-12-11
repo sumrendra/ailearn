@@ -5,8 +5,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard, BookOpen, FileText, MessageCircle, Trophy, Search,
-  Sparkles, ChevronsLeft, Settings, LogIn, ListTree, Mic, GraduationCap, Waypoints,
+  Sparkles, ChevronsLeft, Settings, LogIn, LogOut, ListTree, Mic, GraduationCap, Waypoints,
 } from "lucide-react";
+import { signOut } from "next-auth/react";
 import { ThemeToggle } from "./ThemeToggle";
 
 interface AppSidebarProps {
@@ -374,78 +375,132 @@ function UserCard({
   const name = user.name ?? user.email?.split("@")[0] ?? "User";
   const initial = name.charAt(0).toUpperCase();
 
+  const handleSignOut = () => {
+    void signOut({ callbackUrl: "/login" });
+  };
+
   return (
     <div
       style={{
         display: "flex",
+        flexDirection: collapsed ? "column" : "row",
         alignItems: "center",
-        gap: 10,
+        gap: collapsed ? 8 : 10,
         padding: collapsed ? 0 : "4px",
         justifyContent: collapsed ? "center" : "flex-start",
       }}
     >
       <div
         style={{
-          width: collapsed ? 36 : 34,
-          height: collapsed ? 36 : 34,
-          borderRadius: 999,
-          background: "linear-gradient(135deg, var(--accent-hover), var(--accent))",
-          color: "var(--text-on-accent)",
           display: "flex",
           alignItems: "center",
-          justifyContent: "center",
-          fontSize: 13,
-          fontWeight: 700,
-          flexShrink: 0,
-          boxShadow: `0 2px 8px color-mix(in srgb, var(--accent) 40%, transparent)`,
+          gap: 10,
+          flex: collapsed ? undefined : 1,
+          minWidth: 0,
+          justifyContent: collapsed ? "center" : "flex-start",
         }}
       >
-        {user.image ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={user.image}
-            alt={name}
-            style={{ width: "100%", height: "100%", borderRadius: "50%" }}
-          />
-        ) : initial}
-      </div>
-      {!collapsed && (
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div
-            style={{
-              fontSize: 13,
-              fontWeight: 600,
-              color: "var(--text-primary)",
-              whiteSpace: "nowrap",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-            }}
-          >
-            {name}
-          </div>
-          <div
-            style={{
-              fontSize: 11,
-              color: "var(--text-tertiary)",
-              display: "flex",
-              gap: 8,
-              alignItems: "baseline",
-              fontFamily: "var(--font-mono)",
-              fontVariantNumeric: "tabular-nums",
-            }}
-          >
-            <span className="mono-overline" style={{ fontSize: 9.5, color: "var(--text-tertiary)" }}>
-              Lv
-            </span>
-            <span>{user.level ?? 1}</span>
-            <span style={{ color: "var(--text-muted)" }}>·</span>
-            <span>{(user.xp ?? 0).toLocaleString()}</span>
-            <span className="mono-overline" style={{ fontSize: 9.5, color: "var(--text-tertiary)" }}>
-              XP
-            </span>
-          </div>
+        <div
+          style={{
+            width: collapsed ? 36 : 34,
+            height: collapsed ? 36 : 34,
+            borderRadius: 999,
+            background: "linear-gradient(135deg, var(--accent-hover), var(--accent))",
+            color: "var(--text-on-accent)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: 13,
+            fontWeight: 700,
+            flexShrink: 0,
+            boxShadow: `0 2px 8px color-mix(in srgb, var(--accent) 40%, transparent)`,
+          }}
+        >
+          {user.image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={user.image}
+              alt={name}
+              style={{ width: "100%", height: "100%", borderRadius: "50%" }}
+            />
+          ) : initial}
         </div>
-      )}
+        {!collapsed && (
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div
+              style={{
+                fontSize: 13,
+                fontWeight: 600,
+                color: "var(--text-primary)",
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {name}
+            </div>
+            <div
+              style={{
+                fontSize: 11,
+                color: "var(--text-tertiary)",
+                display: "flex",
+                gap: 8,
+                alignItems: "baseline",
+                fontFamily: "var(--font-mono)",
+                fontVariantNumeric: "tabular-nums",
+              }}
+            >
+              <span className="mono-overline" style={{ fontSize: 9.5, color: "var(--text-tertiary)" }}>
+                Lv
+              </span>
+              <span>{user.level ?? 1}</span>
+              <span style={{ color: "var(--text-muted)" }}>·</span>
+              <span>{(user.xp ?? 0).toLocaleString()}</span>
+              <span className="mono-overline" style={{ fontSize: 9.5, color: "var(--text-tertiary)" }}>
+                XP
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={handleSignOut}
+        aria-label="Log out"
+        title="Log out"
+        style={{
+          width: collapsed ? 36 : 32,
+          height: 32,
+          flexShrink: 0,
+          borderRadius: 8,
+          border: "1px solid var(--border-subtle)",
+          background: "var(--bg-sunken)",
+          color: "var(--text-tertiary)",
+          cursor: "pointer",
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 6,
+          padding: collapsed ? 0 : "0 10px",
+          fontSize: 12,
+          fontWeight: 500,
+          fontFamily: "var(--font-sans)",
+          transition: `background 0.18s ${EASE}, color 0.18s ${EASE}, border-color 0.18s ${EASE}`,
+        }}
+        onMouseEnter={(e) => {
+          (e.currentTarget as HTMLButtonElement).style.background = "var(--bg-overlay)";
+          (e.currentTarget as HTMLButtonElement).style.color = "var(--text-secondary)";
+          (e.currentTarget as HTMLButtonElement).style.borderColor = "var(--border-default)";
+        }}
+        onMouseLeave={(e) => {
+          (e.currentTarget as HTMLButtonElement).style.background = "var(--bg-sunken)";
+          (e.currentTarget as HTMLButtonElement).style.color = "var(--text-tertiary)";
+          (e.currentTarget as HTMLButtonElement).style.borderColor = "var(--border-subtle)";
+        }}
+      >
+        <LogOut size={14} strokeWidth={2} />
+        {!collapsed && <span>Log out</span>}
+      </button>
     </div>
   );
 }

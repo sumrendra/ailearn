@@ -1,56 +1,83 @@
-import NextAuth from "next-auth";
+import NextAuth, { type NextAuthConfig } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
+import { headers } from "next/headers";
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
-  adapter: PrismaAdapter(prisma),
-  session: { strategy: "jwt" },
-  secret: process.env.NEXTAUTH_SECRET ?? "dev-secret-change-in-production",
-  pages: {
-    signIn: "/login",
-    error: "/login",
-  },
-  providers: [
-    Credentials({
-      name: "credentials",
-      credentials: {
-        email: { label: "Email", type: "email" },
-        password: { label: "Password", type: "password" },
-      },
-      async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) return null;
+/**
+ * Auth.js derives `useSecureCookies` from the request URL. With NEXTAUTH_URL set
+ * to the public HTTPS site, reqWithEnvURL() makes every auth action look HTTPS,
+ * so cookies get `Secure` even when the browser is on http://LAN:3080 — the
+ * browser then drops CSRF + session cookies and login appears to succeed client-side
+ * while the server never sees a session.
+ */
+function resolveSecureCookies(h: Headers): boolean {
+  const forwarded = h.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  if (forwarded) return forwarded === "https";
 
-        const user = await prisma.user.findUnique({
-          where: { email: credentials.email as string },
-        });
+  const host = (h.get("x-forwarded-host") ?? h.get("host") ?? "").toLowerCase();
+  if (host.includes("ailearn.sumrendra.com")) return true;
 
-        if (!user || !user.password) return null;
+  return false;
+}
 
-        const valid = await bcrypt.compare(
-          credentials.password as string,
-          user.password,
-        );
-        if (!valid) return null;
-
-        return {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          image: user.image,
-        };
-      },
-    }),
-  ],
-  callbacks: {
-    async jwt({ token, user }) {
-      if (user) token.id = user.id;
-      return token;
+function buildConfig(useSecureCookies: boolean): NextAuthConfig {
+  return {
+    adapter: PrismaAdapter(prisma),
+    session: { strategy: "jwt" },
+    secret: process.env.NEXTAUTH_SECRET ?? "dev-secret-change-in-production",
+    useSecureCookies,
+    pages: {
+      signIn: "/login",
+      error: "/login",
     },
-    async session({ session, token }) {
-      if (token?.id) session.user.id = token.id as string;
-      return session;
+    providers: [
+      Credentials({
+        name: "credentials",
+        credentials: {
+          email: { label: "Email", type: "email" },
+          password: { label: "Password", type: "password" },
+        },
+        async authorize(credentials) {
+          if (!credentials?.email || !credentials?.password) return null;
+
+          const email = String(credentials.email).trim().toLowerCase();
+          const user = await prisma.user.findFirst({
+            where: { email: { equals: email, mode: "insensitive" } },
+          });
+
+          if (!user || !user.password) return null;
+
+          const valid = await bcrypt.compare(
+            credentials.password as string,
+            user.password,
+          );
+          if (!valid) return null;
+
+          return {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            image: user.image,
+          };
+        },
+      }),
+    ],
+    callbacks: {
+      async jwt({ token, user }) {
+        if (user) token.id = user.id;
+        return token;
+      },
+      async session({ session, token }) {
+        if (token?.id) session.user.id = token.id as string;
+        return session;
+      },
     },
-  },
+  };
+}
+
+export const { handlers, auth, signIn, signOut } = NextAuth(async (req) => {
+  const h = req?.headers ?? (await headers());
+  return buildConfig(resolveSecureCookies(h));
 });

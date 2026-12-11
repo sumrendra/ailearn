@@ -302,7 +302,7 @@ TCF features use **Gemini directly** (not the shared fallback chain) for TTS, wr
 - **Adapter:** `PrismaAdapter` — supports future OAuth but none configured
 - **Sign-up:** Separate `POST /api/auth/signup` then manual login
 
-Environment: `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `AUTH_TRUST_HOST=true` in Docker.
+Environment: `NEXTAUTH_SECRET`, `NEXTAUTH_URL` (public HTTPS URL in production), `AUTH_TRUST_HOST=true` in Docker. Auth sets `useSecureCookies` from the incoming request (`x-forwarded-proto` / host), not only from `NEXTAUTH_URL`, so LAN HTTP (`http://host:3080`) and Cloudflare HTTPS both keep sessions.
 
 ---
 

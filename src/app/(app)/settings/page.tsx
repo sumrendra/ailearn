@@ -2,15 +2,95 @@
 
 import { Topbar } from "@/components/layout/Topbar";
 import { useTheme } from "@/components/layout/ThemeProvider";
-import { Sun, Moon, Monitor } from "lucide-react";
+import { Sun, Moon, LogOut } from "lucide-react";
+import { signOut, useSession } from "next-auth/react";
+import Link from "next/link";
 
 export default function SettingsPage() {
   const { theme, toggle } = useTheme();
+  const { data: session, status } = useSession();
+  const isLoggedIn = status === "authenticated" && !!session?.user;
 
   return (
     <>
       <Topbar title="Settings" subtitle="App preferences and configuration" />
       <div style={{ padding: "24px", maxWidth: 620, width: "100%" }}>
+
+        {/* Account */}
+        <div style={{
+          background: "var(--bg-card)", borderRadius: "var(--radius-lg)",
+          border: "1px solid var(--border-subtle)", overflow: "hidden",
+          boxShadow: "var(--shadow-sm)", marginBottom: 20,
+        }}>
+          <div style={{ padding: "20px 24px", borderBottom: "1px solid var(--border-subtle)" }}>
+            <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)", marginBottom: 2 }}>Account</div>
+            <div style={{ fontSize: 13, color: "var(--text-tertiary)" }}>
+              {isLoggedIn ? "Signed in and syncing progress to your account" : "Sign in to save progress across devices"}
+            </div>
+          </div>
+          <div style={{ padding: "20px 24px", display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
+            {isLoggedIn ? (
+              <>
+                <div style={{ flex: 1, minWidth: 160, fontSize: 13, color: "var(--text-secondary)" }}>
+                  {session.user.email ?? session.user.name}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void signOut({ callbackUrl: "/login" })}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "10px 16px",
+                    borderRadius: "var(--radius-md)",
+                    border: "1px solid var(--border-default)",
+                    background: "var(--bg-secondary)",
+                    color: "var(--text-primary)",
+                    fontSize: 13,
+                    fontWeight: 500,
+                    cursor: "pointer",
+                  }}
+                >
+                  <LogOut size={16} />
+                  Log out
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  style={{
+                    display: "inline-flex",
+                    padding: "10px 16px",
+                    borderRadius: "var(--radius-md)",
+                    background: "var(--accent)",
+                    color: "var(--text-on-accent)",
+                    fontSize: 13,
+                    fontWeight: 600,
+                    textDecoration: "none",
+                  }}
+                >
+                  Sign in
+                </Link>
+                <Link
+                  href="/signup"
+                  style={{
+                    display: "inline-flex",
+                    padding: "10px 16px",
+                    borderRadius: "var(--radius-md)",
+                    border: "1px solid var(--border-default)",
+                    color: "var(--text-secondary)",
+                    fontSize: 13,
+                    fontWeight: 500,
+                    textDecoration: "none",
+                  }}
+                >
+                  Create account
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
 
         {/* Appearance */}
         <div style={{
