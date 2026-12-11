@@ -6,18 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
-    "upload:tcf-audio": "tsx scripts/upload-tcf-audio.mts",
-    "upload:tcf-audio:server": "bash scripts/upload-tcf-audio-server.sh",
-    "generate:tcf-audio": "tsx scripts/generate-tcf-audio.mts",
-    "tcf:new-paper": "tsx scripts/tcf/new-paper.mts",
-    "tcf:verify-mcq": "tsx scripts/tcf/verify-mcq-bias.mts",
-    "tcf:verify-scoring": "tsx scripts/tcf/verify-scoring.mts",
-    "tcf:verify-draw": "tsx scripts/tcf/verify-exam-draw.mts",
-    "tcf:vocab-gap": "tsx scripts/report-vocab-gap.mts",
-    "tcf:mine-vocab": "tsx scripts/mine-tcf-mock-vocab.mts",
-    "tcf:build-batch3": "tsx scripts/build-batch3-lexique.mts",
-    "tcf:gen-practice-translations": "tsx scripts/generate-practice-translations.mts"
+    "lint": "eslint"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.97.1",

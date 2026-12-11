@@ -2,6 +2,13 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // TCF Canada moved to its own app (tcf.sumrendra.com) — keep old bookmarks working.
+  async redirects() {
+    return [
+      { source: "/tcf", destination: "https://tcf.sumrendra.com", permanent: true },
+      { source: "/tcf/:path*", destination: "https://tcf.sumrendra.com/:path*", permanent: true },
+    ];
+  },
   // These packages are pure ESM and must be transpiled by Next.js
   transpilePackages: [
     "react-markdown",

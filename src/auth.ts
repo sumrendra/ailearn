@@ -22,12 +22,37 @@ function resolveSecureCookies(h: Headers): boolean {
   return false;
 }
 
+/**
+ * Shared login with TCF Canada (tcf.sumrendra.com): when AUTH_COOKIE_DOMAIN is set
+ * (e.g. ".sumrendra.com") the session cookie is scoped to the parent domain. Both apps
+ * must use the same NEXTAUTH_SECRET and cookie name — Auth.js salts the JWT with it.
+ * Only applied over HTTPS; LAN/http access keeps the default host-only cookie.
+ */
+const COOKIE_DOMAIN = process.env.AUTH_COOKIE_DOMAIN || undefined;
+
 function buildConfig(useSecureCookies: boolean): NextAuthConfig {
+  const shareCookie = Boolean(COOKIE_DOMAIN) && useSecureCookies;
   return {
     adapter: PrismaAdapter(prisma),
     session: { strategy: "jwt" },
     secret: process.env.NEXTAUTH_SECRET ?? "dev-secret-change-in-production",
     useSecureCookies,
+    ...(shareCookie
+      ? {
+          cookies: {
+            sessionToken: {
+              name: "__Secure-authjs.session-token",
+              options: {
+                httpOnly: true,
+                sameSite: "lax" as const,
+                path: "/",
+                secure: true,
+                domain: COOKIE_DOMAIN,
+              },
+            },
+          },
+        }
+      : {}),
     pages: {
       signIn: "/login",
       error: "/login",

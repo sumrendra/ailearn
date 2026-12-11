@@ -30,7 +30,7 @@ const NAV_ITEMS = [
   { href: "/quiz",      Icon: Trophy,          label: "Quizzes",    shortcut: "G Q" },
   { href: "/tutor",     Icon: MessageCircle,   label: "Tutor",      shortcut: "G T" },
   { href: "/interview", Icon: Mic,             label: "Interview",  shortcut: "G I" },
-  { href: "/tcf",       Icon: GraduationCap,  label: "TCF Canada", shortcut: "G X" },
+  { href: "https://tcf.sumrendra.com", Icon: GraduationCap, label: "TCF Canada", shortcut: "G X", external: true },
 ];
 
 const STORAGE_KEY = "ailearn-sidebar-collapsed";

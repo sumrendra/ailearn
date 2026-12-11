@@ -2,7 +2,7 @@
  * Course Atlas graph model.
  *
  * Builds the serializable node/link payload for the /map knowledge graph from
- * the static curriculum (paths + lessons + TCF module) and per-user progress.
+ * the static curriculum (paths + lessons) and per-user progress.
  * Pure module: no React, safe in server components. Layout, physics, and
  * rendering live client-side in `src/components/map/`.
  */
@@ -71,36 +71,6 @@ const PATH_BRIDGES: Array<[string, string]> = [
   ["microservices-architecture", "system-design"],
   ["java-advanced", "system-design"],
   ["french-fundamentals", "french-advanced"],
-];
-
-const TCF_HUB_ID = "tcf";
-const TCF_COLOR = "#c2367f";
-
-const TCF_MODULES: Array<{ id: string; label: string; url: string; description: string }> = [
-  {
-    id: "tcf-listening",
-    label: "Listening",
-    url: "/tcf/listening",
-    description: "Compréhension orale — 39 questions with native-speed audio, practice or exam draw.",
-  },
-  {
-    id: "tcf-reading",
-    label: "Reading",
-    url: "/tcf/reading",
-    description: "Compréhension écrite — passages and MCQ across CEFR levels A1 to C2.",
-  },
-  {
-    id: "tcf-writing",
-    label: "Writing",
-    url: "/tcf/writing",
-    description: "Expression écrite — three tasks scored by AI against the official FEI rubric.",
-  },
-  {
-    id: "tcf-speaking",
-    label: "Speaking",
-    url: "/tcf/speaking",
-    description: "Expression orale — record responses, get multimodal AI evaluation.",
-  },
 ];
 
 function lessonRadius(mins: number | undefined): number {
@@ -175,38 +145,6 @@ export function buildAtlasGraph(progress: Record<string, LessonStatus>): AtlasGr
   const pathIds = new Set(paths.map((p) => p.slug));
   for (const [a, b] of PATH_BRIDGES) {
     if (pathIds.has(a) && pathIds.has(b)) links.push({ source: a, target: b, kind: "bridge" });
-  }
-
-  // TCF Canada cluster — exam simulator, separate from the french-advanced path
-  nodes.push({
-    id: TCF_HUB_ID,
-    kind: "hub",
-    label: "TCF Canada",
-    sub: "Exam simulator · 4 modules",
-    description:
-      "Full TCF Canada mock exam — listening, reading, writing, and speaking with difficulty-weighted scoring and NCLC readiness verdicts.",
-    url: "/tcf",
-    color: TCF_COLOR,
-    r: 14,
-    status: "NOT_STARTED",
-  });
-  for (const mod of TCF_MODULES) {
-    nodes.push({
-      id: mod.id,
-      kind: "module",
-      label: mod.label,
-      sub: "TCF Canada",
-      description: mod.description,
-      url: mod.url,
-      color: TCF_COLOR,
-      parent: TCF_HUB_ID,
-      r: 7.5,
-      status: "NOT_STARTED",
-    });
-    links.push({ source: TCF_HUB_ID, target: mod.id, kind: "spoke" });
-  }
-  if (pathIds.has("french-advanced")) {
-    links.push({ source: "french-advanced", target: TCF_HUB_ID, kind: "bridge" });
   }
 
   return {

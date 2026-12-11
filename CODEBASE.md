@@ -12,7 +12,7 @@
 
 - **Static curriculum in code** — 14 learning paths, ~92 lessons, flashcards, quizzes, achievements
 - **Per-user state in PostgreSQL** — progress, XP, notes (schema only), flashcard reviews (schema only), interview/chat sessions (schema only)
-- **AI-powered features** — tutor chat, mock interviews, adaptive quiz generation, TCF Canada writing/speaking evaluation
+- **AI-powered features** — tutor chat, mock interviews, adaptive quiz generation
 - **Rich interactive lesson blocks** — SQL playgrounds (PGlite), Excel (HyperFormula), French TTS, Java visualizers, AI diagrams
 
 The app runs as a **Next.js App Router** site, deployable via **Docker** (standalone output) against an external PostgreSQL instance (often with pgvector on the host).
@@ -53,7 +53,7 @@ As of migration `20260524060101_content_out_of_db`:
 | Flashcard definitions | `LessonProgress` (keyed by `lessonSlug`) |
 | Static quiz questions | `FlashcardReview` (keyed by `cardKey`) — **schema only, no API yet** |
 | Achievements catalog | `QuizAttempt`, `QuizAttemptQuestion` — **schema only, no API yet** |
-| TCF papers (listening/reading/writing/speaking) | `Note` — **schema only, UI stub** |
+| | `Note` — **schema only, UI stub** |
 | | `UserAchievement` — **schema only, no unlock logic** |
 | | `InterviewSession`, `ChatSession` — **schema only, no persistence** |
 
@@ -177,11 +177,7 @@ Server component that loads session, user XP/streak, all paths for CommandPalett
 | `/quiz/generate` | AI-generated quiz session |
 | `/tutor` | AI tutor chat |
 | `/interview` | Mock AI interview |
-| `/tcf` | TCF Canada hub |
-| `/tcf/listening` | Listening practice (fixed paper) or exam mode (randomized draw) |
-| `/tcf/reading` | Reading practice (fixed paper) or exam mode (randomized draw) |
-| `/tcf/writing` | Writing tasks + AI eval |
-| `/tcf/speaking` | Speaking tasks + audio AI eval |
+| `/tcf/*` | **Moved** — permanent redirect to https://tcf.sumrendra.com (see §12) |
 | `/settings` | User settings |
 | `/notes` | **Stub** — "coming soon" |
 | `/challenge` | **Stub** — daily challenge disabled post-migration |
@@ -210,11 +206,6 @@ Server component that loads session, user XP/streak, all paths for CommandPalett
 | `/api/tutor/chat` | POST | — | Non-streaming tutor (uses `generateAIChat`) |
 | `/api/interview/chat` | POST | — | Non-streaming interviewer |
 | `/api/quiz/generate` | POST | — | AI quiz JSON generation |
-| `/api/tcf/listening/audio/[paper]/[question]` | GET | — | Serve pre-generated listening MP3 from volume |
-| `/api/tcf/listening/audio/status` | GET | — | Audio readiness count per paper |
-| `/api/tcf/tts` | POST | — | Legacy on-demand Gemini TTS fallback |
-| `/api/tcf/writing` | POST | — | AI writing evaluation (French) |
-| `/api/tcf/speaking` | POST | — | Audio → Gemini multimodal eval |
 
 **Not implemented (but schema exists):**
 
@@ -290,8 +281,6 @@ Lessons are markdown strings in content files. `LessonViewer` uses `react-markdo
 - Interview: `gemini-3.1-flash-lite` / `deepseek-v4-flash:free` / `claude-3-5-sonnet-latest`
 - Quiz: `gemini-3.5-flash` / `deepseek-v4-flash:free` / `claude-3-5-haiku-latest`
 
-TCF features use **Gemini directly** (not the shared fallback chain) for TTS, writing, and speaking eval.
-
 ---
 
 ## 10. Authentication
@@ -326,105 +315,17 @@ Environment: `NEXTAUTH_SECRET`, `NEXTAUTH_URL` (public HTTPS URL in production),
 
 ---
 
-## 12. TCF Canada module
+## 12. TCF Canada — moved out
 
-Separate from the `french-advanced` learning path — dedicated exam simulator.
+TCF Canada was split into its own app on 2026-12-12: **https://tcf.sumrendra.com** (repo `sumrendra/tcf-canada`,
+local folder `~/Documents/Claude/Projects/TCF`, container `tcf-app` on port 3081, database `tcf`).
 
-- **Content:** `src/lib/content/tcf-*.ts` — listening, reading, writing, speaking per paper (`tcf-papers.ts` central registry, `PAPER_COUNT` papers)
-- **Hub:** `/tcf` with CLB/NCLC reference table
-- **Listening:** Pre-generated Edge TTS MP3 on server volume; served via `/api/tcf/listening/audio/[paper]/[question]` (metadata in `AudioAsset` table)
-- **Reading:** Passages + MCQ from content lib
-- **Writing:** `/api/tcf/writing` — AI scores against the FEI rubric; task 3 is the compare-two-viewpoints task
-- **Speaking:** Records audio in browser → base64 → `/api/tcf/speaking` → Gemini multimodal JSON eval
-
-### Exam fidelity
-
-The mock exists to predict the official result, so three pieces deliberately
-mirror FEI behaviour rather than being convenient:
-
-| Concern | Module | Behaviour |
-|---------|--------|-----------|
-| Scoring | `tcf-program/scoring.ts` | Difficulty-weighted 0–699 barème. Q1–10 carry ~9% of the scale, Q20–39 ~71%; band weights sum to exactly 699. A flat `correct/39` overstates candidates who only clear the easy third. |
-| Verdict | `tcf-program/readiness.ts` | Effective NCLC is the **lowest** section (IRCC rule), never an average. Each skill has a safety margin above the band floor, so a score exactly on the threshold reports `borderline`, not `ready`. |
-| Item selection | `tcf-program/exam-draw.ts` | Exam mode draws 39 items from the whole pooled bank, stratified so each slot keeps the CEFR level its scoring band assumes, seeded so a sitting survives reloads. Practice mode serves a fixed paper for review. |
-
-Because a drawn sitting spans several source papers, listening resolves audio
-per item (`sourcePaper` / `sourceQuestionIndex`) and the readiness endpoint takes
-`?papers=1,2,3`.
-
-```bash
-npm run tcf:verify-scoring   # scale integrity, weighting, NCLC boundary, verdicts
-npm run tcf:verify-draw      # composition, uniqueness, ordering, determinism
-npm run tcf:verify-mcq       # option-length and position bias vs official samples
-```
-
-MCQ options are normalised at load (`tcf-program/normalize-mcq.ts`) so no surface
-heuristic — longest option, always B — beats reading the question.
-
-French fundamentals lessons use **browser SpeechSynthesis** (`french-tts.ts`), not the listening audio API.
-
-### Listening audio (volume + PostgreSQL metadata)
-
-| Layer | Location |
-|-------|----------|
-| MP3 files | Server volume mounted at `/data/audio` (e.g. `/home/sumrendra/ailearn-audio` on labz-server) |
-| Metadata | PostgreSQL `AudioAsset` (`namespace=tcf-listening`, `storagePath`, `contentHash`) |
-| Local generate | `data/tcf-audio/p{N}/q{NN}.mp3` (gitignored) |
-
-```bash
-npm run generate:tcf-audio              # Edge TTS → data/tcf-audio/ (all papers)
-npm run generate:tcf-audio -- --paper=1   # single paper
-npm run upload:tcf-audio:server           # rsync MP3s + register metadata on labz-server
-```
-
-**Production env:** `AUDIO_ROOT=/data/audio`. Portainer bind mount: `/home/sumrendra/ailearn-audio:/data/audio:ro`
-
-**Do not** use auto-migrate entrypoint on deploy — apply migrations via SSH script only.
-
-### Adding a new TCF paper (all 4 modules)
-
-One command generates listening, reading, writing, and speaking content, then audio + server upload:
-
-```bash
-# Generate manifest JSON only (review before emit)
-npm run tcf:new-paper -- --paper=6 --theme="Immigration au Canada" --dry-run
-
-# After editing content/tcf/manifests/paper-06.json if needed
-npm run tcf:new-paper -- --paper=6 --from-manifest
-
-# Full pipeline (Gemini text → TS files → Edge TTS → server upload)
-npm run tcf:new-paper -- --paper=6 --theme="Immigration au Canada"
-```
-
-Pipeline scripts live in `scripts/tcf/`:
-
-| Script | Role |
-|--------|------|
-| `generate-content.mts` | Gemini → manifest JSON |
-| `validate-manifest.mts` | Schema + level-band checks |
-| `emit-typescript.mts` | Manifest → `src/lib/content/tcf-*-pN.ts` |
-| `register-paper.mts` | Updates `tcf-papers.ts` |
-| `new-paper.mts` | Orchestrator |
-
-Requires `GEMINI_API_KEY` for text generation; listening TTS uses free Edge TTS (no API key).
-
-Papers may also be hand-authored, which is preferred when distractor quality
-matters: generated options tend to make the correct answer the longest and most
-detailed, which `normalize-mcq.ts` can only partly repair. Paper 6 was written by
-hand. A hand-authored paper still needs registering and audio:
-
-```bash
-# after adding src/lib/content/tcf-{listening,reading,writing,speaking}-pN.ts
-# and referencing them in tcf-papers.ts (+ PAPER_COUNT)
-npm run generate:tcf-audio -- --paper=N   # Edge TTS → data/tcf-audio/pN/
-npm run upload:tcf-audio:server -- --paper=N
-```
-
-`scripts/generate-tcf-audio.mts`, `scripts/upload-tcf-audio.mts` and
-`scripts/upload-tcf-audio-server.sh` each list the listening papers explicitly —
-add the new one to all three.
-
----
+What stays here:
+- `/tcf` and `/tcf/*` permanently redirect to the new site (`next.config.ts`); the sidebar entry is an external link.
+- The `french-fundamentals` / `french-advanced` paths redirect to the TCF site (`learn/[slug]/page.tsx`).
+- **Shared login:** set `AUTH_COOKIE_DOMAIN=.sumrendra.com` on this stack (same `NEXTAUTH_SECRET` as TCF) so one sign-in works on
+  both sites. Accounts are created here; TCF mirrors users (same ids) on first visit. Users must sign in once after enabling it.
+- Migration `20261212010000_drop_tcf` drops the TCF tables from the `ailearn` DB (apply by hand, after verifying TCF).
 
 ## 13. UI / design system
 
@@ -470,7 +371,7 @@ docker compose exec app npx prisma migrate deploy  # production container
 | `DATABASE_URL` | Yes | PostgreSQL connection string |
 | `NEXTAUTH_SECRET` | Yes | JWT signing |
 | `NEXTAUTH_URL` | Yes | Auth callback base URL |
-| `GEMINI_API_KEY` | For AI + TCF | Primary AI provider; TCF TTS/speaking |
+| `GEMINI_API_KEY` | For AI | Primary AI provider |
 | `OPENROUTER_KEY` | Optional | AI fallback |
 | `ANTHROPIC_API_KEY` | Optional | AI tertiary fallback |
 | `AUTH_TRUST_HOST` | Docker | Set to `"true"` in compose |

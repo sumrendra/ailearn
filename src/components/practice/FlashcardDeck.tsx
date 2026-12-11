@@ -58,50 +58,18 @@ function usePrefersReducedMotion() {
 
 interface Props {
   lessonSlug?: string;
-  themeId?: string;
-  bandId?: string;
-  packId?: string;
-  coreTopicId?: string;
-  cardKeys?: string;
   deckName?: string;
-  /** Load `/api/flashcards/study-queue` — core path daily new + review mix */
-  studySession?: boolean;
 }
-
-type StudySessionMeta = {
-  newInSession: number;
-  reviewInSession: number;
-  newDailyCap: number;
-  reviewCap: number;
-  remainingNew: number;
-  remainingDueReview: number;
-  breakdown: {
-    total: number;
-    new: number;
-    dueReview: number;
-    learning: number;
-    mastered: number;
-    newIntroducedToday: number;
-    newRemainingToday: number;
-    newDailyCap: number;
-  };
-};
 
 export function FlashcardDeck({
   lessonSlug,
-  themeId,
-  bandId,
-  packId,
-  coreTopicId,
-  cardKeys,
   deckName = "All flashcards",
-  studySession = false,
 }: Props) {
   type DeckState =
     | { status: "loading" }
     | { status: "error"; message: string }
     | { status: "unauthorized" }
-    | { status: "ready"; cards: Card[]; cardPhases?: ("new" | "review")[]; meta?: StudySessionMeta };
+    | { status: "ready"; cards: Card[] };
 
   const [deck, setDeck] = useState<DeckState>({ status: "loading" });
   const [idx, setIdx] = useState(0);
@@ -111,7 +79,7 @@ export function FlashcardDeck({
   const [streak, setStreak] = useState(0); // consecutive Good/Easy in this session
   const [showEnHint, setShowEnHint] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [ratingBusy, setRatingBusy] = useState(false);
+  const ratingBusy = false;
 
   const reducedMotion = usePrefersReducedMotion();
   const cardRef = useRef<HTMLDivElement>(null);
@@ -124,34 +92,8 @@ export function FlashcardDeck({
 
     const load = async () => {
       try {
-        if (studySession) {
-          const res = await fetch("/api/flashcards/study-queue");
-          if (cancelled) return;
-          if (res.status === 401) {
-            setDeck({ status: "unauthorized" });
-            return;
-          }
-          if (!res.ok) {
-            setDeck({ status: "error", message: "Couldn't load today's study queue. Refresh to try again." });
-            return;
-          }
-          const data = await res.json();
-          setDeck({
-            status: "ready",
-            cards: data.cards ?? [],
-            cardPhases: data.cardPhases ?? [],
-            meta: data.meta,
-          });
-          return;
-        }
-
         const params = new URLSearchParams();
         if (lessonSlug) params.set("lesson", lessonSlug);
-        if (themeId) params.set("theme", themeId);
-        if (bandId) params.set("band", bandId);
-        if (packId) params.set("pack", packId);
-        if (coreTopicId) params.set("coreTopic", coreTopicId);
-        if (cardKeys) params.set("keys", cardKeys);
         const url = params.size ? `/api/flashcards?${params}` : "/api/flashcards";
 
         const res = await fetch(url);
@@ -173,17 +115,14 @@ export function FlashcardDeck({
     return () => {
       cancelled = true;
     };
-  }, [lessonSlug, themeId, bandId, packId, coreTopicId, cardKeys, studySession]);
+  }, [lessonSlug]);
 
   const loading = deck.status === "loading";
   const error = deck.status === "error" ? deck.message : null;
   const unauthorized = deck.status === "unauthorized";
   const cards = deck.status === "ready" ? deck.cards : [];
-  const cardPhases = deck.status === "ready" ? deck.cardPhases : undefined;
-  const sessionMeta = deck.status === "ready" ? deck.meta : undefined;
 
   const card = cards[idx];
-  const cardPhase = cardPhases?.[idx];
 
   const rate = useCallback(
     async (rating: Rating) => {
@@ -202,34 +141,7 @@ export function FlashcardDeck({
         }),
       };
 
-      if (studySession) {
-        setRatingBusy(true);
-        setSaveError(null);
-        try {
-          const res = await fetch("/api/flashcards/review", payload);
-          if (!res.ok) {
-            const data = (await res.json().catch(() => ({}))) as { error?: string };
-            setSaveError(data.error ?? "Couldn't save progress. Try again.");
-            setStats((prev) => ({
-              ...prev,
-              [rating.toLowerCase()]: Math.max(0, prev[rating.toLowerCase() as keyof typeof prev] - 1),
-            }));
-            setStreak((s) => (rating === "Good" || rating === "Easy" ? Math.max(0, s - 1) : s));
-            return;
-          }
-        } catch {
-          setSaveError("Network error — progress not saved.");
-          setStats((prev) => ({
-            ...prev,
-            [rating.toLowerCase()]: Math.max(0, prev[rating.toLowerCase() as keyof typeof prev] - 1),
-          }));
-          return;
-        } finally {
-          setRatingBusy(false);
-        }
-      } else {
-        void fetch("/api/flashcards/review", payload).catch(() => {});
-      }
+      void fetch("/api/flashcards/review", payload).catch(() => {});
 
       if (idx >= cards.length - 1) {
         setDone(true);
@@ -239,7 +151,7 @@ export function FlashcardDeck({
         setShowEnHint(false);
       }
     },
-    [idx, cards, studySession],
+    [idx, cards],
   );
 
   const reset = useCallback(() => {
@@ -249,25 +161,7 @@ export function FlashcardDeck({
     setStats({ again: 0, hard: 0, good: 0, easy: 0 });
     setStreak(0);
     setSaveError(null);
-    if (studySession) {
-      setDeck({ status: "loading" });
-      void fetch("/api/flashcards/study-queue")
-        .then(async (res) => {
-          if (res.status === 401) {
-            setDeck({ status: "unauthorized" });
-            return;
-          }
-          const data = await res.json();
-          setDeck({
-            status: "ready",
-            cards: data.cards ?? [],
-            cardPhases: data.cardPhases ?? [],
-            meta: data.meta,
-          });
-        })
-        .catch(() => setDeck({ status: "error", message: "Couldn't reload queue." }));
-    }
-  }, [studySession]);
+  }, []);
 
   // Global keyboard map for the deck. Active only while a card is loaded
   // and we haven't hit the end-of-session screen.
@@ -376,27 +270,14 @@ export function FlashcardDeck({
   }
 
   if (cards.length === 0) {
-    const b = sessionMeta?.breakdown;
-    let title = "No cards due. Come back tomorrow.";
-    let detail = `Next review · ${nextReviewLabel}`;
-    if (studySession && b) {
-      if (b.dueReview === 0 && b.new > 0 && b.newRemainingToday === 0) {
-        title = "Today's new words are done.";
-        detail = `You introduced ${b.newIntroducedToday} new cards today (cap ${sessionMeta?.newDailyCap ?? 15}). Reviews will appear when due.`;
-      } else if (b.dueReview === 0 && b.new === 0 && b.learning > 0) {
-        title = "You're caught up for now.";
-        detail = `${b.learning} cards in learning · ${b.mastered} mastered. Check back when reviews are due.`;
-      } else if (b.dueReview === 0 && b.new === 0) {
-        title = "All core words introduced.";
-        detail = `${b.mastered} mastered · ${b.learning} still learning.`;
-      }
-    }
+    const title = "No cards due. Come back tomorrow.";
+    const detail = `Next review · ${nextReviewLabel}`;
     return (
       <PracticeStage
         variant="quiz"
         above={
           <div style={{ textAlign: "center" }}>
-            <span className="mono-overline">{studySession ? "Study today" : "Flashcards"}</span>
+            <span className="mono-overline">Flashcards</span>
           </div>
         }
       >
@@ -430,7 +311,7 @@ export function FlashcardDeck({
             {detail}
           </p>
           <Link
-            href={studySession ? "/tcf/vocabulary" : "/learn"}
+            href="/learn"
             style={{
               display: "inline-flex",
               alignItems: "center",
@@ -445,7 +326,7 @@ export function FlashcardDeck({
               marginTop: 4,
             }}
           >
-            <BookOpen size={14} /> {studySession ? "Vocabulary hub" : "Browse decks"}
+            <BookOpen size={14} /> Browse decks
           </Link>
         </div>
       </PracticeStage>
@@ -553,23 +434,8 @@ export function FlashcardDeck({
               cursor: "pointer",
             }}
           >
-            {studySession ? "Load next queue" : "Review again"}
+            Review again
           </button>
-          {studySession && (
-            <Link
-              href="/tcf/vocabulary"
-              style={{
-                padding: "11px 18px",
-                border: "1px solid var(--border-subtle)",
-                borderRadius: "var(--radius-md)",
-                fontSize: 13,
-                textDecoration: "none",
-                color: "var(--text-primary)",
-              }}
-            >
-              Hub
-            </Link>
-          )}
         </div>
       </PracticeStage>
     );
@@ -598,11 +464,6 @@ export function FlashcardDeck({
             style={{ fontVariantNumeric: "tabular-nums" }}
           >
             {idx + 1} / {cards.length} · {deckName}
-            {cardPhase ? (
-              <span style={{ marginLeft: 8, opacity: 0.85 }}>
-                · {cardPhase === "new" ? "New" : "Review"}
-              </span>
-            ) : null}
           </span>
           <span
             style={{

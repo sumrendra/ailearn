@@ -20,7 +20,8 @@ export default async function LearningPathPage({
   const { slug } = await params;
 
   if (slug === "french-fundamentals" || slug === "french-advanced") {
-    redirect("/tcf");
+    // TCF Canada now lives on its own site.
+    redirect("https://tcf.sumrendra.com");
   }
 
   const path = getPathBySlug(slug);
