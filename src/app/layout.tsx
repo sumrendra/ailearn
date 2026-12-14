@@ -1,58 +1,36 @@
-import type { Metadata } from "next";
-import { Inter, Instrument_Serif } from "next/font/google";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { ThemeProvider } from "@/components/layout/ThemeProvider";
-import { AuthProvider } from "@/components/layout/AuthProvider";
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
-
-// Instrument Serif — editorial display face paired with Inter for headings.
-// Single weight (400) is intentional: this serif is built for large, airy
-// chapter titles, not body text.
-const instrumentSerif = Instrument_Serif({
-  subsets: ["latin"],
-  weight: "400",
-  variable: "--font-instrument-serif",
-  display: "swap",
-});
+import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "AILearn — Master AI Engineering",
-  description: "Your personal AI learning platform. Learn LLMs, RAG, Agents, and more with interactive lessons, quizzes, and an AI tutor.",
-  icons: {
-    icon: "/favicon.ico",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "AILearn: visual explainers for engineers",
+    template: "%s · AILearn",
   },
+  description:
+    "Concise, interactive explainers for engineers. Each topic is one page: a step-by-step explainer around a live diagram, a lab to experiment in, and a reference to come back to.",
+  icons: { icon: "/favicon.ico" },
+  openGraph: { siteName: "AILearn", type: "website" },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f7f6f2" },
+    { media: "(prefers-color-scheme: dark)", color: "#111214" },
+  ],
+};
+
+/** Applies the saved theme before first paint so dark-mode readers don't see a light flash. Light is the default. */
+const themeScript = `try{if(localStorage.getItem("theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}`;
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${instrumentSerif.variable}`} suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
-        {/* No-flash theme script. Runs before any paint, reads the saved
-            preference from localStorage, and applies the right data-theme
-            attribute. Without this, light-mode users see a dark→light flash
-            because :root defaults to dark and ThemeProvider only runs after
-            React hydrates. The script is small enough to inline; it must
-            run synchronously, before <body> renders. */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('ailearn-theme');var r='dark';if(t==='light'||t==='dark'){r=t;}else if(t==='system'){r=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';}document.documentElement.setAttribute('data-theme',r);}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();`,
-          }}
-        />
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body>
-        <AuthProvider>
-          <ThemeProvider>{children}</ThemeProvider>
-        </AuthProvider>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

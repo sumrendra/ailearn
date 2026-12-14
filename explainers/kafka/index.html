@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apache Kafka, explained visually: partitions, consumer groups, replication</title>
+<meta name="description" content="Learn how Kafka works with live diagrams and a cluster simulator: the log, partitions and keys, consumer groups and rebalances, replication, acks and min.insync.replicas.">
+<link rel="canonical" href="/kafka/">
+<script>try{if(localStorage.getItem("theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+<link rel="stylesheet" href="../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"LearningResource","name":"Apache Kafka, explained visually","description":"How Kafka moves, scales and protects events, with interactive diagrams and a cluster simulator.","learningResourceType":"Interactive explainer","educationalLevel":"Intermediate","timeRequired":"PT25M","inLanguage":"en","teaches":["Kafka partitions","Consumer groups","Rebalancing","Replication","acks","min.insync.replicas","Delivery guarantees"]}
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="../">AILearn</a>
+    <span class="crumb">/ <b>Apache Kafka</b></span>
+    <nav class="tabs" aria-label="Sections">
+      <a href="#overview" data-view="overview">Overview</a>
+      <a href="#explain" data-view="explain">Explain</a>
+      <a href="#lab" data-view="lab">Lab</a>
+      <a href="#reference" data-view="reference">Reference</a>
+      <a href="#quiz" data-view="quiz">Quiz</a>
+    </nav>
+    <button class="theme" id="theme" aria-label="Toggle dark mode"></button>
+  </div>
+</header>
+
+<main>
+<!-- ================= OVERVIEW ================= -->
+<section class="view" data-view="overview">
+  <div class="wrap ov">
+    <div class="ov-hero">
+      <div>
+        <div class="eyebrow">Visual explainer · ≈ 25 min</div>
+        <h1>Apache Kafka</h1>
+        <p class="promise">How Kafka moves, scales and protects your events. Step through two live diagrams, then build and break your own cluster.</p>
+        <div class="meta"><span>18 steps</span><span>Cluster simulator</span><span>For backend engineers</span></div>
+        <div class="btn-row"><a class="btn primary big" href="#explain/1">Start the explainer →</a><a class="btn big" href="#lab">Open the Cluster Lab</a></div>
+      </div>
+      <aside class="model">
+        <div class="eyebrow">The whole idea in one sentence</div>
+        <p>A topic is a set of append-only logs. Producers append by key, consumers in a group divide the logs between them and track their own position, and every log is copied to several brokers so a crash loses nothing.</p>
+      </aside>
+    </div>
+
+    <div class="map">
+      <div class="map-card map-explain">
+        <a class="h" href="#explain/1"><b>Explain</b><span>18 steps · ≈ 15 min</span></a>
+        <div class="parts2" id="map-explain"></div>
+      </div>
+      <div class="map-card">
+        <a class="h" href="#lab"><b>Cluster Lab</b><span>free play</span></a>
+        <p>Add brokers, create topics, start producers and consumer groups, then kill things and watch what happens.</p>
+        <ul><li>Survive Black Friday</li><li>Lose an acknowledged write</li><li>Survive a broker failure</li><li>Fail safe, not silent</li><li>Cool down a hot partition</li></ul>
+      </div>
+      <div class="map-card">
+        <a class="h" href="#reference"><b>Reference</b><span>look things up</span></a>
+        <ul id="map-ref"></ul>
+        <a class="h" href="#quiz" style="margin-top:14px"><b>Quiz</b><span><span id="map-quiz"></span> questions</span></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= EXPLAIN ================= -->
+<section class="view" data-view="explain" hidden>
+  <div class="player" id="player">
+    <div class="timeline-bar">
+      <div class="timeline" aria-label="Steps"></div>
+      <button class="btn" data-outline>☰ All steps</button>
+    </div>
+    <div class="player-body">
+      <div class="step-pane">
+        <div class="step-head"><span class="step-part"></span><span class="step-count"></span></div>
+        <div class="step-scroll">
+          <!-- Part 1 -->
+          <div class="part" data-title="How data flows" data-scene="flowA">
+            <article class="step" data-state='{"partitions":1,"consumers":1,"rate":1.2}'>
+              <div class="n">The log</div>
+              <h3>A topic is an append-only log</h3>
+              <p>The producer adds each event to the end of the log. Every event gets a position number, its <em class="term" tabindex="0" data-def="An event's position in a partition's log: 0, 1, 2… Offsets never change and are never reused.">offset</em>. The consumer reads in order and remembers how far it got: the blue line.</p>
+              <p>Faded blocks have been processed but are <strong>still in the log</strong>. Reading doesn't delete anything. That single fact is what separates Kafka from a queue.</p>
+            </article>
+            <article class="step" data-state='{"partitions":1,"consumers":1,"group2":1,"rate":1.2}'>
+              <div class="n">The log</div>
+              <h3>Many readers, one copy of the data</h3>
+              <p>An analytics service now reads the same topic. It forms its own <em class="term" tabindex="0" data-def="A set of consumers sharing one group.id. The group reads the topic once, dividing partitions between its members, and tracks its own offsets.">consumer group</em> with its own position (orange line), starting further back to re-read history.</p>
+              <p>Neither service slows the other, and the producer doesn't know either exists. You can add a reader years later and replay everything.</p>
+            </article>
+            <article class="step" data-state='{"partitions":1,"consumers":1,"rate":5}'>
+              <div class="n">Scaling</div>
+              <h3>Traffic spikes</h3>
+              <p>The producer now sends 5 events a second; the consumer manages 2. Solid blocks pile up. That backlog is <em class="term" tabindex="0" data-def="How far a consumer group is behind: the newest offset minus the group's committed offset, per partition.">lag</em>, the number you'll watch most in production.</p>
+              <p>A second consumer in the same group wouldn't help: one log is read in order, so only one member of a group reads it.</p>
+            </article>
+            <article class="step" data-state='{"partitions":3,"consumers":1,"rate":5}'>
+              <div class="n">Scaling</div>
+              <h3>Split the log into partitions</h3>
+              <p>So a topic is split into <em class="term" tabindex="0" data-def="One of the independent, ordered logs a topic is split into. Each has its own offsets, and can live on a different broker.">partitions</em>: independent logs, each with its own offsets. The producer picks one per event from its key: <code>hash(key) % partitions</code>. Each colour is a customer ID.</p>
+              <p>One consumer still reads all three, so lag keeps growing. Partitions only make parallel reading <em>possible</em>.</p>
+            </article>
+            <article class="step" data-state='{"partitions":3,"consumers":1,"rate":5,"highlight":"alice"}'>
+              <div class="n">Ordering</div>
+              <h3>Same key, same partition</h3>
+              <p>Follow <strong>alice</strong>. Every event of hers lands in the same partition, and a1, a2, a3… appear in exactly the order she made them.</p>
+              <p>That's Kafka's ordering guarantee, and it's narrow: <strong>order holds within a partition, never across partitions.</strong> alice's events are ordered relative to each other, not relative to bob's.</p>
+            </article>
+            <article class="step" data-state='{"partitions":3,"consumers":3,"rate":5}'>
+              <div class="n">Consumer groups</div>
+              <h3>The group divides the partitions</h3>
+              <p>Run three instances of the fulfilment service with the same <code>group.id</code>. Kafka assigns each partition to exactly one member of the group.</p>
+              <p>Capacity is now 6 a second and the backlog drains. No locks are needed: no two members of a group ever read the same partition.</p>
+            </article>
+            <article class="step" data-state='{"partitions":3,"consumers":3,"rate":5,"ghost":true}'>
+              <div class="n">Consumer groups</div>
+              <h3>What about a fourth?</h3>
+              <div class="q" data-predict data-reveal='{"partitions":3,"consumers":4,"rate":5}'>
+                <div class="ql">Predict first</div>
+                <p class="qq">Three partitions, four consumers. What does the fourth one do?</p>
+                <div class="opts">
+                  <button class="opt">Takes over half of one partition's events</button>
+                  <button class="opt">Reads every partition as a backup</button>
+                  <button class="opt" data-right>Gets no partition and sits idle</button>
+                  <button class="opt">Makes Kafka create a fourth partition</button>
+                </div>
+                <div class="why"><b>It sits idle. Watch C4.</b>Within a group, a partition has at most one reader; that's what keeps it in order. So <strong>the partition count is your ceiling on parallelism</strong>: size it for the peak you expect.</div>
+              </div>
+            </article>
+            <article class="step" data-state='{"partitions":3,"consumers":3,"rate":5,"crash":1,"commitEvery":2}'>
+              <div class="n">Failure</div>
+              <h3>A consumer crashes</h3>
+              <p>Consumers save their position by <em class="term" tabindex="0" data-def="Saving a consumer group's position for a partition in Kafka, so a restart continues from there.">committing</em> offsets, here every 2 seconds. When C2 dies, the group <em class="term" tabindex="0" data-def="Redistributing partitions among a group's live members after one joins or leaves. In the classic protocol, everyone pauses until it finishes.">rebalances</em>: reading pauses while its partition moves to a survivor.</p>
+              <p>The survivor resumes from C2's <strong>last commit</strong>, so events C2 processed but hadn't committed are processed again (dashed orange). That's <strong>at-least-once</strong> delivery, and why consumers must be idempotent.</p>
+            </article>
+            <article class="step" data-state='{"partitions":3,"consumers":3,"rate":3}'>
+              <div class="n">Summary</div>
+              <h3>Partitions do two jobs</h3>
+              <p>They're the <strong>unit of ordering</strong>: order only holds inside one. They're the <strong>unit of parallelism</strong>: each partition feeds one consumer per group.</p>
+              <p>So you can't have more busy consumers than partitions, or keep order across them. Offsets belong to the group, so any number of groups can read the same data independently.</p>
+            </article>
+          </div>
+
+          <!-- Part 2 -->
+          <div class="part" data-title="Durability" data-scene="replA">
+            <article class="step" data-state='{"acks":"all","rate":2}'>
+              <div class="n">Replication</div>
+              <h3>Every partition is stored three times</h3>
+              <p>A partition lives on a <em class="term" tabindex="0" data-def="A Kafka server. A cluster has several; each stores some partitions' replicas.">broker</em>, and brokers fail. With a <em class="term" tabindex="0" data-def="How many brokers hold a copy of each partition. 3 is the production norm.">replication factor</em> of 3, each partition has a copy on three brokers.</p>
+              <p>One is the <strong>leader</strong>, which producers write to. Two <strong>followers</strong> keep fetching new writes from it. Each number is one write: it appears on the leader first, then on the followers.</p>
+            </article>
+            <article class="step" data-state='{"acks":"all","rate":2}'>
+              <div class="n">Replication</div>
+              <h3>In-sync replicas and the high watermark</h3>
+              <p>Followers that keep up form the <em class="term" tabindex="0" data-def="In-sync replicas: the leader plus every follower caught up within replica.lag.time.max.ms (30 s by default).">ISR</em>, the in-sync replica set. The <em class="term" tabindex="0" data-def="The offset up to which every in-sync replica has the data. Consumers can only read below it.">high watermark</em> (green line) marks how far <em>every</em> in-sync replica has copied.</p>
+              <p>Consumers only read left of it. Faded blocks to its right exist on the leader but aren't safe yet.</p>
+            </article>
+            <article class="step" data-state='{"acks":"1","rate":3}'>
+              <div class="n">acks</div>
+              <h3>When does "written" mean written?</h3>
+              <p>The producer setting <code>acks</code> decides when the leader replies "OK". With <code>acks=1</code> it replies as soon as <em>it</em> has the write, before any follower copies it.</p>
+              <p>Fast, but look right of the green line: those writes are already acknowledged, and exist on one disk only.</p>
+            </article>
+            <article class="step" data-state='{"acks":"1","rate":3}'>
+              <div class="n">acks</div>
+              <h3>The leader crashes</h3>
+              <div class="q" data-predict data-reveal='{"acks":"1","rate":3,"killLeader":true}'>
+                <div class="ql">Predict first</div>
+                <p class="qq">With acks=1, the leader crashes right after acknowledging writes the followers haven't copied. What happens to them?</p>
+                <div class="opts">
+                  <button class="opt">The new leader fetches them from the crashed disk</button>
+                  <button class="opt" data-right>They're lost, though the producer was told they succeeded</button>
+                  <button class="opt">The producer sends them again</button>
+                  <button class="opt">Kafka waits for the old leader to return</button>
+                </div>
+                <div class="why"><b>Lost. Watch the red outlines on Broker 1.</b>A follower from the ISR becomes leader with whatever it had copied. The producer won't resend writes it was told succeeded, so the loss is silent.</div>
+              </div>
+            </article>
+            <article class="step" data-state='{"acks":"all","rate":3,"killLeader":true}'>
+              <div class="n">acks</div>
+              <h3>The same crash with acks=all</h3>
+              <p>With <code>acks=all</code>, the leader replies only once every in-sync replica has the write. Same crash: <strong>nothing acknowledged is lost</strong>. Unacknowledged writes are retried, without duplicates, by the idempotent producer.</p>
+              <p>The cost is latency: each write waits for the slowest in-sync follower. It's the default since Kafka 3.0.</p>
+            </article>
+            <article class="step" data-state='{"acks":"all","rate":2,"slow":2}'>
+              <div class="n">ISR</div>
+              <h3>A slow follower drops out</h3>
+              <p>Broker 3 slows down (a long GC pause, a struggling disk). After <code>replica.lag.time.max.ms</code> (30 s by default; 2.5 s here) the leader removes it from the ISR.</p>
+              <p>Now <code>acks=all</code> waits for Brokers 1 and 2 only. <strong>"All" means all <em>in-sync</em> replicas</strong>, not all replicas.</p>
+            </article>
+            <article class="step" data-state='{"acks":"all","minIsr":1,"rate":2,"slow":2,"down":[1]}'>
+              <div class="n">ISR</div>
+              <h3>The ISR shrinks to one</h3>
+              <p>Broker 2 is down too. The ISR is just the leader, so <code>acks=all</code> quietly behaves like <code>acks=1</code>: one copy, acknowledged. If the leader dies now, data is lost.</p>
+              <p>Nothing warns the producer. Every write still succeeds.</p>
+            </article>
+            <article class="step" data-state='{"acks":"all","minIsr":2,"rate":2,"slow":2,"down":[1]}'>
+              <div class="n">ISR</div>
+              <h3>min.insync.replicas sets a floor</h3>
+              <p>With <code>min.insync.replicas=2</code>, the leader refuses <code>acks=all</code> writes when fewer than 2 replicas are in sync. The producer gets <code>NotEnoughReplicas</code> instead of a weaker guarantee it never asked for.</p>
+              <p>Safety over availability: writes stop rather than become fragile.</p>
+            </article>
+            <article class="step" data-state='{"acks":"all","minIsr":2,"rate":2}'>
+              <div class="n">Summary</div>
+              <h3>The production recipe</h3>
+              <p><code>replication.factor=3</code>, <code>acks=all</code>, <code>min.insync.replicas=2</code>. Any one broker can fail with no data loss and no pause in writes. If two fail together, writes stop with errors, but nothing acknowledged is lost.</p>
+              <p>Next: try all of this yourself in the <a href="#lab">Cluster Lab</a>.</p>
+            </article>
+          </div>
+        </div>
+        <div class="step-nav">
+          <button class="btn" data-nav="prev">← Back</button>
+          <span class="hint">← → keys</span>
+          <span class="sp"></span>
+          <button class="btn primary" data-nav="next" data-finish="#lab">Next →</button>
+        </div>
+      </div>
+
+      <div class="scene-pane">
+        <figure class="card scene" id="flowA">
+          <svg viewBox="0 0 720 400" role="img" aria-labelledby="flowA-cap"></svg>
+          <div class="scene-bar">
+            <span>in <b data-k="rate"></b>/s</span>
+            <span>capacity <b data-k="cap"></b>/s</span>
+            <span>lag <b data-k="lag"></b></span>
+            <span style="display:none">redelivered <b data-k="redel" style="color:var(--warn)"></b></span>
+            <span class="sp"></span>
+            <button class="icon-btn" data-k="speed"></button>
+            <button class="icon-btn" data-k="pause">pause</button>
+          </div>
+          <div class="legend" data-k="legend"></div>
+          <figcaption class="cap" id="flowA-cap"></figcaption>
+        </figure>
+        <figure class="card scene" id="replA" hidden>
+          <svg viewBox="0 0 720 330" role="img" aria-labelledby="replA-cap"></svg>
+          <div class="scene-bar">
+            <span>acks=<b data-k="acks"></b></span>
+            <span>acknowledged <b data-k="acked"></b></span>
+            <span>acked &amp; lost <b data-k="lost"></b></span>
+            <span class="sp"></span>
+            <button class="icon-btn" data-k="speed"></button>
+            <button class="icon-btn" data-k="pause">pause</button>
+          </div>
+          <figcaption class="cap" id="replA-cap"></figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <aside class="outline" aria-label="All steps">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span class="eyebrow">All steps</span><button class="icon-btn" data-outline>close</button></div>
+      <div class="outline-list"></div>
+    </aside>
+  </div>
+</section>
+
+<!-- ================= LAB ================= -->
+<section class="view" data-view="lab" hidden>
+  <div class="lab" id="kafkaLab">
+    <div class="lab-bar">
+      <span class="title">Cluster Lab</span>
+      <button class="btn" data-act="add-broker">+ Broker</button>
+      <button class="btn" data-act="new:topic">+ Topic</button>
+      <button class="btn" data-act="new:producer">+ Producer</button>
+      <button class="btn" data-act="new:group">+ Consumer group</button>
+      <span class="sp"></span>
+      <button class="icon-btn" data-k="speed"></button>
+      <button class="btn" data-act="pause">Pause</button>
+      <button class="btn" data-act="reset">Reset</button>
+    </div>
+    <div class="lab-main">
+      <div class="lab-stage">
+        <div class="lab-board"></div>
+        <div class="lab-log"><div class="eyebrow">Event log · newest first</div><div class="lab-log-list"></div></div>
+      </div>
+      <aside class="lab-side">
+        <div class="active-chal" hidden></div>
+        <div class="side-tabs"><button data-act="tab:inspect">Inspector</button><button data-act="tab:challenges">Challenges</button></div>
+        <div class="side-body"></div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ================= REFERENCE ================= -->
+<section class="view" data-view="reference" hidden>
+  <div class="wrap">
+    <div class="ref" id="refRoot">
+      <nav class="toc" aria-label="Reference sections">
+        <div class="eyebrow">Reference</div>
+        <a href="#reference/guarantees">Delivery guarantees</a>
+        <a href="#reference/retention">Retention &amp; compaction</a>
+        <a href="#reference/when">When to use Kafka</a>
+        <a href="#reference/configs">Configs that matter</a>
+        <a href="#reference/ops">Running it</a>
+        <a href="#reference/glossary">Glossary</a>
+      </nav>
+      <div class="ref-body">
+        <section id="guarantees">
+          <h2>Delivery guarantees</h2>
+          <p><strong>When</strong> you acknowledge decides <strong>what</strong> can go wrong.</p>
+          <table>
+            <tr><th>Guarantee</th><th>How you get it</th><th>What can happen</th></tr>
+            <tr><td>At most once</td><td>Commit the offset <em>before</em> processing, or <code>acks=0</code></td><td>Events lost on a crash, never duplicated</td></tr>
+            <tr><td>At least once</td><td>Commit <em>after</em> processing, <code>acks=all</code></td><td>Nothing lost; events can be processed twice</td></tr>
+            <tr><td>Exactly once</td><td>Idempotent producer + transactions + <code>isolation.level=read_committed</code></td><td>Only for read → process → write <em>back into Kafka</em></td></tr>
+          </table>
+          <div class="callout insight"><div class="k">The practical default</div>
+            <p>Use at-least-once delivery with an <strong>idempotent consumer</strong>, so processing an event twice has the same effect as once. Kafka's exactly-once stops at Kafka's edge: once your consumer writes to a database or calls an API, you need idempotency anyway.</p></div>
+<pre><code><span class="c">// ✗ Not idempotent: a redelivered event doubles the balance</span>
+account.balance += event.amount;
+
+<span class="c">// ✓ Idempotent: the event ID is recorded in the same DB transaction</span>
+<span class="k">if</span> (processedEvents.insertIfAbsent(event.id)) {
+  account.balance += event.amount;
+}</code></pre>
+        </section>
+
+        <section id="retention">
+          <h2>Retention &amp; compaction</h2>
+          <p>Because reading doesn't delete, something else must. Each topic has a <code>cleanup.policy</code>:</p>
+          <table>
+            <tr><th>Policy</th><th>Keeps</th><th>Use for</th></tr>
+            <tr><td><code>delete</code> (default)</td><td>Everything newer than <code>retention.ms</code> (7 days by default) or under <code>retention.bytes</code></td><td>Event streams: orders, clicks, logs</td></tr>
+            <tr><td><code>compact</code></td><td>The <strong>latest value for each key</strong>, forever</td><td>Current state: an address, a config, a cache source</td></tr>
+          </table>
+          <figure class="fig">
+            <svg viewBox="0 0 640 150" role="img" aria-label="Before compaction the log holds k1=a, k2=b, k1=c, k3=d, k2=null, k1=e. After compaction it holds k3=d, k2=null (a tombstone, removed later) and k1=e.">
+              <text x="0" y="22" font-size="12" font-family="ui-monospace,monospace" fill="currentColor" opacity=".6">before</text>
+              <g font-size="12" font-family="ui-monospace,monospace" text-anchor="middle" fill="currentColor">
+                <rect x="70" y="6" width="80" height="26" rx="5" fill="#e4572e" opacity=".2"/><text x="110" y="24">k1=a</text>
+                <rect x="160" y="6" width="80" height="26" rx="5" fill="#22998b" opacity=".2"/><text x="200" y="24">k2=b</text>
+                <rect x="250" y="6" width="80" height="26" rx="5" fill="#e4572e" opacity=".2"/><text x="290" y="24">k1=c</text>
+                <rect x="340" y="6" width="80" height="26" rx="5" fill="#7b5cd6" opacity=".2"/><text x="380" y="24">k3=d</text>
+                <rect x="430" y="6" width="80" height="26" rx="5" fill="#22998b" opacity=".2" stroke="#22998b" stroke-dasharray="3 2"/><text x="470" y="24">k2=null</text>
+                <rect x="520" y="6" width="80" height="26" rx="5" fill="#e4572e" opacity=".2"/><text x="560" y="24">k1=e</text>
+              </g>
+              <text x="0" y="110" font-size="12" font-family="ui-monospace,monospace" fill="currentColor" opacity=".6">after</text>
+              <g font-size="12" font-family="ui-monospace,monospace" text-anchor="middle" fill="currentColor">
+                <rect x="340" y="94" width="80" height="26" rx="5" fill="#7b5cd6" opacity=".2"/><text x="380" y="112">k3=d</text>
+                <rect x="430" y="94" width="80" height="26" rx="5" fill="#22998b" opacity=".2" stroke="#22998b" stroke-dasharray="3 2"/><text x="470" y="112">k2=null</text>
+                <rect x="520" y="94" width="80" height="26" rx="5" fill="#e4572e" opacity=".2"/><text x="560" y="112">k1=e</text>
+              </g>
+              <g stroke="currentColor" opacity=".25"><path d="M380 36 V88"/><path d="M470 36 V88"/><path d="M560 36 V88"/></g>
+              <text x="110" y="60" font-size="11" fill="currentColor" opacity=".55" text-anchor="middle">superseded,</text>
+              <text x="110" y="74" font-size="11" fill="currentColor" opacity=".55" text-anchor="middle">removed</text>
+            </svg>
+            <figcaption>Compaction keeps the newest record per key; offsets don't change. A record with a null value is a <strong>tombstone</strong>: it deletes its key and is itself removed after <code>delete.retention.ms</code>.</figcaption>
+          </figure>
+        </section>
+
+        <section id="when">
+          <h2>When to use Kafka</h2>
+          <p>Kafka earns its operational cost when <strong>several things care about the same events</strong>, or you need to <strong>replay</strong> them.</p>
+          <table>
+            <tr><th>Situation</th><th>Kafka?</th><th>Why</th></tr>
+            <tr><td>"Order placed" must reach billing, email, analytics, search</td><td class="yes">Yes</td><td>One write, many independent consumer groups</td></tr>
+            <tr><td>Clickstream aggregated per minute</td><td class="yes">Yes</td><td>High volume, ordered per key, stream processing</td></tr>
+            <tr><td>Audit log / event sourcing</td><td class="yes">Yes</td><td>The log is the record; replay rebuilds state</td></tr>
+            <tr><td>Change data capture from a database</td><td class="yes">Yes</td><td>Debezium → Kafka is the standard pipeline</td></tr>
+            <tr><td>Request/response between two services</td><td class="no">No</td><td>Use HTTP or gRPC; you don't need replay</td></tr>
+            <tr><td>A few background jobs for one worker pool</td><td class="no">No</td><td>A Postgres or Redis job queue is far simpler</td></tr>
+            <tr><td>Per-message routing, priorities, delays</td><td class="no">Usually not</td><td>RabbitMQ or SQS fit queue semantics better</td></tr>
+          </table>
+        </section>
+
+        <section id="configs">
+          <h2>Configs that matter</h2>
+          <p>Hundreds of settings exist. These change the behaviour you've seen in the diagrams and the lab.</p>
+          <h4>Producer</h4>
+          <table>
+            <tr><th>Setting</th><th>Default</th><th>What it does</th></tr>
+            <tr><td><code>acks</code></td><td><code>all</code></td><td>When a write counts as done. Keep <code>all</code>.</td></tr>
+            <tr><td><code>enable.idempotence</code></td><td><code>true</code></td><td>Retries can't create duplicates or reorder a partition.</td></tr>
+            <tr><td><code>linger.ms</code> / <code>batch.size</code></td><td>small / 16 KB</td><td>Wait briefly to batch writes; 5–20 ms often multiplies throughput.</td></tr>
+            <tr><td><code>compression.type</code></td><td><code>none</code></td><td><code>lz4</code> or <code>zstd</code> cut network and disk use substantially.</td></tr>
+          </table>
+          <h4>Consumer</h4>
+          <table>
+            <tr><th>Setting</th><th>Default</th><th>What it does</th></tr>
+            <tr><td><code>group.id</code></td><td>—</td><td>Which group the consumer joins.</td></tr>
+            <tr><td><code>enable.auto.commit</code></td><td><code>true</code> (every 5 s)</td><td>Turn off and commit after processing for clearer at-least-once.</td></tr>
+            <tr><td><code>auto.offset.reset</code></td><td><code>latest</code></td><td>Where a <em>new</em> group starts: <code>earliest</code> replays history.</td></tr>
+            <tr><td><code>max.poll.interval.ms</code></td><td>5 min</td><td>Process a batch for longer than this and you're kicked out: a rebalance.</td></tr>
+            <tr><td><code>max.poll.records</code></td><td>500</td><td>Lower it if each record is slow to process.</td></tr>
+          </table>
+          <h4>Topic / broker</h4>
+          <table>
+            <tr><th>Setting</th><th>Default</th><th>What it does</th></tr>
+            <tr><td>partitions</td><td>1 (on create)</td><td>Ceiling on consumer parallelism. Adding more later remaps keys.</td></tr>
+            <tr><td><code>replication.factor</code></td><td>1 (on create)</td><td>Use 3 in production.</td></tr>
+            <tr><td><code>min.insync.replicas</code></td><td><code>1</code></td><td>Set to 2 with RF=3.</td></tr>
+            <tr><td><code>unclean.leader.election.enable</code></td><td><code>false</code></td><td>Keep false: never elect an out-of-sync replica and lose data.</td></tr>
+            <tr><td><code>retention.ms</code> / <code>cleanup.policy</code></td><td>7 days / <code>delete</code></td><td>How long data lives, or compaction.</td></tr>
+          </table>
+          <div class="callout"><div class="k">Pitfall</div>
+            <p>Adding partitions to an existing topic changes <code>hash(key) % N</code>: existing keys start landing in different partitions and lose their ordering at that moment. Choose the count up front, with headroom.</p></div>
+        </section>
+
+        <section id="ops">
+          <h2>Running it</h2>
+          <h4>The five numbers to alert on</h4>
+          <table>
+            <tr><th>Metric</th><th>Healthy</th><th>If not</th></tr>
+            <tr><td>Consumer lag (per partition)</td><td>Flat or falling</td><td>Rising everywhere: add consumers (up to partitions). One partition only: a hot key.</td></tr>
+            <tr><td><code>UnderReplicatedPartitions</code></td><td>0</td><td>A follower is falling behind or a broker is down.</td></tr>
+            <tr><td><code>UnderMinIsrPartitionCount</code></td><td>0</td><td><code>acks=all</code> writes are being rejected right now.</td></tr>
+            <tr><td><code>OfflinePartitionsCount</code></td><td>0</td><td>No leader: those partitions are unavailable.</td></tr>
+            <tr><td>Rebalance rate</td><td>Rare</td><td>Consumers timing out (<code>max.poll.interval.ms</code>) or crash-looping.</td></tr>
+          </table>
+          <div class="callout insight"><div class="k">Modern Kafka</div>
+            <p>Kafka 4.0 runs without ZooKeeper (KRaft mode only), and its new consumer group protocol (<code>group.protocol=consumer</code>) moves assignment to the broker and rebalances incrementally, so the everyone-pauses rebalance mostly disappears. On the classic protocol, the <code>cooperative-sticky</code> assignor has a similar effect.</p></div>
+        </section>
+
+        <section id="glossary">
+          <h2>Glossary</h2>
+          <dl class="gloss">
+            <dt>Broker</dt><dd>A Kafka server. A cluster has several, coordinated by a KRaft controller quorum.</dd>
+            <dt>Topic</dt><dd>A named stream of events, split into partitions.</dd>
+            <dt>Partition</dt><dd>An ordered, append-only log. The unit of ordering, parallelism and replication.</dd>
+            <dt>Offset</dt><dd>An event's position in a partition. Never changes, never reused.</dd>
+            <dt>Key</dt><dd>Optional value on each event that picks its partition. Same key → same partition.</dd>
+            <dt>Consumer group</dt><dd>Consumers sharing a <code>group.id</code>. Each partition goes to one member; the group has its own offsets.</dd>
+            <dt>Commit</dt><dd>Saving a group's offset for a partition, so a restart resumes there.</dd>
+            <dt>Lag</dt><dd>Latest offset minus committed offset: how far behind a group is.</dd>
+            <dt>Rebalance</dt><dd>Reassigning partitions when group membership changes.</dd>
+            <dt>Leader / follower</dt><dd>The replica that takes writes, and the replicas that copy from it.</dd>
+            <dt>ISR</dt><dd>In-sync replicas: the leader plus followers that are caught up.</dd>
+            <dt>High watermark</dt><dd>The offset every in-sync replica has reached. Consumers read only below it.</dd>
+            <dt>acks</dt><dd>Producer setting: how many replicas must have a write before it's acknowledged.</dd>
+            <dt>min.insync.replicas</dt><dd>The minimum ISR size for <code>acks=all</code> writes to be accepted.</dd>
+            <dt>Compaction</dt><dd>Cleanup that keeps only the latest record per key.</dd>
+            <dt>Tombstone</dt><dd>A record with a null value: deletes its key under compaction.</dd>
+          </dl>
+        </section>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= QUIZ ================= -->
+<section class="view" data-view="quiz" hidden>
+  <div class="wrap quiz" id="quiz">
+    <div class="eyebrow">Quiz</div>
+    <h2>Six situations</h2>
+    <p class="lede">None of these are word for word from the explainer. Every answer explains every option.</p>
+    <div class="qgrid">
+      <div class="q"><div class="ql">Scaling</div>
+        <p class="qq">A topic has 6 partitions and the consumer group runs 8 instances. During a spike you add 4 more. What happens to throughput?</p>
+        <div class="opts">
+          <button class="opt" data-why="With 8 instances already, only 6 had partitions. More instances can't raise that.">It rises by about 50%</button>
+          <button class="opt" data-right data-why="Only 6 consumers can own a partition, so you were already at the ceiling. The new instances sit idle, and their arrival causes a brief rebalance dip.">Unchanged, apart from a brief dip while the group rebalances</button>
+          <button class="opt" data-why="Within a group, consumers never share a partition.">It doubles, because consumers share partitions</button>
+        </div><div class="why"></div></div>
+      <div class="q"><div class="ql">Ordering</div>
+        <p class="qq">Payments for the same bank account must be applied in order; different accounts don't matter. What should the key be?</p>
+        <div class="opts">
+          <button class="opt" data-why="With no key, events spread across partitions, so one account's payments can be processed out of order.">No key, so events spread evenly</button>
+          <button class="opt" data-why="Payment IDs are unique, so an account's payments scatter across partitions.">The payment ID</button>
+          <button class="opt" data-right data-why="Same account → same partition → processed in order by one consumer, while different accounts still spread out.">The account ID</button>
+        </div><div class="why"></div></div>
+      <div class="q"><div class="ql">Operations</div>
+        <p class="qq">Lag is near zero on 11 of 12 partitions but climbing on partition 7. Most likely cause?</p>
+        <div class="opts">
+          <button class="opt" data-why="Too few partitions would raise lag everywhere, not on one.">The topic needs more partitions</button>
+          <button class="opt" data-right data-why="One key sending most of the traffic lands entirely on one partition, which only one consumer can read. Try it in the Lab's hot-partition challenge.">A hot key is sending most of its traffic to partition 7</button>
+          <button class="opt" data-why="More consumers can't help: partition 7 has exactly one reader per group.">The group needs more consumers</button>
+        </div><div class="why"></div></div>
+      <div class="q"><div class="ql">Durability</div>
+        <p class="qq">RF=3, acks=all, min.insync.replicas=2. Two of the three brokers fail at once. What happens?</p>
+        <div class="opts">
+          <button class="opt" data-why="That's what min.insync.replicas=2 prevents: with one replica in sync, acks=all writes are refused.">Writes continue on the surviving replica</button>
+          <button class="opt" data-right data-why="ISR (1) is below min.insync (2), so producers get NotEnoughReplicas errors until a broker returns. Nothing acknowledged is lost.">Producers get errors until a broker returns; nothing acknowledged is lost</button>
+          <button class="opt" data-why="With acks=all, every acknowledged write was on every in-sync replica, so a survivor has it.">Recent acknowledged writes are lost</button>
+        </div><div class="why"></div></div>
+      <div class="q"><div class="ql">Delivery</div>
+        <p class="qq">A consumer writes an event's result to the database, then crashes before committing the offset. What happens after the rebalance?</p>
+        <div class="opts">
+          <button class="opt" data-why="Kafka doesn't know about the DB write; it only knows the last committed offset.">Kafka skips it because the DB write succeeded</button>
+          <button class="opt" data-right data-why="The new owner starts from the last commit, so the event is processed again. That's at-least-once, and why the handler must be idempotent.">The event is processed a second time</button>
+          <button class="opt" data-why="Uncommitted doesn't mean dropped: the event is still in the log.">The event is lost</button>
+        </div><div class="why"></div></div>
+      <div class="q"><div class="ql">Replay</div>
+        <p class="qq">Analytics needs to reprocess last week's orders without disturbing fulfilment. What do you do?</p>
+        <div class="opts">
+          <button class="opt" data-why="Moving fulfilment's offsets would make fulfilment reprocess orders too.">Reset the fulfilment group's offsets to last week</button>
+          <button class="opt" data-right data-why="Offsets belong to the group. A new group starting from a timestamp replays history without affecting anyone else.">Start a new consumer group whose offsets begin at last week</button>
+          <button class="opt" data-why="Unnecessary: the data is already in the log, as long as retention covers it.">Copy the topic to a new topic first</button>
+        </div><div class="why"></div></div>
+    </div>
+  </div>
+</section>
+</main>
+<footer><div class="wrap">AILearn · Apache Kafka, explained visually · Diagrams and the lab are simplified simulations: rates and timeouts are scaled down so effects show in seconds.</div></footer>
+
+<script src="../assets/site.js"></script>
+<script src="../assets/kafka.js"></script>
+<script src="../assets/kafka-lab.js"></script>
+<script>
+(() => {
+  const E = window.Explainer, $ = id => document.getElementById(id), {FlowScene, ReplicationScene} = window.Kafka;
+  E.player($("player"), {flowA: new FlowScene($("flowA"), "fa"), replA: new ReplicationScene($("replA"), "ra")});
+  E.reference($("refRoot"));
+  new window.KafkaLab($("kafkaLab"));
+})();
+</script>
+</body>
+</html>

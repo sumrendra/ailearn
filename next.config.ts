@@ -1,46 +1,32 @@
 import type { NextConfig } from "next";
 
+/** Lessons from the old curriculum that now live inside a new topic. */
+const LLM_LESSONS = ["what-is-an-llm", "transformer-architecture", "tokenization-sampling-temperature", "attention-mechanism", "context-windows"];
+
+/** Sections of the old app that were retired in the 2026 redesign; they all redirect home. */
+const RETIRED = ["dashboard", "learn", "lessons", "flashcards", "quiz", "tutor", "interview", "notes", "challenge", "map", "search", "settings", "preview"];
+
 const nextConfig: NextConfig = {
   output: "standalone",
-  // TCF Canada moved to its own app (tcf.sumrendra.com) — keep old bookmarks working.
   async redirects() {
     return [
+      // TCF Canada moved to its own app (tcf.sumrendra.com): keep old bookmarks working.
       { source: "/tcf", destination: "https://tcf.sumrendra.com", permanent: true },
       { source: "/tcf/:path*", destination: "https://tcf.sumrendra.com/:path*", permanent: true },
+
+      // Old curriculum → new topics.
+      { source: "/learn/kafka-essentials", destination: "/kafka", permanent: true },
+      { source: "/lessons/:slug(kafka-.*)", destination: "/kafka", permanent: true },
+      { source: "/learn/llm-foundations", destination: "/llm-internals", permanent: true },
+      ...LLM_LESSONS.map((slug) => ({ source: `/lessons/${slug}`, destination: "/llm-internals", permanent: true })),
+
+      // Everything else from the old app → home.
+      ...RETIRED.flatMap((section) => [
+        { source: `/${section}`, destination: "/", permanent: true },
+        { source: `/${section}/:path*`, destination: "/", permanent: true },
+      ]),
     ];
   },
-  // These packages are pure ESM and must be transpiled by Next.js
-  transpilePackages: [
-    "react-markdown",
-    "rehype-highlight",
-    "remark-gfm",
-    "remark-rehype",
-    "unified",
-    "bail",
-    "is-plain-obj",
-    "trough",
-    "vfile",
-    "vfile-message",
-    "unist-util-stringify-position",
-    "mdast-util-from-markdown",
-    "mdast-util-to-string",
-    "mdast-util-to-hast",
-    "mdast-util-gfm",
-    "hast-util-to-jsx-runtime",
-    "hast-util-whitespace",
-    "hast-util-is-element",
-    "property-information",
-    "space-separated-tokens",
-    "comma-separated-tokens",
-    "html-void-elements",
-    "zwitch",
-    "lowlight",
-    "highlight.js",
-    "devlop",
-    "@types/hast",
-    "@types/unist",
-    "@types/mdast",
-  ],
 };
 
 export default nextConfig;

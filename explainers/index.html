@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AILearn: visual explainers for engineers</title>
+<meta name="description" content="Concise, interactive explainers for engineers. One topic per page, built around live diagrams you can play with.">
+<link rel="canonical" href="/">
+<script>try{if(localStorage.getItem("theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="./">AILearn</a>
+    <span class="crumb">Visual explainers</span>
+    <nav class="links" aria-label="Topics"><a href="kafka/">Kafka</a><a href="llm-internals/">LLM internals</a></nav>
+    <button class="theme" id="theme" aria-label="Toggle dark mode"></button>
+  </div>
+</header>
+<main class="wrap">
+  <section style="padding:84px 0 48px;max-width:760px">
+    <div class="eyebrow">AILearn</div>
+    <h1>Understand it once, properly.</h1>
+    <p class="promise">Concise explainers for engineers. Each topic is one page: a step-by-step explainer around a live diagram, a lab to experiment in, and a reference to come back to.</p>
+  </section>
+
+  <div class="topics">
+    <a class="topic" href="kafka/">
+      <div class="art">
+        <svg viewBox="0 0 400 170" aria-hidden="true">
+          <g opacity=".9">
+            <rect x="24" y="64" width="62" height="42" rx="8" fill="var(--surface)" stroke="var(--line)"/>
+            <text x="55" y="90" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink)">producer</text>
+            <g fill="var(--lane)"><rect x="110" y="30" width="180" height="26" rx="6"/><rect x="110" y="72" width="180" height="26" rx="6"/><rect x="110" y="114" width="180" height="26" rx="6"/></g>
+            <g>
+              <rect x="116" y="35" width="16" height="16" rx="3" fill="#e4572e" opacity=".25"/><rect x="136" y="35" width="16" height="16" rx="3" fill="#2f7de1" opacity=".25"/><rect x="156" y="35" width="16" height="16" rx="3" fill="#e4572e"/><rect x="176" y="35" width="16" height="16" rx="3" fill="#c08f00"/><rect x="196" y="35" width="16" height="16" rx="3" fill="#2f7de1"/>
+              <rect x="116" y="77" width="16" height="16" rx="3" fill="#22998b" opacity=".25"/><rect x="136" y="77" width="16" height="16" rx="3" fill="#22998b"/><rect x="156" y="77" width="16" height="16" rx="3" fill="#d1495b"/><rect x="176" y="77" width="16" height="16" rx="3" fill="#22998b"/>
+              <rect x="116" y="119" width="16" height="16" rx="3" fill="#7b5cd6" opacity=".25"/><rect x="136" y="119" width="16" height="16" rx="3" fill="#7b5cd6" opacity=".25"/><rect x="156" y="119" width="16" height="16" rx="3" fill="#5f8f2f"/><rect x="176" y="119" width="16" height="16" rx="3" fill="#7b5cd6"/><rect x="196" y="119" width="16" height="16" rx="3" fill="#5f8f2f"/><rect x="216" y="119" width="16" height="16" rx="3" fill="#7b5cd6"/>
+            </g>
+            <g stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round"><path d="M154 32 v22"/><path d="M134 74 v22"/><path d="M154 116 v22"/></g>
+            <g fill="none" stroke="var(--ink)" stroke-opacity=".25" stroke-width="1.4"><path d="M290 43 C 320 43, 320 60, 340 60"/><path d="M290 85 C 315 85, 315 85, 340 85"/><path d="M290 127 C 320 127, 320 110, 340 110"/></g>
+            <g fill="var(--surface)" stroke="var(--line)"><rect x="340" y="48" width="40" height="24" rx="6"/><rect x="340" y="98" width="40" height="24" rx="6"/></g>
+          </g>
+        </svg>
+      </div>
+      <div class="body">
+        <div class="eyebrow">Distributed systems · 2 diagrams</div>
+        <h2>Apache Kafka</h2>
+        <p>The log, partitions and keys, consumer groups and rebalances, then replication, <code>acks</code> and what really happens when a broker dies.</p>
+        <span class="note">≈ 25 min · explainer · cluster lab · reference · quiz</span>
+      </div>
+    </a>
+
+    <a class="topic" href="llm-internals/">
+      <div class="art">
+        <svg viewBox="0 0 400 170" aria-hidden="true">
+          <g font-family="ui-monospace,monospace" font-size="10.5" fill="var(--ink)">
+            <g fill="var(--surface)" stroke="var(--line)"><rect x="24" y="26" width="52" height="18" rx="4"/><rect x="24" y="52" width="52" height="18" rx="4"/><rect x="24" y="78" width="52" height="18" rx="4"/><rect x="24" y="104" width="52" height="18" rx="4"/></g>
+            <rect x="24" y="130" width="52" height="18" rx="4" fill="var(--accent-soft)" stroke="var(--accent)"/>
+            <text x="50" y="39" text-anchor="middle">The</text><text x="50" y="65" text-anchor="middle">·chef</text><text x="50" y="91" text-anchor="middle">·said</text><text x="50" y="117" text-anchor="middle">·it</text><text x="50" y="143" text-anchor="middle">·was</text>
+          </g>
+          <g fill="var(--accent)">
+            <rect x="92" y="28" width="6" height="14" rx="1" opacity=".7"/><rect x="100" y="28" width="6" height="14" rx="1" opacity=".3"/><rect x="108" y="28" width="6" height="14" rx="1" fill="var(--accent-2)" opacity=".6"/><rect x="116" y="28" width="6" height="14" rx="1" opacity=".5"/>
+            <rect x="92" y="54" width="6" height="14" rx="1" fill="var(--accent-2)" opacity=".5"/><rect x="100" y="54" width="6" height="14" rx="1" opacity=".8"/><rect x="108" y="54" width="6" height="14" rx="1" opacity=".3"/><rect x="116" y="54" width="6" height="14" rx="1" fill="var(--accent-2)" opacity=".7"/>
+            <rect x="92" y="80" width="6" height="14" rx="1" opacity=".4"/><rect x="100" y="80" width="6" height="14" rx="1" fill="var(--accent-2)" opacity=".6"/><rect x="108" y="80" width="6" height="14" rx="1" opacity=".9"/><rect x="116" y="80" width="6" height="14" rx="1" opacity=".3"/>
+            <rect x="92" y="106" width="6" height="14" rx="1" opacity=".6"/><rect x="100" y="106" width="6" height="14" rx="1" opacity=".5"/><rect x="108" y="106" width="6" height="14" rx="1" fill="var(--accent-2)" opacity=".4"/><rect x="116" y="106" width="6" height="14" rx="1" opacity=".8"/>
+          </g>
+          <g fill="none" stroke="var(--accent)"><path d="M150 113 C 128 113, 128 61, 150 61" stroke-width="5" stroke-opacity=".7"/><path d="M150 113 C 136 113, 136 87, 150 87" stroke-width="1.5" stroke-opacity=".35"/><path d="M150 113 C 120 113, 120 35, 150 35" stroke-width="1.2" stroke-opacity=".3"/></g>
+          <g fill="var(--surface)" stroke="var(--line)"><rect x="150" y="28" width="22" height="14" rx="3"/><rect x="150" y="54" width="22" height="14" rx="3"/><rect x="150" y="80" width="22" height="14" rx="3"/><rect x="150" y="106" width="22" height="14" rx="3" stroke="var(--accent)" stroke-width="2"/>
+            <rect x="190" y="28" width="22" height="14" rx="3"/><rect x="190" y="54" width="22" height="14" rx="3"/><rect x="190" y="80" width="22" height="14" rx="3"/><rect x="190" y="106" width="22" height="14" rx="3"/></g>
+          <rect x="240" y="22" width="140" height="128" rx="10" fill="var(--surface)" stroke="var(--line)"/>
+          <g font-family="ui-monospace,monospace" font-size="10" fill="var(--ink)"><text x="252" y="44">·delicious</text><text x="252" y="76">·perfect</text><text x="252" y="108">·too</text><text x="252" y="140">·bland</text></g>
+          <g fill="var(--lane)"><rect x="252" y="50" width="116" height="5" rx="2.5"/><rect x="252" y="82" width="116" height="5" rx="2.5"/><rect x="252" y="114" width="116" height="5" rx="2.5"/></g>
+          <g fill="var(--accent)"><rect x="252" y="50" width="60" height="5" rx="2.5"/><rect x="252" y="82" width="34" height="5" rx="2.5"/><rect x="252" y="114" width="28" height="5" rx="2.5"/></g>
+        </svg>
+      </div>
+      <div class="body">
+        <div class="eyebrow">AI · 1 diagram</div>
+        <h2>How an LLM writes</h2>
+        <p>Tokens, embeddings, attention and transformer blocks, then temperature, sampling, the KV cache and the context window, one token at a time.</p>
+        <span class="note">≈ 25 min · explainer · playground · reference · quiz</span>
+      </div>
+    </a>
+  </div>
+</main>
+<footer><div class="wrap">AILearn · No account needed.</div></footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

@@ -1,20 +1,9 @@
-import { CanvasBackdrop } from "@/components/layout/CanvasBackdrop";
+import type { Metadata } from "next";
+import styles from "./auth.module.css";
+
+/** Account pages exist for TCF Canada (shared accounts). They're not linked from AILearn and not indexed. */
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <div style={{
-      minHeight: "100vh",
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      background: "var(--bg-app)",
-      position: "relative",
-    }}>
-      {/* Atmospheric backdrop for auth — login/signup are hero moments;
-          mesh + grain make them feel like the front door of a premium app
-          rather than a generic form page. */}
-      <CanvasBackdrop />
-      {children}
-    </div>
-  );
+  return <main className={styles.shell}>{children}</main>;
 }

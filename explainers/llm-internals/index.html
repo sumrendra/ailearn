@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How LLMs work, explained visually: tokens, attention, sampling, KV cache</title>
+<meta name="description" content="Watch a language model generate text step by step: tokenization, embeddings, attention, transformer blocks, temperature and top-p, the KV cache and the context window.">
+<link rel="canonical" href="/llm-internals/">
+<script>try{if(localStorage.getItem("theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+<link rel="stylesheet" href="../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"LearningResource","name":"How LLMs work, explained visually","description":"A language model generating text, one token at a time, with an interactive diagram.","learningResourceType":"Interactive explainer","educationalLevel":"Intermediate","timeRequired":"PT25M","inLanguage":"en","teaches":["Tokenization","Embeddings","Attention","Transformer blocks","Temperature","Top-p sampling","KV cache","Context window"]}
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="../">AILearn</a>
+    <span class="crumb">/ <b>LLM internals</b></span>
+    <nav class="tabs" aria-label="Sections">
+      <a href="#overview" data-view="overview">Overview</a>
+      <a href="#explain" data-view="explain">Explain</a>
+      <a href="#lab" data-view="lab">Lab</a>
+      <a href="#reference" data-view="reference">Reference</a>
+      <a href="#quiz" data-view="quiz">Quiz</a>
+    </nav>
+    <button class="theme" id="theme" aria-label="Toggle dark mode"></button>
+  </div>
+</header>
+
+<main>
+<!-- ================= OVERVIEW ================= -->
+<section class="view" data-view="overview">
+  <div class="wrap ov">
+    <div class="ov-hero">
+      <div>
+        <div class="eyebrow">Visual explainer · ≈ 25 min</div>
+        <h1>How an LLM writes</h1>
+        <p class="promise">What happens between your prompt and the first word of the answer, and why models behave the way they do. One diagram, built up step by step.</p>
+        <div class="meta"><span>12 steps</span><span>Model playground</span><span>No ML background needed</span></div>
+        <div class="btn-row"><a class="btn primary big" href="#explain/1">Start the explainer →</a><a class="btn big" href="#lab">Open the playground</a></div>
+      </div>
+      <aside class="model">
+        <div class="eyebrow">The whole idea in one sentence</div>
+        <p>An LLM splits text into tokens, turns each into a vector, refines every vector through dozens of identical blocks where each token looks back at the ones before it, turns the last one into a probability for every possible next token, picks one, and repeats.</p>
+      </aside>
+    </div>
+    <div class="map">
+      <div class="map-card map-explain">
+        <a class="h" href="#explain/1"><b>Explain</b><span>12 steps · ≈ 12 min</span></a>
+        <div class="parts2" id="map-explain"></div>
+      </div>
+      <div class="map-card">
+        <a class="h" href="#lab"><b>Playground</b><span>free play</span></a>
+        <p>Drive the model yourself: pick a prompt, turn temperature and top-p, generate token by token.</p>
+        <ul><li>Confident vs uncertain prompts</li><li>Greedy decoding at temperature 0</li><li>Roll the dice 100 times</li></ul>
+      </div>
+      <div class="map-card">
+        <a class="h" href="#reference"><b>Reference</b><span>look things up</span></a>
+        <ul id="map-ref"></ul>
+        <a class="h" href="#quiz" style="margin-top:14px"><b>Quiz</b><span><span id="map-quiz"></span> questions</span></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= EXPLAIN ================= -->
+<section class="view" data-view="explain" hidden>
+  <div class="player" id="player">
+    <div class="timeline-bar">
+      <div class="timeline" aria-label="Steps"></div>
+      <button class="btn" data-outline>☰ All steps</button>
+    </div>
+    <div class="player-body">
+      <div class="step-pane">
+        <div class="step-head"><span class="step-part"></span><span class="step-count"></span></div>
+        <div class="step-scroll">
+          <div class="part" data-title="One step" data-scene="llmA">
+            <article class="step" data-state='{"prompt":0,"play":true,"temp":0.8}'>
+              <div class="n">Overview</div>
+              <h3>It only ever predicts the next token</h3>
+              <p>An LLM does one thing. Given some text, it outputs a probability for every possible next token. One token is picked and appended, and the whole process runs again.</p>
+              <p>Chat, code and reasoning are all this loop. Watch a sentence get written one token at a time; new tokens are tinted blue.</p>
+            </article>
+            <article class="step" data-state='{"prompt":0,"focus":"tokens"}'>
+              <div class="n">Tokens</div>
+              <h3>Text becomes tokens</h3>
+              <p>Models don't see characters or words. A <em class="term" tabindex="0" data-def="The program that splits text into tokens using a fixed vocabulary learned from data (usually byte-pair encoding).">tokenizer</em> cuts text into <em class="term" tabindex="0" data-def="A chunk of text from the model's vocabulary: a word, part of a word, a space plus a word, or punctuation.">tokens</em>: common words are one token, rare words split into pieces (<code>tokenization</code> might become <code>token</code> + <code>ization</code>). Leading spaces belong to the token, shown as <code>·</code>.</p>
+              <p>Each token has an integer ID in a vocabulary of roughly 100,000–200,000 entries. In English, a token is about 4 characters.</p>
+            </article>
+            <article class="step" data-state='{"prompt":0,"focus":"embed"}'>
+              <div class="n">Embeddings</div>
+              <h3>Tokens become vectors</h3>
+              <p>Each ID selects one row of a large learned table: the token's <em class="term" tabindex="0" data-def="The vector of numbers a token ID is mapped to before the first block. Learned during training.">embedding</em>, a list of numbers. Llama 3 8B uses 4,096 per token; we show 8. Related meanings end up with similar vectors.</p>
+              <p>Position matters too. Most modern models add it inside attention (a technique called RoPE), so word order is known.</p>
+            </article>
+            <article class="step" data-state='{"prompt":0,"focus":"attn"}'>
+              <div class="n">Attention</div>
+              <h3>Each token looks back</h3>
+              <p>Inside each block, every token asks which earlier tokens matter to it. For <strong>it</strong>, mostly <strong>soup</strong>. This is <em class="term" tabindex="0" data-def="A weighted mix of earlier tokens' information. The weights come from comparing one token's query vector with each earlier token's key vector.">attention</em>: a weighted mix of earlier tokens' information, with weights computed from the vectors themselves.</p>
+              <p>A token only looks <em>backwards</em>. Each block runs many heads side by side (32 in Llama 3 8B). <strong>Click any token</strong> in the diagram to see its attention.</p>
+            </article>
+            <article class="step" data-state='{"prompt":0,"focus":"layers","pulse":true}'>
+              <div class="n">Blocks</div>
+              <h3>The same block, dozens of times</h3>
+              <p>A <em class="term" tabindex="0" data-def="Attention followed by a feed-forward network, each adding its result back onto the token's vector (the residual stream).">transformer block</em> is attention followed by a small neural network applied to each token. Blocks are stacked: 32 in Llama 3 8B, 80 in the 70B.</p>
+              <p>Each block reads every token's vector, adds a refinement, and passes it on; all tokens travel together (the pulse). By the top, <strong>it</strong>'s vector carries what "it" refers to.</p>
+            </article>
+            <article class="step" data-state='{"prompt":0,"focus":"output"}'>
+              <div class="n">Output</div>
+              <h3>A probability for every token</h3>
+              <p>Only the <strong>last</strong> token's final vector decides what comes next. It's scored against every vocabulary token (the <em class="term" tabindex="0" data-def="Raw scores, one per vocabulary token, before softmax turns them into probabilities.">logits</em>), and <em class="term" tabindex="0" data-def="A function that turns any list of scores into probabilities that are all positive and sum to 1.">softmax</em> turns scores into probabilities that sum to 100%.</p>
+              <p>The model doesn't output a word. It outputs this distribution; something else has to choose.</p>
+            </article>
+            <article class="step" data-state='{"prompt":0,"focus":"output","temp":1}'>
+              <div class="n">Temperature</div>
+              <h3>Turning the dial</h3>
+              <div class="q" data-predict data-reveal='{"prompt":0,"focus":"output","temp":0}'>
+                <div class="ql">Predict first</div>
+                <p class="qq">You set temperature to 0. What happens to these probabilities?</p>
+                <div class="opts">
+                  <button class="opt">They flatten: every token equally likely</button>
+                  <button class="opt" data-right>The top token gets 100%, so it's always picked</button>
+                  <button class="opt">Nothing; temperature only affects speed</button>
+                  <button class="opt">The model gets more creative</button>
+                </div>
+                <div class="why"><b>The top token takes everything.</b>Temperature divides the scores before softmax. Low exaggerates differences; at 0 the top token always wins ("greedy decoding"). High flattens the distribution so unlikely tokens get picked more. Thin marks show the original probabilities.</div>
+              </div>
+            </article>
+          </div>
+          <div class="part" data-title="The loop" data-scene="llmA">
+            <article class="step" data-state='{"prompt":0,"play":true,"temp":1.3,"topP":0.9}'>
+              <div class="n">Sampling</div>
+              <h3>A weighted dice roll</h3>
+              <p>Choosing the next token is a weighted dice roll. Temperature reshapes the dice; <em class="term" tabindex="0" data-def="Keep the smallest set of most-likely tokens whose probabilities add up to p, drop the rest, and renormalise.">top-p</em> removes the unlikely tail, keeping the smallest set of tokens whose probabilities add up to <em>p</em>. Struck-through tokens can't be picked.</p>
+              <p>Here: temperature 1.3, top-p 0.9. Let it run a few times and the sentence changes.</p>
+            </article>
+            <article class="step" data-state='{"prompt":2,"play":true,"temp":0.8}'>
+              <div class="n">The loop</div>
+              <h3>One token at a time</h3>
+              <p>The chosen token is appended and becomes input for the next step: that's what <em class="term" tabindex="0" data-def="Generating one token at a time, each conditioned on everything generated so far.">autoregressive</em> means.</p>
+              <p>It's why answers stream. Every token needs a full pass through all the blocks, and can't start until the previous token is known. A 500-token answer is 500 passes in a row.</p>
+            </article>
+            <article class="step" data-state='{"prompt":2,"play":true,"temp":0.8,"showKV":true,"focus":"kv"}'>
+              <div class="n">KV cache</div>
+              <h3>Don't recompute the past</h3>
+              <p>Earlier tokens never change: they can't see anything after themselves. So each block stores the keys and values it computed for them, the <em class="term" tabindex="0" data-def="Stored attention keys and values for every earlier token, per block, so each new token only computes its own.">KV cache</em>, and each step computes only one new row.</p>
+              <p>The price is memory that grows with every token: about 128 KB per token for Llama 3 8B, or 1 GB for 8,000 tokens.</p>
+            </article>
+            <article class="step" data-state='{"prompt":2,"play":true,"temp":0.8,"ctx":10}'>
+              <div class="n">Context window</div>
+              <h3>A fixed amount of memory</h3>
+              <p>A model attends to a fixed number of tokens: its <em class="term" tabindex="0" data-def="The maximum number of tokens (prompt plus output) a model can attend to in one call.">context window</em>. Llama 3 has 8,192; Llama 3.1 has 128K. Here it's 10, so the oldest tokens drop out (struck through).</p>
+              <p>Everything the model knows about your conversation is in this window. Nothing persists between calls, so chat apps resend, trim or summarise history each time.</p>
+            </article>
+            <article class="step" data-state='{"prompt":0,"play":true,"temp":0.8}'>
+              <div class="n">Summary</div>
+              <h3>That's all of inference</h3>
+              <p>Text → tokens → vectors → dozens of identical blocks where tokens look back at each other → a probability for every next token → pick one → repeat.</p>
+              <p>The billions of parameters are the numbers in the embedding table and the blocks. Try it yourself in the <a href="#lab">playground</a>.</p>
+            </article>
+          </div>
+        </div>
+        <div class="step-nav">
+          <button class="btn" data-nav="prev">← Back</button>
+          <span class="hint">← → keys</span>
+          <span class="sp"></span>
+          <button class="btn primary" data-nav="next" data-finish="#lab">Next →</button>
+        </div>
+      </div>
+      <div class="scene-pane">
+        <figure class="card scene" id="llmA">
+          <svg viewBox="0 0 720 420" role="img" aria-labelledby="llmA-cap"></svg>
+          <div class="scene-bar">
+            <span>tokens <b data-k="ntok"></b></span>
+            <span>temperature <b data-k="temp"></b></span>
+            <span>top-p <b data-k="topp"></b></span>
+            <span class="sp"></span>
+            <button class="icon-btn" data-k="speed"></button>
+            <button class="icon-btn" data-k="pause">pause</button>
+          </div>
+          <figcaption class="cap" id="llmA-cap"></figcaption>
+        </figure>
+      </div>
+    </div>
+    <aside class="outline" aria-label="All steps">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span class="eyebrow">All steps</span><button class="icon-btn" data-outline>close</button></div>
+      <div class="outline-list"></div>
+    </aside>
+  </div>
+</section>
+
+<!-- ================= LAB ================= -->
+<section class="view" data-view="lab" hidden>
+  <div class="wrap">
+    <div style="padding-top:28px"><div class="eyebrow">Playground</div><h2 style="margin-top:8px">Drive the model</h2>
+      <p class="lede">Pick a prompt, set the dials, generate. Compare "Capital", where the model is very sure, with "Story", where it isn't, and see how much temperature matters in each.</p></div>
+    <div class="llm-lab">
+      <div style="display:grid;gap:14px">
+        <figure class="card scene" id="llmB">
+          <svg viewBox="0 0 720 420" role="img" aria-labelledby="llmB-cap"></svg>
+          <div class="scene-bar">
+            <span>tokens <b data-k="ntok"></b></span>
+            <span>temperature <b data-k="temp"></b></span>
+            <span>top-p <b data-k="topp"></b></span>
+            <span class="sp"></span>
+            <button class="icon-btn" data-k="speed"></button>
+            <button class="icon-btn" data-k="pause">pause</button>
+          </div>
+          <figcaption class="cap" id="llmB-cap"></figcaption>
+        </figure>
+        <div class="outbox" id="llmOut" aria-live="polite"></div>
+      </div>
+      <div class="controls">
+        <div class="ctl"><div class="lbl">Prompt</div>
+          <div class="seg" id="promptSeg"><button data-v="0">Soup</button><button data-v="1">Capital</button><button data-v="2">Story</button></div></div>
+        <div class="ctl"><label for="temp">Temperature <b id="vT">0.8</b></label><input type="range" id="temp" min="0" max="2" step="0.1" value="0.8"></div>
+        <div class="ctl"><label for="topp">Top-p <b id="vTP">1.00</b></label><input type="range" id="topp" min="0.1" max="1" step="0.05" value="1"></div>
+        <div class="btn-row">
+          <button class="btn primary" id="next">Next token</button>
+          <button class="btn" id="auto">Auto</button>
+          <button class="btn" id="resetLLM">Reset</button>
+        </div>
+        <div class="panel">
+          <div class="eyebrow">Experiment</div>
+          <p class="goal">Roll the dice 100 times for the <em>current</em> next token and compare the counts with the bars.</p>
+          <button class="btn" id="roll">Sample 100 times</button>
+          <div class="samples" id="samples" style="margin-top:12px"></div>
+        </div>
+        <p class="note">This playground's probabilities are hand-written to illustrate the mechanics. They don't come from a real model.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= REFERENCE ================= -->
+<section class="view" data-view="reference" hidden>
+  <div class="wrap">
+    <div class="ref" id="refRoot">
+      <nav class="toc" aria-label="Reference sections">
+        <div class="eyebrow">Reference</div>
+        <a href="#reference/phases">Prefill vs decode</a>
+        <a href="#reference/numbers">Numbers worth knowing</a>
+        <a href="#reference/training">How the weights got there</a>
+        <a href="#reference/sampling">Sampling settings</a>
+        <a href="#reference/failures">Why LLMs fail the way they do</a>
+        <a href="#reference/glossary">Glossary</a>
+      </nav>
+      <div class="ref-body">
+        <section id="phases">
+          <h2>Prefill vs decode</h2>
+          <p>A request has two phases with very different performance; most latency questions come down to which one you're in.</p>
+          <table>
+            <tr><th></th><th>Prefill</th><th>Decode</th></tr>
+            <tr><td>What runs</td><td>The whole prompt, every row at once</td><td>One new row per step</td></tr>
+            <tr><td>Bottleneck</td><td>Compute (lots of parallel maths)</td><td>Memory bandwidth (reading the weights and KV cache per token)</td></tr>
+            <tr><td>You feel it as</td><td>Time to first token</td><td>Tokens per second while streaming</td></tr>
+            <tr><td>Grows with</td><td>Prompt length</td><td>Output length</td></tr>
+          </table>
+          <div class="callout insight"><div class="k">Practical consequence</div>
+            <p>Output tokens are slower and usually priced higher than input tokens. A long prompt with a short answer is often faster than a short prompt with a long one. Providers also cache repeated prompt prefixes, so putting stable content (system prompt, documents) first makes repeat calls cheaper.</p></div>
+        </section>
+        <section id="numbers">
+          <h2>Numbers worth knowing</h2>
+          <table>
+            <tr><th>Model</th><th>Parameters</th><th>Blocks</th><th>Vector size</th><th>Vocabulary</th><th>Context</th></tr>
+            <tr><td>GPT-2 small (2019)</td><td>124M</td><td>12</td><td>768</td><td>50,257</td><td>1,024</td></tr>
+            <tr><td>GPT-3 (2020)</td><td>175B</td><td>96</td><td>12,288</td><td>50,257</td><td>2,048</td></tr>
+            <tr><td>Llama 3 8B (2024)</td><td>8B</td><td>32</td><td>4,096</td><td>128,256</td><td>8,192 (3.1: 128K)</td></tr>
+            <tr><td>Llama 3 70B (2024)</td><td>70B</td><td>80</td><td>8,192</td><td>128,256</td><td>8,192 (3.1: 128K)</td></tr>
+          </table>
+          <h4>Rules of thumb</h4>
+          <table>
+            <tr><td>Tokens per English word</td><td>≈ 1.3 (1 token ≈ 4 characters)</td></tr>
+            <tr><td>Memory for weights</td><td>parameters × bytes each: 8B at 16-bit ≈ 16 GB; 4-bit quantised ≈ 5 GB</td></tr>
+            <tr><td>KV cache per token</td><td>2 × blocks × KV heads × head size × bytes: Llama 3 8B ≈ 128 KB</td></tr>
+            <tr><td>Training data</td><td>Llama 3 was pretrained on over 15 trillion tokens</td></tr>
+          </table>
+        </section>
+        <section id="training">
+          <h2>How the weights got there</h2>
+          <p>The explainer shows <strong>inference</strong>: weights are fixed and nothing is learned. Training produced them in three stages, all with the same architecture.</p>
+          <table>
+            <tr><th>Stage</th><th>Data</th><th>What it adds</th></tr>
+            <tr><td>1. Pretraining</td><td>Trillions of tokens of text and code</td><td>Predict the next token, measure how surprised the model was by the real one, nudge every weight to be less surprised. Produces a <em>base model</em> that continues text but doesn't answer questions.</td></tr>
+            <tr><td>2. Instruction tuning</td><td>Thousands to millions of example conversations</td><td>Same objective on curated dialogues, so the model responds like an assistant.</td></tr>
+            <tr><td>3. Preference tuning</td><td>Pairs of better and worse answers (RLHF, DPO)</td><td>Shifts probabilities towards helpful, harmless, well-formatted answers. Reasoning models add reinforcement learning on checkable tasks.</td></tr>
+          </table>
+          <div class="callout"><div class="k">Common misconception</div>
+            <p>A model doesn't learn from your conversation. Within one call, what it "remembers" is its context window. Across calls, nothing changes unless the provider trains a new version.</p></div>
+        </section>
+        <section id="sampling">
+          <h2>Sampling settings</h2>
+          <table>
+            <tr><th>Setting</th><th>What it does</th><th>Typical use</th></tr>
+            <tr><td><code>temperature</code></td><td>Sharpens (low) or flattens (high) the distribution</td><td>0–0.3 for extraction, classification, code; 0.7–1 for writing</td></tr>
+            <tr><td><code>top_p</code></td><td>Drops the unlikely tail</td><td>0.9–1. Usually tune temperature <em>or</em> top-p, not both</td></tr>
+            <tr><td><code>top_k</code></td><td>Keeps only the k most likely tokens</td><td>Common in open-model servers; 40–100</td></tr>
+            <tr><td><code>max_tokens</code></td><td>Hard cap on output length</td><td>Bounds cost and latency; may stop mid-sentence</td></tr>
+            <tr><td><code>stop</code></td><td>Strings that end generation early</td><td>Structured output, delimiters</td></tr>
+            <tr><td>Frequency / presence penalty</td><td>Lowers the score of tokens already used</td><td>Reduce repetition in long text</td></tr>
+            <tr><td><code>seed</code></td><td>Fixes the dice</td><td>Best-effort reproducibility only</td></tr>
+          </table>
+        </section>
+        <section id="failures">
+          <h2>Why LLMs fail the way they do</h2>
+          <p>Most famous failure modes come straight from one stage of the diagram.</p>
+          <table>
+            <tr><th>Symptom</th><th>Where it comes from</th></tr>
+            <tr><td>Miscounts the r's in "strawberry"</td><td><strong>Tokens.</strong> The model sees a few token IDs, not letters.</td></tr>
+            <tr><td>Confident, wrong facts; invented citations</td><td><strong>Output.</strong> It picks <em>plausible</em> tokens. Nothing in the loop checks truth.</td></tr>
+            <tr><td>Different answers to the same question</td><td><strong>Sampling.</strong> Temperature above 0 is a dice roll; even at 0, batching and floating-point maths can vary slightly.</td></tr>
+            <tr><td>Forgets the start of a long chat</td><td><strong>Context window.</strong> Trimmed tokens are invisible.</td></tr>
+            <tr><td>Obeys instructions hidden in a document</td><td><strong>Tokens.</strong> Instructions and data are one token stream; there's no separate channel.</td></tr>
+            <tr><td>Long answers slow, long prompts much less so</td><td><strong>The loop.</strong> Every output token is a full pass.</td></tr>
+          </table>
+        </section>
+        <section id="glossary">
+          <h2>Glossary</h2>
+          <dl class="gloss">
+            <dt>Token</dt><dd>A chunk of text from the model's fixed vocabulary.</dd>
+            <dt>Tokenizer</dt><dd>Splits text into tokens and maps them to IDs.</dd>
+            <dt>Embedding</dt><dd>The vector a token ID is mapped to before the first block.</dd>
+            <dt>Attention</dt><dd>Each token's weighted mix of earlier tokens' information.</dd>
+            <dt>Attention head</dt><dd>One of many parallel attention computations in a block.</dd>
+            <dt>Causal mask</dt><dd>The rule that a token can only attend to tokens before it.</dd>
+            <dt>Transformer block</dt><dd>Attention plus a feed-forward network; stacked dozens of times.</dd>
+            <dt>Residual stream</dt><dd>The per-token vector each block reads and adds its result back onto.</dd>
+            <dt>Logits</dt><dd>One raw score per vocabulary token for the next position.</dd>
+            <dt>Softmax</dt><dd>Turns logits into probabilities that sum to 1.</dd>
+            <dt>Temperature</dt><dd>Divides logits before softmax: low = sharper, high = flatter.</dd>
+            <dt>Top-p</dt><dd>Keeps the smallest set of likely tokens whose probabilities reach p.</dd>
+            <dt>Greedy decoding</dt><dd>Always picking the most likely token (temperature 0).</dd>
+            <dt>Autoregressive</dt><dd>Generating one token at a time, each conditioned on all before it.</dd>
+            <dt>KV cache</dt><dd>Stored keys and values for earlier tokens, reused at each step.</dd>
+            <dt>Context window</dt><dd>The maximum number of tokens the model can attend to.</dd>
+            <dt>Prefill / decode</dt><dd>Processing the prompt in parallel / generating output token by token.</dd>
+            <dt>Parameters</dt><dd>All learned numbers in the model: embeddings and block weights.</dd>
+          </dl>
+        </section>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= QUIZ ================= -->
+<section class="view" data-view="quiz" hidden>
+  <div class="wrap quiz" id="quiz">
+    <div class="eyebrow">Quiz</div>
+    <h2>Six questions</h2>
+    <p class="lede">Every answer explains every option.</p>
+    <div class="qgrid">
+      <div class="q"><div class="ql">Tokens</div>
+        <p class="qq">Why does a strong model sometimes fail to count the letters in a word?</p>
+        <div class="opts">
+          <button class="opt" data-why="Counting is easy for the model when it can see the items. The issue is what it sees.">It's bad at arithmetic</button>
+          <button class="opt" data-right data-why="The word arrives as one or a few token IDs. The letters inside aren't directly visible; the model has to have memorised spellings.">It sees token IDs, not individual letters</button>
+          <button class="opt" data-why="Temperature changes which token is picked, not what the model can perceive.">The temperature is too high</button>
+        </div><div class="why"></div></div>
+      <div class="q"><div class="ql">Sampling</div>
+        <p class="qq">You're extracting fields from invoices into JSON. Which temperature?</p>
+        <div class="opts">
+          <button class="opt" data-right data-why="You want the most likely token every time. Low temperature removes randomness that could produce a malformed field.">0, or close to it</button>
+          <button class="opt" data-why="Around 1 keeps the dice roll, so you may get a less likely, wrong value.">About 1, the default</button>
+          <button class="opt" data-why="High temperature makes unlikely tokens more likely: the opposite of what extraction needs.">Above 1.5, to explore more options</button>
+        </div><div class="why"></div></div>
+      <div class="q"><div class="ql">The loop</div>
+        <p class="qq">The prompt is 3,000 tokens and the answer 500 tokens. Roughly how many passes through the model run <em>one after another</em>?</p>
+        <div class="opts">
+          <button class="opt" data-why="The prompt is processed in one parallel pass (prefill), so it doesn't count 3,000 times.">About 3,500</button>
+          <button class="opt" data-right data-why="Prefill handles the prompt in parallel, then each output token needs its own pass: about 500 in sequence.">About 500</button>
+          <button class="opt" data-why="Each output token depends on the previous one, so they can't all be produced at once.">One</button>
+        </div><div class="why"></div></div>
+      <div class="q"><div class="ql">KV cache</div>
+        <p class="qq">During a long conversation, what keeps growing in GPU memory?</p>
+        <div class="opts">
+          <button class="opt" data-why="Weights are fixed during inference.">The model's weights</button>
+          <button class="opt" data-right data-why="Every token adds its keys and values for every block. That's why long contexts are memory-hungry.">The KV cache</button>
+          <button class="opt" data-why="The vocabulary is fixed by the tokenizer.">The vocabulary</button>
+        </div><div class="why"></div></div>
+      <div class="q"><div class="ql">Output</div>
+        <p class="qq">A model cites a research paper that doesn't exist. Best explanation?</p>
+        <div class="opts">
+          <button class="opt" data-why="Inference involves no database lookup.">Its database had a corrupt entry</button>
+          <button class="opt" data-right data-why="Author names, titles and years are each plausible tokens. The loop optimises for plausible continuations, and nothing verifies they exist.">It generated a plausible-looking sequence of tokens</button>
+          <button class="opt" data-why="Lying requires intent. This is the mechanics of next-token prediction.">It's deliberately making things up</button>
+        </div><div class="why"></div></div>
+      <div class="q"><div class="ql">Inference</div>
+        <p class="qq">Two identical requests at temperature 0.8 return different answers. Why?</p>
+        <div class="opts">
+          <button class="opt" data-why="Weights don't change between calls; nothing is learned at inference time.">The model learned from the first request</button>
+          <button class="opt" data-right data-why="At temperature 0.8 each token is a weighted random choice, so paths diverge after the first different pick.">Each token is sampled, so the paths diverge</button>
+          <button class="opt" data-why="Context is sent with each request; the two calls were identical.">The second request had less context</button>
+        </div><div class="why"></div></div>
+    </div>
+  </div>
+</section>
+</main>
+<footer><div class="wrap">AILearn · How an LLM writes, explained visually · The diagram's probabilities are hand-written for illustration; architecture numbers are from published model cards.</div></footer>
+
+<script src="../assets/site.js"></script>
+<script src="../assets/llm.js"></script>
+<script>
+(() => {
+const {LLMScene, nextDist, shape, sample} = window.LLM, E = window.Explainer, $ = id => document.getElementById(id);
+E.player($("player"), {llmA: new LLMScene($("llmA"), "la")});
+E.reference($("refRoot"));
+
+const B = new LLMScene($("llmB"), "lb");
+B.outEl = $("llmOut");
+const cfg = {prompt:0, temp:0.8, topP:1, play:false, showDist:true};
+B.setState({...cfg});
+const paintSeg = () => $("promptSeg").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.v === cfg.prompt));
+const setAuto = on => { cfg.play = on; $("auto").textContent = on ? "Stop" : "Auto"; B.configure({play:on}); };
+paintSeg();
+$("promptSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; cfg.prompt = +b.dataset.v; B.setState({...cfg}); paintSeg(); $("samples").innerHTML = ""; });
+$("temp").addEventListener("input", e => { cfg.temp = +e.target.value; $("vT").textContent = cfg.temp.toFixed(1); B.configure({temp:cfg.temp}); });
+$("topp").addEventListener("input", e => { cfg.topP = +e.target.value; $("vTP").textContent = cfg.topP.toFixed(2); B.configure({topP:cfg.topP}); });
+$("next").addEventListener("click", () => B.stepOnce());
+$("auto").addEventListener("click", () => setAuto(!cfg.play));
+$("resetLLM").addEventListener("click", () => { setAuto(false); B.setState({...cfg}); $("samples").innerHTML = ""; });
+$("roll").addEventListener("click", () => {
+  const sh = shape(nextDist(B.toks), cfg.temp, cfg.topP), counts = {};
+  for (let i = 0; i < 100; i++) { const t = sample(sh); counts[t] = (counts[t] || 0) + 1; }
+  $("samples").innerHTML = sh.filter(d => !d.cut).map(d => `<div><span>${E.esc(d.tok.replace(/^ /, "·"))}</span><i style="width:${counts[d.tok] || 0}%"></i><span>${counts[d.tok] || 0}</span></div>`).join("");
+});
+})();
+</script>
+</body>
+</html>
