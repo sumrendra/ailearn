@@ -1,6 +1,6 @@
 # AILearn roadmap: System Design lab v2, Kubernetes, next topics
 
-> Status: **approved 2026-12-14** (lane board, shell first). **Done:** A (shared lab shell, Kafka moved onto it), B (`engines/system/architecture.ts`, 36 tests), K1 (`engines/k8s/*` by Gemini, reviewed, 27 tests). **Next:** C (Architecture Lab UI), then K2/K3. Note for K3: polish the K8s challenge goal texts (some give the answer away). Builds on [REDESIGN-PLAN.md](./REDESIGN-PLAN.md) and [CONTENT-DESIGN.md](./CONTENT-DESIGN.md).
+> Status: **approved 2026-12-14** (lane board, shell first). **Done:** A (shared lab shell, Kafka moved onto it), B (`engines/system/architecture.ts`, 36 tests), K1 (`engines/k8s/*` by Gemini, reviewed, 27 tests). C (Architecture Lab, "Design it" part, Building blocks page) — **deployed 2026-12-15 at `a5cdcde`**. **Next:** K2/K3 (Kubernetes topic). Known gap: the lab board scrolls sideways in narrow panes (phone layouts are Phase 5). Note for K3: polish the K8s challenge goal texts (some give the answer away). Builds on [REDESIGN-PLAN.md](./REDESIGN-PLAN.md) and [CONTENT-DESIGN.md](./CONTENT-DESIGN.md).
 > Live now: Kafka, LLM internals, System Design ("How systems scale").
 
 ## 1. What's wrong with the Capacity Lab today
