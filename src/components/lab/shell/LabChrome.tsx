@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useId, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { memo, useId, useRef, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { SpeedButton } from "@/components/scene/SpeedButton";
 import type { LabChallengeStatus, LogEntry } from "./store";
 import shell from "./lab.module.css";
@@ -22,6 +22,8 @@ export function LabFrame({
   board,
   logs,
   logTitle = "Event log · newest first",
+  bottom,
+  bottomHeight,
   sidebar,
 }: {
   rootRef: RefObject<HTMLDivElement | null>;
@@ -34,10 +36,18 @@ export function LabFrame({
   board: ReactNode;
   logs: LogEntry[];
   logTitle?: string;
+  /** Replaces the event log under the board (e.g. a tabbed log + terminal). */
+  bottom?: ReactNode;
+  /** Height of the area under the board, px (default 168). */
+  bottomHeight?: number;
   sidebar: ReactNode;
 }) {
   return (
-    <div className={shell.lab} ref={rootRef}>
+    <div
+      className={shell.lab}
+      ref={rootRef}
+      style={bottomHeight ? ({ "--lab-bottom": `${bottomHeight}px` } as CSSProperties) : undefined}
+    >
       <div className={shell.labBar}>
         <span className={shell.title}>{title}</span>
         {addButtons}
@@ -54,7 +64,7 @@ export function LabFrame({
       <div className={shell.labMain}>
         <div className={shell.labStage}>
           {board}
-          <EventLog logs={logs} title={logTitle} />
+          {bottom ?? <EventLog logs={logs} title={logTitle} />}
         </div>
         {sidebar}
       </div>

@@ -1,0 +1,483 @@
+/* Kubernetes Cluster Lab. Shared lab styles: ./shell/lab.module.css */
+
+.board {
+  display: block;
+  min-height: 0;
+}
+
+.board > :global(.eyebrow) {
+  position: relative;
+  z-index: 1;
+  margin: 4px 0 8px;
+}
+
+.desired,
+.pending,
+.nodes {
+  position: relative;
+  z-index: 1;
+}
+
+.desired {
+  margin-bottom: 18px;
+}
+
+.desired > :global(.eyebrow),
+.pending > :global(.eyebrow) {
+  margin-bottom: 8px;
+}
+
+.objRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.deploy,
+.svc {
+  width: auto;
+  min-width: 200px;
+  max-width: 300px;
+  display: grid;
+  gap: 4px;
+}
+
+.svc {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface));
+}
+
+.rollout {
+  font: 11.5px/1.4 var(--mono);
+  color: var(--accent);
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.badges em {
+  font: normal 11px var(--mono);
+  color: var(--ink-2);
+  background: var(--lane);
+  border-radius: 5px;
+  padding: 1px 6px;
+}
+
+.pending {
+  border: 1px dashed var(--warn);
+  border-radius: 11px;
+  padding: 10px 12px;
+  margin-bottom: 18px;
+  background: color-mix(in srgb, var(--warn) 6%, transparent);
+}
+
+.reason {
+  margin: 8px 0 0;
+  font: 12px var(--mono);
+  color: var(--warn);
+}
+
+.nodes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.node {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 8px 10px 10px;
+  display: grid;
+  gap: 5px;
+}
+
+.nodeSel {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.nodeDown {
+  opacity: 0.6;
+  border-style: dashed;
+}
+
+.nodeHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.nodeHead b {
+  font-weight: 650;
+  font-size: 14px;
+}
+
+.nodeHead span {
+  font: 11.5px var(--mono);
+}
+
+.nodeMeta {
+  font: 11px var(--mono);
+  color: var(--muted);
+}
+
+.okTxt {
+  color: var(--ok);
+}
+
+.warnTxt {
+  color: var(--warn);
+}
+
+.badTxt {
+  color: var(--bad);
+}
+
+.meter {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.meter span {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--lane);
+  overflow: hidden;
+}
+
+.meter i {
+  display: block;
+  height: 100%;
+  transition: width 0.3s ease;
+}
+
+.meter em {
+  font: normal 10.5px var(--mono);
+  color: var(--muted);
+  min-width: 6.5em;
+  text-align: right;
+}
+
+.barOk {
+  background: var(--ok);
+}
+
+.barWarn {
+  background: var(--warn);
+}
+
+.barBad {
+  background: var(--bad);
+}
+
+.pods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 3px;
+}
+
+.noPods {
+  font: 11px var(--mono);
+  color: var(--muted);
+}
+
+.pod {
+  display: grid;
+  justify-items: start;
+  gap: 0;
+  min-width: 52px;
+  padding: 3px 6px;
+  border-radius: 7px;
+  border: 1.5px solid transparent;
+  font: 10.5px/1.25 var(--mono);
+  cursor: pointer;
+  text-align: left;
+  color: var(--ink);
+}
+
+.pod b {
+  font-weight: 600;
+  font-size: 10px;
+  color: var(--ink-2);
+}
+
+.pod small {
+  font-size: 9px;
+}
+
+.podOk {
+  background: var(--ok-soft);
+  border-color: color-mix(in srgb, var(--ok) 55%, transparent);
+}
+
+.podStarting {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.podBad {
+  background: var(--bad-soft);
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.podPending {
+  background: transparent;
+  border: 1.5px dashed var(--warn);
+}
+
+.podTerm {
+  background: transparent;
+  border: 1.5px dashed var(--line);
+  opacity: 0.55;
+}
+
+.podOld {
+  border-style: dotted;
+}
+
+.podOld b::after {
+  content: " old";
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.podSel {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* inspector */
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+}
+
+.stepper span {
+  flex: 1;
+}
+
+.stepper b {
+  min-width: 1.6em;
+  text-align: center;
+  font: 600 14px var(--mono);
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  border: 0;
+  background: none;
+  padding: 2px 0;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+}
+
+.toggle i {
+  flex: none;
+  position: relative;
+  width: 30px;
+  height: 17px;
+  border-radius: 999px;
+  background: var(--lane);
+  border: 1px solid var(--line);
+  transition: background 0.15s ease;
+}
+
+.toggle i::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+  transition: transform 0.15s ease;
+}
+
+.toggle[aria-pressed="true"] i {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.toggle[aria-pressed="true"] i::after {
+  transform: translateX(13px);
+}
+
+.select {
+  width: 100%;
+  font: 13px var(--sans);
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.yaml {
+  margin: 10px 0;
+}
+
+.yaml summary {
+  cursor: pointer;
+  font: 600 12px var(--mono);
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+
+.yaml pre,
+.pre {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  background: var(--sunken);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: 11.5px/1.5 var(--mono);
+  overflow: auto;
+  max-height: 340px;
+  white-space: pre;
+}
+
+.podTitle {
+  font: 600 14px var(--mono) !important;
+  word-break: break-all;
+}
+
+.scenarios {
+  display: grid;
+  gap: 6px;
+}
+
+.scenarios :global(.btn) {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+/* bottom panel */
+.bottom {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  border-top: 1px solid var(--line);
+  background: var(--sunken);
+}
+
+.bottomTabs {
+  display: flex;
+  gap: 2px;
+  padding: 4px 16px 0;
+}
+
+.bottomTabs button {
+  border: 0;
+  background: none;
+  padding: 6px 10px;
+  font: 600 12px var(--mono);
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+
+.bottomTabs button[aria-selected="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+
+.bottomBody {
+  min-height: 0;
+  display: grid;
+}
+
+.bottomBody > div {
+  border-top: 0;
+}
+
+.term {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  padding: 4px 16px 8px;
+}
+
+.termBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding-bottom: 4px;
+}
+
+.termBar :global(button) {
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.quickOn {
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+}
+
+.live {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 11.5px var(--mono);
+  color: var(--muted);
+}
+
+.termOut {
+  margin: 0;
+  overflow: auto;
+  font: 11.5px/1.45 var(--mono);
+  color: var(--ink-2);
+  white-space: pre;
+}
+
+.termIn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+  font: 12.5px var(--mono);
+}
+
+.termIn label {
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.termIn input {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  font: 12.5px var(--mono);
+  color: var(--ink);
+  padding: 4px 0;
+  outline: none;
+}

@@ -8,6 +8,7 @@ import { FlowEngine, KEYS } from "@/engines/kafka/flow";
 import { ReplicationEngine } from "@/engines/kafka/replication";
 import { LlmEngine } from "@/engines/llm/generation";
 import { ScalingEngine } from "@/engines/system/scaling";
+import { K8sScene } from "@/engines/k8s/scene";
 import type { SceneId, SceneState } from "@/topics/types";
 
 export type AnyEngine = Engine<SceneState>;
@@ -80,6 +81,21 @@ export const SCENES: Record<SceneId, SceneDef> = {
       ];
       if (s.slowWork) items.push({ label: "write p50", value: `${m.writeP50} ms`, tone: m.writeP50 > 200 ? "up" : undefined });
       items.push({ label: "cost", value: `$${m.costPerMonth.toLocaleString("en-US")}/mo` });
+      return items;
+    },
+  },
+  "k8s-cluster": {
+    create: () => new K8sScene() as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as K8sScene).metrics();
+      const items: BarItem[] = [
+        { label: "desired", value: String(m.desired) },
+        { label: "ready", value: String(m.ready), tone: m.ready < m.desired ? "up" : undefined },
+      ];
+      if (m.pending) items.push({ label: "pending", value: String(m.pending), tone: "up" });
+      if (m.restarts) items.push({ label: "restarts", value: String(m.restarts), tone: "bad" });
+      items.push({ label: "requests ok", value: `${(m.successRate * 100).toFixed(m.successRate >= 0.999 ? 0 : 1)}%`, tone: m.successRate < 0.99 ? "bad" : undefined });
+      items.push({ label: "nodes ready", value: `${m.nodesReady}/${m.nodesTotal}`, tone: m.nodesReady < m.nodesTotal ? "bad" : undefined });
       return items;
     },
   },

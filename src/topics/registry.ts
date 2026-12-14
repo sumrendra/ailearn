@@ -59,6 +59,19 @@ export const TOPICS: readonly TopicMeta[] = [
     labName: "Architecture Lab",
     diagrams: 1,
   },
+  {
+    slug: "kubernetes",
+    title: "How Kubernetes runs your app",
+    short: "Kubernetes",
+    area: "Infrastructure",
+    summary:
+      "Nodes, pods and the scheduler, Deployments and rolling updates, Services, autoscaling, and what really happens when a pod crashes or a node dies.",
+    model:
+      "You declare the state you want: this image, this many copies, this much CPU each. Controllers in the cluster keep comparing that with what is actually running and nudge it, one step at a time, until reality matches, and keep doing so when things break.",
+    minutes: 25,
+    labName: "Cluster Lab",
+    diagrams: 1,
+  },
 ];
 
 export function getTopic(slug: string): TopicMeta | undefined {

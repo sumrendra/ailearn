@@ -151,6 +151,7 @@ const ArchBoard = memo(function ArchBoard({
         style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(148px, 1fr))` }}
       >
         <svg className={shell.labLinks} ref={linksRef} aria-hidden="true" />
+        <svg className={shell.labDots} ref={dotsSvgRef} aria-hidden="true" />
         {cols.map((c) => (
           <div key={c.id} className={shell.labCol} data-col={c.id}>
             <div className="eyebrow">{c.title}</div>
@@ -638,12 +639,12 @@ function AddMenu({ store, open, setOpen, onAdd }: { store: Store; open: boolean;
     };
   }, [open, setOpen]);
   return (
-    <div className={styles.addWrap} ref={ref}>
+    <div className={shell.addWrap} ref={ref}>
       <button type="button" className="btn primary" aria-expanded={open} aria-controls={menuId} onClick={() => setOpen(!open)}>
         + Add component
       </button>
       {open ? (
-        <div className={styles.addMenu} id={menuId}>
+        <div className={shell.addMenu} id={menuId}>
           {ADDABLE.map((k) => {
             const info = KINDS[k];
             const count = snap.nodes.filter((n) => n.kind === k).length;

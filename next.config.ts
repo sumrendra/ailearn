@@ -19,6 +19,8 @@ const nextConfig: NextConfig = {
       { source: "/lessons/:slug(kafka-.*)", destination: "/kafka", permanent: true },
       { source: "/learn/llm-foundations", destination: "/llm-internals", permanent: true },
       ...LLM_LESSONS.map((slug) => ({ source: `/lessons/${slug}`, destination: "/llm-internals", permanent: true })),
+      { source: "/learn/kubernetes-infra", destination: "/kubernetes", permanent: true },
+      { source: "/lessons/:slug(k8s-.*)", destination: "/kubernetes", permanent: true },
 
       // Everything else from the old app → home.
       ...RETIRED.flatMap((section) => [

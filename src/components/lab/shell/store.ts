@@ -53,6 +53,8 @@ export interface AnchorBox {
   /** Optional top/bottom edges: when given, links between boxes stacked in one column run vertically. */
   t?: number;
   b?: number;
+  /** Always join this box vertically (top/bottom edges), e.g. a service above the pods it feeds. */
+  vertical?: boolean;
 }
 
 export type AnchorMap = Record<string, AnchorBox>;
@@ -101,7 +103,7 @@ export function curve(
   b: AnchorBox,
 ): [number, number, number, number, number, number, number, number] {
   const overlap = Math.min(a.r, b.r) - Math.max(a.l, b.l);
-  if (overlap > 0 && a.t != null && a.b != null && b.t != null && b.b != null) {
+  if ((overlap > 0 || a.vertical || b.vertical) && a.t != null && a.b != null && b.t != null && b.b != null) {
     const ax = (a.l + a.r) / 2;
     const bx = (b.l + b.r) / 2;
     const down = b.t >= a.b;
