@@ -50,6 +50,9 @@ export interface AnchorBox {
   l: number;
   r: number;
   y: number;
+  /** Optional top/bottom edges: when given, links between boxes stacked in one column run vertically. */
+  t?: number;
+  b?: number;
 }
 
 export type AnchorMap = Record<string, AnchorBox>;
@@ -88,11 +91,29 @@ export function useLabMetrics<S>(store: MetricsStore<S>): S {
   return useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
 }
 
-/** Cubic Bezier control points [x0, y0, x1, y1, x2, y2, x3, y3] from the right edge of a to the left edge of b. */
+/**
+ * Cubic Bezier control points [x0, y0, x1, y1, x2, y2, x3, y3] from the right edge of a to the left edge of b.
+ * Boxes that overlap horizontally (one column) and carry t/b are joined bottom-to-top instead; a box to the
+ * left of its source is reached by a curve from a's left edge to b's right edge.
+ */
 export function curve(
   a: AnchorBox,
   b: AnchorBox,
 ): [number, number, number, number, number, number, number, number] {
+  const overlap = Math.min(a.r, b.r) - Math.max(a.l, b.l);
+  if (overlap > 0 && a.t != null && a.b != null && b.t != null && b.b != null) {
+    const ax = (a.l + a.r) / 2;
+    const bx = (b.l + b.r) / 2;
+    const down = b.t >= a.b;
+    const y0 = down ? a.b : a.t;
+    const y3 = down ? b.t : b.b;
+    const dy = Math.max(14, Math.abs(y3 - y0) * 0.45) * (down ? 1 : -1);
+    return [ax, y0, ax, y0 + dy, bx, y3 - dy, bx, y3];
+  }
+  if (b.r <= a.l) {
+    const dx = Math.max(30, (a.l - b.r) * 0.5);
+    return [a.l, a.y, a.l - dx, a.y, b.r + dx, b.y, b.r, b.y];
+  }
   const x1 = a.r;
   const y1 = a.y;
   const x2 = b.l;

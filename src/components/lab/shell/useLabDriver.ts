@@ -47,7 +47,15 @@ function toEntries(events: LabEvent[], nextId: { current: number }): LogEntry[] 
  * Runs a lab model inside the shared shell: the frame loop (only while visible, at the site speed),
  * moving dots, the event log, and the split between structural re-renders and fast metric updates.
  */
-export function useLabDriver<S, M extends LabModel<S>>(create: () => M): LabDriver<S, M> {
+export function useLabDriver<S, M extends LabModel<S>>(
+  create: () => M,
+  /**
+   * Runs once on the live model in the browser (never during server rendering), e.g. to open a design
+   * from the URL. Return true if it changed the model: its events are then kept for the log, and the
+   * first frame picks up the new layout.
+   */
+  prepare?: (model: M) => boolean,
+): LabDriver<S, M> {
   const [initial] = useState(() => {
     const model = create();
     const nextId = { current: 1 };
@@ -60,6 +68,7 @@ export function useLabDriver<S, M extends LabModel<S>>(create: () => M): LabDriv
   const [paused, setPausedState] = useState(false);
 
   const createRef = useRef(create);
+  const prepareRef = useRef(prepare);
   const modelRef = useRef<M | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const dotsSvgRef = useRef<SVGSVGElement>(null);
@@ -68,10 +77,16 @@ export function useLabDriver<S, M extends LabModel<S>>(create: () => M): LabDriv
   const dotsRef = useRef<LiveDot[]>([]);
   const nextLogIdRef = useRef<number>(initial.nextId);
   const lastMetricsTickRef = useRef<number>(0);
+  /** Set when prepare() changed the model: the first frame replaces the server-rendered log. */
+  const replaceLogRef = useRef(false);
 
   useEffect(() => {
     const model = createRef.current();
     model.drainEvents();
+    if (prepareRef.current?.(model)) {
+      structKeyRef.current = "";
+      replaceLogRef.current = true;
+    }
     modelRef.current = model;
     return () => {
       modelRef.current = null;
@@ -135,7 +150,10 @@ export function useLabDriver<S, M extends LabModel<S>>(create: () => M): LabDriv
       dotsRef.current = active;
       drawDotsToSvg(dotsSvgRef.current, active, anchorsRef.current);
 
-      appendEvents(model.drainEvents());
+      if (replaceLogRef.current) {
+        replaceLogRef.current = false;
+        setLogs(toEntries(model.drainEvents(), nextLogIdRef));
+      } else appendEvents(model.drainEvents());
 
       const nextKey = model.structureKey();
       const now = performance.now();

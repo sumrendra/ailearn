@@ -77,6 +77,107 @@ export const reference: RefSection[] = [
     ),
   },
   {
+    id: "building-blocks",
+    title: "Building blocks",
+    description:
+      "The components every web system is built from: what each one does, when to add it, and the failure it brings with it.",
+    body: (
+      <Prose>
+        <p>
+          Almost every web architecture is assembled from the same ten parts. The skill is knowing which bottleneck or
+          failure each one removes, and what new problem it adds. All of them are in the{" "}
+          <Link href="/system-design/lab">Architecture Lab</Link>.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Component</th>
+              <th>What it does</th>
+              <th>Add it when</th>
+              <th>Watch out for</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>CDN</td>
+              <td>Caches static files (images, video, scripts) in data centres near users</td>
+              <td>Files are a large share of traffic or users are far away</td>
+              <td>Stale files after a deploy: version file names or purge</td>
+            </tr>
+            <tr>
+              <td>API gateway</td>
+              <td>One front door: authentication, routing, rate limiting</td>
+              <td>Several services, public APIs, or abusive clients</td>
+              <td>Another hop and another single point of failure</td>
+            </tr>
+            <tr>
+              <td>Load balancer</td>
+              <td>Spreads requests over healthy servers; health checks remove dead ones</td>
+              <td>You run more than one app server</td>
+              <td>It sits in front of everything: run a standby pair</td>
+            </tr>
+            <tr>
+              <td>App servers (service)</td>
+              <td>Run your code; keep no state between requests</td>
+              <td>Always. Add more when CPU is the bottleneck</td>
+              <td>Session state on one server breaks when it dies</td>
+            </tr>
+            <tr>
+              <td>Cache</td>
+              <td>In-memory copies of hot data; a hit skips the database</td>
+              <td>Reads dominate and the same data is read often</td>
+              <td>Stale data, and a stampede when it restarts empty</td>
+            </tr>
+            <tr>
+              <td>Database primary</td>
+              <td>The source of truth; every write lands here</td>
+              <td>Always (or a managed equivalent)</td>
+              <td>Writes can&apos;t be spread without sharding</td>
+            </tr>
+            <tr>
+              <td>Read replica</td>
+              <td>A copy that serves reads and can be promoted if the primary dies</td>
+              <td>Reads outgrow one machine, or you need failover</td>
+              <td>Replication lag: a replica may be a little behind</td>
+            </tr>
+            <tr>
+              <td>Shards</td>
+              <td>Split the data so each primary owns part of it</td>
+              <td>Writes outgrow one primary</td>
+              <td>Hot keys, cross-shard queries, resharding</td>
+            </tr>
+            <tr>
+              <td>Object storage</td>
+              <td>Cheap, durable storage for files of any size</td>
+              <td>Users upload files, or you serve media</td>
+              <td>Slower than a disk: put a CDN in front</td>
+            </tr>
+            <tr>
+              <td>Queue + workers</td>
+              <td>Hold slow jobs so they run outside the request</td>
+              <td>Emails, image processing, anything the user needn&apos;t wait for</td>
+              <td>Workers must keep up, and jobs must be safe to retry</td>
+            </tr>
+          </tbody>
+        </table>
+        <h4>Single points of failure</h4>
+        <p>
+          A component is a single point of failure when the system stops working if that one machine dies. For each
+          box in a design, ask: <em>if this disappears now, what happens?</em>{" "}The usual answers are a standby pair
+          (load balancers, gateways, queues), two or more instances (app servers), and a replica that can be promoted
+          (databases).
+        </p>
+        <Callout kind="note" title="The lab's numbers">
+          <p>
+            In the lab, a small app server handles 200 requests a second, a database node 500 operations, a worker 25
+            jobs. Real capacity depends entirely on your code and queries: these are round numbers chosen to show the
+            shape of scaling.
+          </p>
+        </Callout>
+      </Prose>
+    ),
+  },
+  {
     id: "caching",
     title: "Caching patterns",
     description:

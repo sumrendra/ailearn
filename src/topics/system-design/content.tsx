@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Term } from "@/components/content";
 import { getTopic } from "@/topics/registry";
 import type { TopicContent } from "@/topics/types";
@@ -15,7 +16,7 @@ export const content: TopicContent = {
   meta: getTopic("system-design")!,
   promise:
     "Why load balancers, caches, replicas, shards and queues exist, which bottleneck each one removes, and what breaks when traffic grows or a server dies. One live diagram, built up step by step.",
-  facts: ["17 steps", "Capacity simulator", "For backend engineers"],
+  facts: ["20 steps", "Architecture lab", "For backend engineers"],
   parts: [
     {
       title: "Find the bottleneck",
@@ -335,10 +336,92 @@ export const content: TopicContent = {
         },
       ],
     },
+    {
+      title: "Design it",
+      scene: "system-scaling",
+      steps: [
+        {
+          label: "Design",
+          title: "Single points of failure",
+          state: { rps: 240, appServers: 2, cache: true, hitRatio: 0.8, highlight: "db" },
+          body: (
+            <>
+              <p>
+                A design isn&apos;t finished when it&apos;s fast enough. For every box, ask:{" "}<em>if this one machine dies now, what
+                happens?</em>{" "}Here there are two app servers, so losing one is survivable. But there&apos;s one load balancer and one
+                database with no replica: either failing takes the whole site down.
+              </p>
+              <p>
+                Those are{" "}
+                <Term def="A component whose failure alone stops the system working.">single points of failure</Term>. The usual fixes:
+                a standby pair for load balancers and gateways, two or more app servers, and a replica that can be promoted when the
+                primary dies.
+              </p>
+              <p>
+                <Link href="/system-design/lab#c=no-spof">Try it: remove every single point of failure in the Architecture Lab →</Link>
+              </p>
+            </>
+          ),
+        },
+        {
+          label: "Design",
+          title: "Keep files off your servers",
+          state: { rps: 600, appServers: 4, ...base, highlight: "app" },
+          body: (
+            <>
+              <p>
+                This diagram only shows page and API requests. In a real product, most requests are often for files: images, video,
+                scripts. Serving them from app servers spends capacity on copying bytes.
+              </p>
+              <p>
+                A <Term def="Content delivery network: caches files in data centres close to users.">CDN</Term> caches files near users,
+                and <Term def="Cheap, durable storage for files of any size, such as Amazon S3.">object storage</Term> keeps the
+                originals. Most file requests never reach your servers, and the ones that do are much faster.
+              </p>
+              <p>
+                <Link href="/system-design/lab#c=images">Try it: serve 3,000 requests a second, mostly images, for under $900 a month →</Link>
+              </p>
+            </>
+          ),
+        },
+        {
+          label: "Design",
+          title: "A checklist for any design",
+          state: { rps: 700, appServers: 6, cache: true, hitRatio: 0.9, replicas: 1, shards: 2, slowWork: true, queue: true, workers: 8 },
+          body: (
+            <>
+              <ol>
+                <li>
+                  <strong>Estimate the load:</strong>{" "}requests a second at peak, the share of writes and of files.
+                </li>
+                <li>
+                  <strong>Draw the request path</strong>{" "}for a read, a write and a file.
+                </li>
+                <li>
+                  <strong>Find the busiest component</strong>{" "}and move work away from it: spread, skip, split or defer.
+                </li>
+                <li>
+                  <strong>Remove single points of failure</strong>{" "}on the request path.
+                </li>
+                <li>
+                  <strong>Break each component</strong>{" "}in your head: what happens in the seconds before anything notices?
+                </li>
+                <li>
+                  <strong>Check the cost</strong>{" "}and remove what the numbers don&apos;t need.
+                </li>
+              </ol>
+              <p>
+                <Link href="/system-design/lab#t=blank">Build your own from a blank board in the Architecture Lab →</Link>
+              </p>
+            </>
+          ),
+        },
+      ],
+    },
   ],
   lab: {
-    blurb: "Set the traffic, change every part of the system, break things, and watch latency, errors and cost.",
-    items: ["Ten times the traffic", "Lose a server, keep serving", "Survive a cold cache", "Don’t make users wait for email", "When writes are the problem"],
+    blurb: "Build a system from load balancers, services, caches, databases, CDNs and queues. Send traffic through it, break parts of it, and fix what fails.",
+    items: ["Ten times the traffic", "Lose a server, keep serving", "Survive a database failure", "Serve the images cheaply", "No single point of failure"],
   },
   reference,
   quiz,

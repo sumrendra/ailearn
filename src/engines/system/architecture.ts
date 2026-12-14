@@ -251,7 +251,7 @@ const money = (n: number) => `$${n.toLocaleString("en-US")}`;
 
 export const COLORS: Readonly<Record<RequestClass | "job" | "error", string>> = {
   read: "var(--accent)",
-  write: "var(--accent2)",
+  write: "var(--accent-2)",
   static: "var(--ok)",
   job: "var(--warn)",
   error: "var(--bad)",
@@ -1513,7 +1513,7 @@ export class ArchitectureLab {
       n.kind === "client" ? `${Math.round(m.rps).toLocaleString("en-US")} req/s${s.staticRatio ? ` · ${Math.round(s.staticRatio * 100)}% files` : ""}` :
       n.kind === "service" ? `${s.instances} × ${s.size}${s.slowWork ? " · emails" : ""}` :
       n.kind === "cache" || n.kind === "cdn" ? `hit ${Math.round(hit * 100)}%${r.warmFrom != null ? " · warming" : ""}` :
-      n.kind === "db" ? `${s.shards > 1 ? `${s.shards} shards · ` : ""}${s.replicas} replica${s.replicas === 1 ? "" : "s"}` :
+      n.kind === "db" ? `${s.shards > 1 ? `${s.shards} shards · ` : ""}${s.replicas} replica${s.replicas === 1 ? "" : "s"}${r.promoted.size ? " · rebuilding one" : ""}` :
       n.kind === "queue" ? `backlog ${Math.round(this.queueBacklog)}` :
       n.kind === "workers" ? `${s.instances} × ${SPEC.workers.rate}/s` :
       n.kind === "gateway" && s.rateLimit > 0 ? `limit ${s.rateLimit.toLocaleString("en-US")}/s` :

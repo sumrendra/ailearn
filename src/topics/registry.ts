@@ -56,7 +56,7 @@ export const TOPICS: readonly TopicMeta[] = [
     model:
       "Every request passes through a chain of components, and the most loaded one sets your limit. Scaling means finding that bottleneck and moving work away from it: spread it across more machines, skip it with a cache, split the data across databases, or defer it onto a queue.",
     minutes: 25,
-    labName: "Capacity Lab",
+    labName: "Architecture Lab",
     diagrams: 1,
   },
 ];
