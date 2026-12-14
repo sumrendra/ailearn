@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { memo, useId, useState, type CSSProperties } from "react";
 import {
   CHALLENGES,
   SCENARIOS,
@@ -20,7 +20,8 @@ import {
   type Selection,
   type SideTab,
 } from "./lab-types";
-import styles from "./KafkaClusterLab.module.css";
+import { ActiveChallengeCard, ChallengeList, LabSidebar, SegControl } from "./shell/LabChrome";
+import shell from "./shell/lab.module.css";
 
 export interface LabActions {
   loadScenario: (id: ScenarioId) => void;
@@ -50,105 +51,6 @@ export interface LabActions {
     rate: number;
     reset: OffsetReset;
   }) => string | null;
-}
-
-function SegControl<T extends string | number>({
-  options,
-  value,
-  onChange,
-  label,
-}: {
-  options: ReadonlyArray<T>;
-  value: T;
-  onChange: (next: T) => void;
-  label: string;
-}) {
-  return (
-    <div className={styles.seg} role="group" aria-label={label}>
-      {options.map((opt) => (
-        <button
-          key={String(opt)}
-          type="button"
-          aria-pressed={String(opt) === String(value)}
-          onClick={() => onChange(opt)}
-        >
-          {String(opt)}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-export function ActiveChallenge({
-  metricsStore,
-  showHint,
-  onToggleHint,
-  onRestart,
-  onClose,
-}: {
-  metricsStore: MetricsStore;
-  showHint: boolean;
-  onToggleHint: () => void;
-  onRestart: () => void;
-  onClose: () => void;
-}) {
-  const snap = useLabMetrics(metricsStore);
-  const c = snap.challenge;
-  if (!c) return null;
-
-  const msg = c.won ? c.win : c.failMsg ?? "";
-  const holdTxt =
-    !c.won && !c.failMsg && c.hold > 0 ? `Holding… ${c.hold.toFixed(1)}s of 5` : "";
-  const pct = c.won ? 100 : Math.min(100, (c.hold / 5) * 100);
-
-  return (
-    <div className={`${styles.activeChal}${c.won ? ` ${styles.won}` : ""}`}>
-      <b>
-        {c.won ? "✓ " : ""}
-        {c.title}
-      </b>
-      <div className={styles.msg}>{c.goal}</div>
-      {!c.instant ? (
-        <div className={styles.meter}>
-          <i style={{ width: `${pct}%` }} />
-        </div>
-      ) : null}
-      {holdTxt ? (
-        <div className={styles.msg} style={{ marginTop: 4 }}>
-          {holdTxt}
-        </div>
-      ) : null}
-      {msg ? (
-        <div
-          className={styles.msg}
-          style={{
-            marginTop: 6,
-            ...(c.failMsg && !c.won ? { color: "var(--bad)" } : {}),
-          }}
-        >
-          {msg}
-        </div>
-      ) : null}
-      <div className="btn-row" style={{ marginTop: 8 }}>
-        {!c.won ? (
-          <button type="button" className={styles.iconBtn} onClick={onToggleHint}>
-            {showHint ? "Hide hint" : "Hint"}
-          </button>
-        ) : null}
-        <button type="button" className={styles.iconBtn} onClick={onRestart}>
-          Restart
-        </button>
-        <button type="button" className={styles.iconBtn} onClick={onClose}>
-          Close
-        </button>
-      </div>
-      {showHint && !c.won ? (
-        <div className={styles.msg} style={{ marginTop: 6 }}>
-          {c.hint}
-        </div>
-      ) : null}
-    </div>
-  );
 }
 
 function BrokerInspector({
@@ -188,7 +90,7 @@ function BrokerInspector({
           <>
             <button
               type="button"
-              className={`btn ${styles.danger}`}
+              className={`btn ${shell.danger}`}
               onClick={() => actions.killBroker(broker.id)}
             >
               Kill broker
@@ -224,7 +126,7 @@ function BrokerInspector({
         ) : null}
       </div>
       {removeErr ? (
-        <p className={styles.errMsg} style={{ marginTop: 8 }}>
+        <p className={shell.errMsg} style={{ marginTop: 8 }}>
           {removeErr}
         </p>
       ) : null}
@@ -271,7 +173,7 @@ function TopicPartitionsTable({
 
   return (
     <div
-      className={styles.tableWrap}
+      className={shell.tableWrap}
       tabIndex={0}
       role="region"
       aria-label={`Partitions for ${t.name}`}
@@ -329,8 +231,8 @@ function TopicInspector({
       <p className="note">
         {topic.partitions.length} partitions · replication factor {topic.rf}
       </p>
-      <div className={styles.ctl}>
-        <div className={styles.lbl}>
+      <div className={shell.ctl}>
+        <div className={shell.lbl}>
           Partitions <b>{topic.partitions.length}</b>
         </div>
         <div className="btn-row">
@@ -346,7 +248,7 @@ function TopicInspector({
           </button>
         </div>
         {partErr ? (
-          <p className={styles.errMsg} style={{ marginTop: 6, marginBottom: 0 }}>
+          <p className={shell.errMsg} style={{ marginTop: 6, marginBottom: 0 }}>
             {partErr}
           </p>
         ) : null}
@@ -355,8 +257,8 @@ function TopicInspector({
         </p>
       </div>
 
-      <div className={styles.ctl}>
-        <div className={styles.lbl}>min.insync.replicas</div>
+      <div className={shell.ctl}>
+        <div className={shell.lbl}>min.insync.replicas</div>
         <SegControl
           label="min.insync.replicas"
           options={minIsrOptions}
@@ -376,7 +278,7 @@ function TopicInspector({
       <div className="btn-row" style={{ marginTop: 14 }}>
         <button
           type="button"
-          className={`btn ${styles.danger}`}
+          className={`btn ${shell.danger}`}
           onClick={() => actions.deleteTopic(topic.name)}
         >
           Delete topic
@@ -398,17 +300,17 @@ function ProducerStats({
   if (!p) return null;
 
   return (
-    <div className={styles.stat}>
+    <div className={shell.stat}>
       <div>
         sent<b>{p.stats.sent}</b>
       </div>
       <div>
         acknowledged<b>{p.stats.acked}</b>
       </div>
-      <div className={styles.bad}>
+      <div className={shell.bad}>
         acked &amp; lost<b>{p.stats.lost}</b>
       </div>
-      <div className={styles.warn}>
+      <div className={shell.warn}>
         rejected<b>{p.stats.rejected}</b>
       </div>
     </div>
@@ -429,7 +331,7 @@ function ProducerInspector({
   return (
     <>
       <h3>Producer → {producer.topic}</h3>
-      <div className={styles.ctl}>
+      <div className={shell.ctl}>
         <label htmlFor={rateId}>
           Rate <b>{producer.rate}</b>
         </label>
@@ -444,8 +346,8 @@ function ProducerInspector({
         />
       </div>
 
-      <div className={styles.ctl}>
-        <div className={styles.lbl}>acks</div>
+      <div className={shell.ctl}>
+        <div className={shell.lbl}>acks</div>
         <SegControl<Acks>
           label="acks"
           options={["0", "1", "all"]}
@@ -457,8 +359,8 @@ function ProducerInspector({
         </p>
       </div>
 
-      <div className={styles.ctl}>
-        <div className={styles.lbl}>Keys</div>
+      <div className={shell.ctl}>
+        <div className={shell.lbl}>Keys</div>
         <SegControl<KeyMode>
           label="Keys"
           options={["spread", "hot", "none"]}
@@ -476,7 +378,7 @@ function ProducerInspector({
       <div className="btn-row">
         <button
           type="button"
-          className={`btn ${styles.danger}`}
+          className={`btn ${shell.danger}`}
           onClick={() => actions.deleteProducer(producer.id)}
         >
           Remove producer
@@ -517,8 +419,8 @@ function GroupInspector({
         Reads {group.topic} · started from the {group.reset} offset
       </p>
 
-      <div className={styles.ctl}>
-        <div className={styles.lbl}>
+      <div className={shell.ctl}>
+        <div className={shell.lbl}>
           Consumers <b>{group.members.length}</b>
         </div>
         <div className="btn-row">
@@ -541,7 +443,7 @@ function GroupInspector({
         </div>
       </div>
 
-      <div className={styles.ctl}>
+      <div className={shell.ctl}>
         <label htmlFor={rateId}>
           Each consumer processes <b>{group.rate}</b>/s
         </label>
@@ -561,11 +463,11 @@ function GroupInspector({
         <thead>
           <tr>
             <th scope="col">
-              <span className={styles.srOnly}>Member</span>
+              <span className={shell.srOnly}>Member</span>
             </th>
             <th scope="col">Partitions</th>
             <th scope="col">
-              <span className={styles.srOnly}>Action</span>
+              <span className={shell.srOnly}>Action</span>
             </th>
           </tr>
         </thead>
@@ -585,7 +487,7 @@ function GroupInspector({
               <td>
                 <button
                   type="button"
-                  className={styles.iconBtn}
+                  className={shell.iconBtn}
                   onClick={() => actions.toggleConsumer(group.name, m.id)}
                 >
                   {m.dead ? "revive" : "crash"}
@@ -596,7 +498,7 @@ function GroupInspector({
         </tbody>
       </table>
 
-      <div className={styles.stat}>
+      <div className={shell.stat}>
         <div>
           total lag
           <GroupLagStat groupName={group.name} metricsStore={metricsStore} />
@@ -614,7 +516,7 @@ function GroupInspector({
       <div className="btn-row">
         <button
           type="button"
-          className={`btn ${styles.danger}`}
+          className={`btn ${shell.danger}`}
           onClick={() => actions.deleteGroup(group.name)}
         >
           Delete group
@@ -657,7 +559,7 @@ function NewTopicForm({
       }}
     >
       <h3>New topic</h3>
-      <div className={styles.ctl}>
+      <div className={shell.ctl}>
         <label htmlFor={nameId}>Name</label>
         <input
           id={nameId}
@@ -666,7 +568,7 @@ function NewTopicForm({
           onChange={(e) => setName(e.target.value)}
         />
       </div>
-      <div className={styles.ctl}>
+      <div className={shell.ctl}>
         <label htmlFor={partId}>
           Partitions <b>{partitions}</b>
         </label>
@@ -680,8 +582,8 @@ function NewTopicForm({
           onChange={(e) => setPartitions(Number(e.target.value))}
         />
       </div>
-      <div className={styles.ctl}>
-        <div className={styles.lbl}>Replication factor</div>
+      <div className={shell.ctl}>
+        <div className={shell.lbl}>Replication factor</div>
         <SegControl
           label="Replication factor"
           options={rfOptions}
@@ -689,8 +591,8 @@ function NewTopicForm({
           onChange={setRf}
         />
       </div>
-      <div className={styles.ctl}>
-        <div className={styles.lbl}>min.insync.replicas</div>
+      <div className={shell.ctl}>
+        <div className={shell.lbl}>min.insync.replicas</div>
         <SegControl
           label="min.insync.replicas"
           options={[1, 2, 3]}
@@ -698,7 +600,7 @@ function NewTopicForm({
           onChange={setMinIsr}
         />
       </div>
-      {err ? <p className={styles.errMsg}>{err}</p> : null}
+      {err ? <p className={shell.errMsg}>{err}</p> : null}
       <div className="btn-row">
         <button type="submit" className="btn primary">
           Create topic
@@ -747,8 +649,8 @@ function NewProducerForm({
             setErr(nextErr);
           }}
         >
-          <div className={styles.ctl}>
-            <div className={styles.lbl}>Topic</div>
+          <div className={shell.ctl}>
+            <div className={shell.lbl}>Topic</div>
             <SegControl
               label="Topic"
               options={freeTopics.map((t) => t.name)}
@@ -756,7 +658,7 @@ function NewProducerForm({
               onChange={setTopic}
             />
           </div>
-          <div className={styles.ctl}>
+          <div className={shell.ctl}>
             <label htmlFor={rateId}>
               Rate <b>{rate}</b>/s
             </label>
@@ -770,8 +672,8 @@ function NewProducerForm({
               onChange={(e) => setRate(Number(e.target.value))}
             />
           </div>
-          <div className={styles.ctl}>
-            <div className={styles.lbl}>acks</div>
+          <div className={shell.ctl}>
+            <div className={shell.lbl}>acks</div>
             <SegControl<Acks>
               label="acks"
               options={["0", "1", "all"]}
@@ -779,8 +681,8 @@ function NewProducerForm({
               onChange={setAcks}
             />
           </div>
-          <div className={styles.ctl}>
-            <div className={styles.lbl}>Keys</div>
+          <div className={shell.ctl}>
+            <div className={shell.lbl}>Keys</div>
             <SegControl<KeyMode>
               label="Keys"
               options={["spread", "hot", "none"]}
@@ -788,7 +690,7 @@ function NewProducerForm({
               onChange={setKeys}
             />
           </div>
-          {err ? <p className={styles.errMsg}>{err}</p> : null}
+          {err ? <p className={shell.errMsg}>{err}</p> : null}
           <div className="btn-row">
             <button type="submit" className="btn primary">
               Start producer
@@ -840,7 +742,7 @@ function NewGroupForm({
             setErr(nextErr);
           }}
         >
-          <div className={styles.ctl}>
+          <div className={shell.ctl}>
             <label htmlFor={nameId}>Name</label>
             <input
               id={nameId}
@@ -849,8 +751,8 @@ function NewGroupForm({
               onChange={(e) => setName(e.target.value)}
             />
           </div>
-          <div className={styles.ctl}>
-            <div className={styles.lbl}>Topic</div>
+          <div className={shell.ctl}>
+            <div className={shell.lbl}>Topic</div>
             <SegControl
               label="Topic"
               options={snapshot.topics.map((t) => t.name)}
@@ -858,7 +760,7 @@ function NewGroupForm({
               onChange={setTopic}
             />
           </div>
-          <div className={styles.ctl}>
+          <div className={shell.ctl}>
             <label htmlFor={consumersId}>
               Consumers <b>{consumers}</b>
             </label>
@@ -872,7 +774,7 @@ function NewGroupForm({
               onChange={(e) => setConsumers(Number(e.target.value))}
             />
           </div>
-          <div className={styles.ctl}>
+          <div className={shell.ctl}>
             <label htmlFor={rateId}>
               Each processes <b>{rate}</b>/s
             </label>
@@ -886,8 +788,8 @@ function NewGroupForm({
               onChange={(e) => setRate(Number(e.target.value))}
             />
           </div>
-          <div className={styles.ctl}>
-            <div className={styles.lbl}>Start from (auto.offset.reset)</div>
+          <div className={shell.ctl}>
+            <div className={shell.lbl}>Start from (auto.offset.reset)</div>
             <SegControl<OffsetReset>
               label="Start from (auto.offset.reset)"
               options={["latest", "earliest"]}
@@ -895,7 +797,7 @@ function NewGroupForm({
               onChange={setReset}
             />
           </div>
-          {err ? <p className={styles.errMsg}>{err}</p> : null}
+          {err ? <p className={shell.errMsg}>{err}</p> : null}
           <div className="btn-row">
             <button type="submit" className="btn primary">
               Create group
@@ -925,7 +827,7 @@ function ClusterOverview({
       <p className="note">
         Click any broker, topic, producer or consumer group to inspect and change it.
       </p>
-      <div className={styles.stat}>
+      <div className={shell.stat}>
         <div>
           brokers up<b>{brokersUp} / {snapshot.brokers.length}</b>
         </div>
@@ -1072,45 +974,7 @@ const InspectorBody = memo(function InspectorBody({
   );
 });
 
-const ChallengesBody = memo(function ChallengesBody({
-  metricsStore,
-  onStartChallenge,
-}: {
-  metricsStore: MetricsStore;
-  onStartChallenge: (id: string) => void;
-}) {
-  const snap = useLabMetrics(metricsStore);
-  const completed = new Set(snap.completed);
-
-  return (
-    <>
-      <p className="note" style={{ marginTop: 0 }}>
-        Each challenge loads a setup with a goal. The lab checks your solution as it runs.
-      </p>
-      {CHALLENGES.map((c) => {
-        const isCurrent = snap.challenge?.id === c.id;
-        return (
-          <div key={c.id} className={styles.chal}>
-            <h5>
-              {c.title}
-              <span>{completed.has(c.id) ? "✓ done" : ""}</span>
-            </h5>
-            <p>{c.goal}</p>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => onStartChallenge(c.id)}
-            >
-              {isCurrent ? "Restart" : "Start"}
-            </button>
-          </div>
-        );
-      })}
-    </>
-  );
-});
-
-export function LabSidebar({
+export function KafkaSidebar({
   snapshot,
   selection,
   sideTab,
@@ -1129,93 +993,37 @@ export function LabSidebar({
   onChangeTab: (tab: SideTab) => void;
   onToggleHint: () => void;
 }) {
-  const inspectTabId = useId();
-  const challengesTabId = useId();
-  const inspectBtnRef = useRef<HTMLButtonElement>(null);
-  const challengesBtnRef = useRef<HTMLButtonElement>(null);
-
-  const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, current: SideTab) => {
-    let next: SideTab | null = null;
-    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-      next = current === "inspect" ? "challenges" : "inspect";
-    } else if (e.key === "Home") {
-      next = "inspect";
-    } else if (e.key === "End") {
-      next = "challenges";
-    }
-    if (!next) return;
-    e.preventDefault();
-    onChangeTab(next);
-    (next === "inspect" ? inspectBtnRef.current : challengesBtnRef.current)?.focus();
-  };
-
+  const live = useLabMetrics(metricsStore);
   return (
-    <aside className={styles.labSide}>
-      <ActiveChallenge
-        metricsStore={metricsStore}
-        showHint={showHint}
-        onToggleHint={onToggleHint}
-        onRestart={actions.restartChallenge}
-        onClose={actions.stopChallenge}
-      />
-
-      <div className={styles.sideTabs} role="tablist" aria-label="Lab sidebar">
-        <button
-          ref={inspectBtnRef}
-          id={inspectTabId}
-          type="button"
-          role="tab"
-          aria-selected={sideTab === "inspect"}
-          tabIndex={sideTab === "inspect" ? 0 : -1}
-          onClick={() => onChangeTab("inspect")}
-          onKeyDown={(e) => handleTabKeyDown(e, "inspect")}
-        >
-          Inspector
-        </button>
-        <button
-          ref={challengesBtnRef}
-          id={challengesTabId}
-          type="button"
-          role="tab"
-          aria-selected={sideTab === "challenges"}
-          tabIndex={sideTab === "challenges" ? 0 : -1}
-          onClick={() => onChangeTab("challenges")}
-          onKeyDown={(e) => handleTabKeyDown(e, "challenges")}
-        >
-          Challenges
-        </button>
-      </div>
-
-      <div
-        className={styles.sidePanel}
-        role="tabpanel"
-        aria-labelledby={inspectTabId}
-        hidden={sideTab !== "inspect"}
-      >
-        <div className={styles.sideBody}>
-          <InspectorBody
-            snapshot={snapshot}
-            selection={selection}
-            metricsStore={metricsStore}
-            actions={actions}
-            onOpenChallenges={() => onChangeTab("challenges")}
-          />
-        </div>
-      </div>
-
-      <div
-        className={styles.sidePanel}
-        role="tabpanel"
-        aria-labelledby={challengesTabId}
-        hidden={sideTab !== "challenges"}
-      >
-        <div className={styles.sideBody}>
-          <ChallengesBody
-            metricsStore={metricsStore}
-            onStartChallenge={actions.startChallenge}
-          />
-        </div>
-      </div>
-    </aside>
+    <LabSidebar
+      activeChallenge={
+        <ActiveChallengeCard
+          challenge={live.challenge}
+          showHint={showHint}
+          onToggleHint={onToggleHint}
+          onRestart={actions.restartChallenge}
+          onClose={actions.stopChallenge}
+        />
+      }
+      sideTab={sideTab}
+      onChangeTab={onChangeTab}
+      inspector={
+        <InspectorBody
+          snapshot={snapshot}
+          selection={selection}
+          metricsStore={metricsStore}
+          actions={actions}
+          onOpenChallenges={() => onChangeTab("challenges")}
+        />
+      }
+      challenges={
+        <ChallengeList
+          challenges={CHALLENGES}
+          completed={live.completed}
+          currentId={live.challenge?.id ?? null}
+          onStart={actions.startChallenge}
+        />
+      }
+    />
   );
 }

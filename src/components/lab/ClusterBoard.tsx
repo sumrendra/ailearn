@@ -12,6 +12,7 @@ import {
   type Selection,
 } from "./lab-types";
 import styles from "./KafkaClusterLab.module.css";
+import shell from "./shell/lab.module.css";
 
 interface ClusterBoardProps {
   snapshot: LabSnapshot;
@@ -34,15 +35,15 @@ function ProducerMetrics({
   const pr = snap.producers.find((p) => p.id === producerId);
   if (!pr) return null;
   return (
-    <span className={styles.kv}>
+    <span className={shell.kv}>
       <span>
         acked <b>{pr.stats.acked}</b>
       </span>
       <span>
-        lost <b className={styles.bad}>{pr.stats.lost}</b>
+        lost <b className={shell.bad}>{pr.stats.lost}</b>
       </span>
       <span>
-        rejected <b className={styles.warn}>{pr.stats.rejected}</b>
+        rejected <b className={shell.warn}>{pr.stats.rejected}</b>
       </span>
     </span>
   );
@@ -213,10 +214,10 @@ export const ClusterBoard = memo(function ClusterBoard({
   const brokerById = new Map(snapshot.brokers.map((b) => [b.id, b]));
 
   return (
-    <div className={styles.labBoard} ref={boardRef}>
-      <svg className={styles.labLinks} ref={linksSvgRef} aria-hidden="true" />
+    <div className={`${shell.labBoard} ${styles.board}`} ref={boardRef}>
+      <svg className={shell.labLinks} ref={linksSvgRef} aria-hidden="true" />
 
-      <div className={styles.labCol}>
+      <div className={shell.labCol}>
         <div className="eyebrow">Producers</div>
         {snapshot.producers.length > 0 ? (
           snapshot.producers.map((pr) => {
@@ -227,16 +228,16 @@ export const ClusterBoard = memo(function ClusterBoard({
               <button
                 key={pr.id}
                 type="button"
-                className={`${styles.lcard}${isSel ? ` ${styles.sel}` : ""}`}
+                className={`${shell.lcard}${isSel ? ` ${shell.sel}` : ""}`}
                 data-anchor={`prod:${pr.id}`}
                 style={{ borderLeft: `3px solid ${color}` }}
                 onClick={() => onSelect({ kind: "producer", id: pr.id })}
               >
-                <span className={styles.lcardH}>
+                <span className={shell.lcardH}>
                   <b>Producer</b>
                   <span>→ {pr.topic}</span>
                 </span>
-                <span className={styles.kv}>
+                <span className={shell.kv}>
                   <span>
                     <b>{pr.rate}</b>/s
                   </span>
@@ -252,7 +253,7 @@ export const ClusterBoard = memo(function ClusterBoard({
             );
           })
         ) : (
-          <button type="button" className={styles.empty} onClick={() => onOpenNew("producer")}>
+          <button type="button" className={shell.empty} onClick={() => onOpenNew("producer")}>
             + Add a producer
           </button>
         )}
@@ -281,7 +282,7 @@ export const ClusterBoard = memo(function ClusterBoard({
               );
             })
           ) : (
-            <button type="button" className={styles.empty} onClick={() => onOpenNew("topic")}>
+            <button type="button" className={shell.empty} onClick={() => onOpenNew("topic")}>
               + Create a topic
             </button>
           )}
@@ -290,7 +291,7 @@ export const ClusterBoard = memo(function ClusterBoard({
         <div className={styles.labBrokers}>
           {snapshot.brokers.map((b) => {
             const isSel = selKey === `broker:${b.id}`;
-            const statusCls = !b.up ? styles.bad : b.slow ? styles.warn : styles.okc;
+            const statusCls = !b.up ? shell.bad : b.slow ? shell.warn : shell.okc;
             const reps: Array<{
               key: string;
               topicName: string;
@@ -319,10 +320,10 @@ export const ClusterBoard = memo(function ClusterBoard({
             return (
               <div
                 key={b.id}
-                className={`${styles.lcard}${!b.up ? ` ${styles.down}` : ""}${isSel ? ` ${styles.sel}` : ""}`}
+                className={`${shell.lcard}${!b.up ? ` ${shell.down}` : ""}${isSel ? ` ${shell.sel}` : ""}`}
                 onClick={() => onSelect({ kind: "broker", id: b.id })}
               >
-                <div className={styles.lcardH}>
+                <div className={shell.lcardH}>
                   <button
                     type="button"
                     className={styles.brokerTitleBtn}
@@ -398,7 +399,7 @@ export const ClusterBoard = memo(function ClusterBoard({
         </div>
       </div>
 
-      <div className={styles.labCol}>
+      <div className={shell.labCol}>
         <div className="eyebrow">Consumer groups</div>
         {snapshot.groups.length > 0 ? (
           snapshot.groups.map((g) => {
@@ -409,13 +410,13 @@ export const ClusterBoard = memo(function ClusterBoard({
               <button
                 key={g.name}
                 type="button"
-                className={`${styles.lcard}${isSel ? ` ${styles.sel}` : ""}`}
+                className={`${shell.lcard}${isSel ? ` ${shell.sel}` : ""}`}
                 style={{ borderRight: `3px solid ${color}` }}
                 onClick={() => onSelect({ kind: "group", name: g.name })}
               >
-                <span className={styles.lcardH}>
+                <span className={shell.lcardH}>
                   <b>{g.name}</b>
-                  <span className={g.rebalancing ? styles.warn : ""}>
+                  <span className={g.rebalancing ? shell.warn : ""}>
                     {g.rebalancing ? "rebalancing…" : `← ${g.topic}`}
                   </span>
                 </span>
@@ -445,7 +446,7 @@ export const ClusterBoard = memo(function ClusterBoard({
                     </span>
                   );
                 })}
-                <span className={styles.kv} style={{ marginTop: 6 }}>
+                <span className={shell.kv} style={{ marginTop: 6 }}>
                   <span>{g.rate}/s each</span>
                   <span>
                     lag <GroupLag metricsStore={metricsStore} groupName={g.name} />
@@ -455,13 +456,13 @@ export const ClusterBoard = memo(function ClusterBoard({
             );
           })
         ) : (
-          <button type="button" className={styles.empty} onClick={() => onOpenNew("group")}>
+          <button type="button" className={shell.empty} onClick={() => onOpenNew("group")}>
             + Add a consumer group
           </button>
         )}
       </div>
 
-      <svg className={styles.labDots} ref={dotsSvgRef} aria-hidden="true" />
+      <svg className={shell.labDots} ref={dotsSvgRef} aria-hidden="true" />
     </div>
   );
 });

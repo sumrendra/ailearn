@@ -1,0 +1,521 @@
+/* Shared lab shell: toolbar, board frame and cards, event log, sidebar, inspector controls, challenges.
+   Used by every topic lab (Kafka, Architecture, Kubernetes). Topic-specific pieces live in each lab's own module. */
+
+.lab {
+  height: calc(100vh - var(--top));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.labBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 9px 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sp {
+  flex: 1;
+}
+
+.title {
+  font: 600 17px var(--serif);
+  margin-right: 10px;
+}
+
+.labMain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  min-height: 0;
+}
+
+.labStage {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 168px;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+}
+
+.labBoard {
+  position: relative;
+  display: grid;
+  padding: 20px 24px;
+  overflow: auto;
+  align-items: start;
+}
+
+.labLinks,
+.labDots {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  overflow: visible;
+  max-width: none;
+}
+
+.labLinks {
+  z-index: 0;
+}
+
+.labDots {
+  z-index: 3;
+}
+
+.labCol {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.labCol > :global(.eyebrow) {
+  margin-bottom: 2px;
+}
+
+.lcard {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 10px 12px;
+  cursor: pointer;
+  font-size: 13.5px;
+}
+
+.lcard:hover {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+}
+
+.lcard.sel {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.lcard.down {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+.lcardH {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.lcardH b {
+  font-weight: 650;
+}
+
+.lcardH span {
+  font: 11.5px var(--mono);
+  color: var(--muted);
+}
+
+.lcardH .bad {
+  color: var(--bad);
+}
+
+.lcardH .warn {
+  color: var(--warn);
+}
+
+.lcardH .okc {
+  color: var(--ok);
+}
+
+.kv {
+  font: 12px var(--mono);
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+
+.kv b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.kv .bad {
+  color: var(--bad);
+}
+
+.kv .warn {
+  color: var(--warn);
+}
+
+.empty {
+  border: 1px dashed var(--line);
+  border-radius: 11px;
+  padding: 14px;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+  background: transparent;
+}
+
+.empty:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.labLog {
+  overflow: auto;
+  padding: 8px 24px 12px;
+  border-top: 1px solid var(--line);
+  font: 12.5px/1.55 var(--mono);
+  background: var(--sunken);
+}
+
+.labLog :global(.eyebrow) {
+  position: sticky;
+  top: 0;
+  background: var(--sunken);
+  padding: 4px 0 6px;
+}
+
+.labLogItem {
+  padding: 1px 0;
+  color: var(--ink-2);
+}
+
+.labLogItem time {
+  color: var(--muted);
+  margin-right: 10px;
+  white-space: pre;
+  font-variant-numeric: tabular-nums;
+}
+
+.labLogItem.warn {
+  color: var(--warn);
+}
+
+.labLogItem.bad {
+  color: var(--bad);
+}
+
+.labLogItem.ok {
+  color: var(--ok);
+}
+
+.labSide {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sideTabs {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+}
+
+.sideTabs button {
+  position: relative;
+  flex: 1;
+  border: 0;
+  background: none;
+  padding: 10px;
+  font-size: 14px;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+.sideTabs button:hover {
+  color: var(--ink);
+}
+
+.sideTabs button[aria-selected="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+
+.sidePanel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.sideBody {
+  padding: 16px 18px 24px;
+  font-size: 14.5px;
+}
+
+.sideBody h3 {
+  font-size: 21px;
+  margin: 0 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sideBody h3 i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--c);
+  flex: none;
+}
+
+.sideBody h4 {
+  margin: 18px 0 6px;
+  font-size: 13px;
+  font-family: var(--mono);
+  font-weight: 500;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.sideBody table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12.5px;
+  font-family: var(--mono);
+  margin: 10px 0 6px;
+}
+
+.sideBody th,
+.sideBody td {
+  text-align: left;
+  vertical-align: top;
+  padding: 5px 8px 5px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.sideBody th {
+  font: 500 12px var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.sideBody .ctl {
+  margin: 10px 0;
+}
+
+.sideBody ul {
+  padding-left: 18px;
+  margin: 6px 0;
+  color: var(--ink-2);
+}
+
+.sideBody li {
+  margin: 4px 0;
+}
+
+.sideBody input[type="text"] {
+  font: 14px var(--sans);
+  padding: 6px 9px;
+}
+
+.sideBody input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.ctl label,
+.ctl .lbl {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--ink-2);
+  margin-bottom: 6px;
+}
+
+.ctl b {
+  font: 600 14px var(--mono);
+  color: var(--ink);
+}
+
+.seg {
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.seg button {
+  flex: 1;
+  border: 0;
+  background: none;
+  padding: 6px 4px;
+  font: 13px var(--mono);
+  color: var(--ink-2);
+}
+
+.seg button + button {
+  border-left: 1px solid var(--line);
+}
+
+.seg button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+}
+
+.iconBtn {
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 2px 9px;
+  font: 12px var(--mono);
+  color: var(--ink-2);
+}
+
+.iconBtn:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.danger {
+  color: var(--bad);
+}
+
+.errMsg {
+  color: var(--bad);
+}
+
+.stat {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.stat > div {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font: 12px var(--mono);
+  color: var(--muted);
+}
+
+.stat b {
+  display: block;
+  font-size: 17px;
+  color: var(--ink);
+}
+
+.stat .bad b {
+  color: var(--bad);
+}
+
+.stat .warn b {
+  color: var(--warn);
+}
+
+.chal {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 12px 14px;
+  margin: 0 0 10px;
+  background: var(--surface);
+}
+
+.chal h5 {
+  margin: 0 0 4px;
+  font: 600 15px var(--sans);
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.chal h5 span {
+  color: var(--ok);
+  white-space: nowrap;
+}
+
+.chal p {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.activeChal {
+  margin: 12px 12px 0;
+  border: 1px solid var(--accent);
+  border-radius: 11px;
+  padding: 12px 14px;
+  background: var(--accent-soft);
+  font-size: 14px;
+}
+
+.activeChal.won {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+}
+
+.activeChal b {
+  display: block;
+  margin-bottom: 2px;
+}
+
+.meter {
+  height: 6px;
+  background: var(--lane);
+  border-radius: 3px;
+  overflow: hidden;
+  margin: 8px 0 6px;
+}
+
+.meter i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+
+.won .meter i {
+  background: var(--ok);
+}
+
+.msg {
+  font-size: 13.5px;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 1100px) {
+  .labMain {
+    grid-template-columns: 1fr;
+  }
+
+  .labSide {
+    border-top: 1px solid var(--line);
+    max-height: 60vh;
+  }
+
+  .lab {
+    height: auto;
+  }
+
+  .labStage {
+    grid-template-rows: auto 168px;
+    border-right: 0;
+  }
+}
