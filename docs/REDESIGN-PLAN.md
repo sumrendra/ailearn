@@ -79,7 +79,7 @@ Phases 2 and 3 can run in parallel: the framework here, the engine ports with Ge
 - **Phase 1 done** on branch `redesign`. The old app is removed; auth is kept for TCF. New tokens, header, theme, home page and 404. Old URLs redirect; the redirect guard only allows sumrendra.com. Build, tsc and lint are clean, and it was checked in the browser.
 - **Phase 3 engines done** by Gemini, all accepted: replication (pilot), flow, LLM generation, and the cluster lab simulation (headless, with a snapshot API for the React UI).
   - Each matches the sample frame by frame in differential tests with seeded randomness, apart from documented bug fixes.
-  - 62 unit tests (`npm test`).
+  - 62 unit tests (`node --test "src/engines/**/*.test.ts"`).
   - Gemini found and fixed 13 sample bugs; see `docs/delegated/*-NOTES.md`.
 - **Phase 2 done** (with most of Phase 4 and the lab UI):
   - Topic routes: overview, explain, lab, reference/[section] and quiz, all statically generated (31 pages), plus the sitemap and robots.txt.
