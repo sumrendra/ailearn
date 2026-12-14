@@ -1,0 +1,32 @@
+/* Prose inside steps and reference sections. */
+.term { border-bottom: 1.5px dotted var(--muted); cursor: help; position: relative; font-style: normal; }
+.term:hover::after, .term:focus::after {
+  content: attr(data-def); position: absolute; left: 0; top: calc(100% + 6px); width: min(300px, 80vw); z-index: 40;
+  background: var(--ink); color: var(--bg); font-size: 14px; line-height: 1.45; padding: 10px 12px; border-radius: 8px; font-weight: 400;
+}
+
+.callout { border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; background: var(--surface); margin: 16px 0; }
+.callout > .k { font: 500 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-2); margin-bottom: 4px; }
+.callout.insight > .k { color: var(--accent); }
+.callout p:last-child { margin: 0; }
+
+.prose { max-width: 780px; }
+.prose table { border-collapse: collapse; width: 100%; font-size: 15px; margin: 10px 0 6px; }
+.prose th, .prose td { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); }
+.prose th { font: 500 12px var(--mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.prose td code { white-space: nowrap; }
+.prose :global(.yes) { color: var(--ok); font-weight: 600; }
+.prose :global(.no) { color: var(--bad); font-weight: 600; }
+.prose pre :global(.c) { color: var(--muted); }
+.prose pre :global(.k) { color: var(--accent); }
+.prose dl { display: grid; grid-template-columns: 180px 1fr; margin: 0; }
+.prose dt { font-weight: 600; padding: 9px 16px 9px 0; border-top: 1px solid var(--line); }
+.prose dd { margin: 0; padding: 9px 0; border-top: 1px solid var(--line); color: var(--ink-2); }
+.prose figure { margin: 16px 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.prose figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; }
+.prose figure svg { display: block; width: 100%; height: auto; }
+.prose .table-scroll { overflow-x: auto; }
+@media (max-width: 720px) {
+  .prose dl { grid-template-columns: 1fr; }
+  .prose dd { border-top: 0; padding-top: 0; }
+}
