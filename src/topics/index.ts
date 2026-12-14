@@ -1,0 +1,16 @@
+import type { TopicContent } from "./types";
+
+/** Content modules, loaded on demand so each route only pulls in its own topic. */
+const LOADERS: Record<string, () => Promise<{ content: TopicContent }>> = {
+  kafka: () => import("./kafka/content"),
+  "llm-internals": () => import("./llm-internals/content"),
+};
+
+export async function getContent(slug: string): Promise<TopicContent | null> {
+  const load = LOADERS[slug];
+  return load ? (await load()).content : null;
+}
+
+export function stepCount(c: TopicContent): number {
+  return c.parts.reduce((n, p) => n + p.steps.length, 0);
+}

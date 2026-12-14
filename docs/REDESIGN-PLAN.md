@@ -81,7 +81,12 @@ Phases 2 and 3 can run in parallel: the framework here, the engine ports with Ge
   - Each matches the sample frame by frame in differential tests with seeded randomness, apart from documented bug fixes.
   - 62 unit tests (`npm test`).
   - Gemini found and fixed 13 sample bugs; see `docs/delegated/*-NOTES.md`.
-- **Next:** Phase 2 (topic framework, mounting these engines in React), then Phase 4 (content) and the lab UI.
+- **Phase 2 done** (with most of Phase 4 and the lab UI):
+  - Topic routes: overview, explain, lab, reference/[section] and quiz, all statically generated (31 pages), plus the sitemap and robots.txt.
+  - Step player, scene card (server-rendered first frame), Predict and Quiz blocks, and the LLM playground.
+  - Delegated to Gemini: verbatim Kafka and LLM content modules (`src/topics/*/content.tsx`) and the Kafka Cluster Lab React UI. Both were verified in the browser, including a Black Friday challenge won through the UI.
+  - Content authoring note: Next's JSX compiler drops a space next to an inline tag when the text also contains an HTML entity (e.g. `</strong> alice&apos;s`). Write spaces around inline tags explicitly as `{" "}`; the content files now do.
+- **Next:** Phase 5 (portrait diagram layouts for phones, accessibility pass), then Phase 6/7 (SEO polish, cleanup, deploy).
 
 ## 5. Using Gemini (Antigravity) for code generation
 

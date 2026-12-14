@@ -1,0 +1,9 @@
+.tabs { display: flex; gap: 2px; height: var(--top); }
+.tabs a {
+  display: flex; align-items: center; padding: 0 12px !important; color: var(--muted); text-decoration: none;
+  border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; border-radius: 0 !important; background: none !important;
+}
+.tabs a:hover { color: var(--ink); }
+.tabs a.on { color: var(--ink); border-bottom-color: var(--accent); }
+@media (max-width: 920px) { .tabs a { padding: 0 7px !important; font-size: 13px; } }
+@media (max-width: 480px) { .tabs a:first-child { display: none; } }

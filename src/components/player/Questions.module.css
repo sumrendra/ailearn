@@ -1,0 +1,17 @@
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px; }
+.q { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 16px 16px 12px; }
+.q.inStep { background: var(--bg); margin-top: 4px; }
+.ql { font: 500 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+.qq { font-weight: 600; margin: 0 0 12px; line-height: 1.45; }
+.opts { display: grid; gap: 8px; }
+.opt {
+  text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 9px;
+  padding: 9px 12px; font-size: 15px; line-height: 1.4; transition: border-color 0.15s, background 0.15s;
+}
+.opt:hover:not(:disabled) { border-color: var(--accent); }
+.opt:disabled { cursor: default; opacity: 1; }
+.right { background: var(--ok-soft); border-color: var(--ok); }
+.wrong { background: var(--bad-soft); border-color: var(--bad); }
+.why { margin-top: 12px; padding: 12px 14px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; font-size: 15px; line-height: 1.55; }
+.why b { display: block; margin-bottom: 2px; }
+@media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }

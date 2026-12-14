@@ -1,0 +1,50 @@
+/* Overview */
+.hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 48px; align-items: start; padding: 56px 0 0; }
+.promise { font-size: 20px; line-height: 1.5; color: var(--ink-2); margin: 0 0 20px; max-width: 600px; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 14px; color: var(--muted); margin-bottom: 24px; }
+.model { border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius); padding: 22px 24px; }
+.model .eyebrow, .model > div:first-child { margin-bottom: 10px; }
+.model p { font: 500 19px/1.5 var(--serif); margin: 0; }
+.map { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 44px 0 64px; }
+.card { border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius); padding: 18px 20px; font-size: 14.5px; }
+.card p { color: var(--ink-2); margin: 0 0 10px; }
+.card ol, .card ul { margin: 0; padding-left: 18px; color: var(--ink-2); }
+.card li { margin: 2px 0; }
+.card li a { color: inherit; text-decoration: none; }
+.card li a:hover { color: var(--accent); }
+.cardHead { display: flex; justify-content: space-between; align-items: baseline; text-decoration: none; color: var(--ink); margin-bottom: 8px; }
+.cardHead b { font: 600 19px var(--serif); }
+.cardHead span { font: 12px var(--mono); color: var(--muted); }
+.quizHead { margin-top: 16px; }
+.explainCard { grid-column: span 2; }
+.parts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.partTitle { margin: 6px 0 4px; font: 500 13px var(--mono); color: var(--muted); }
+
+/* Reference */
+.ref { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 48px; padding: 40px 0 64px; }
+.toc { position: sticky; top: calc(var(--top) + 24px); align-self: start; font-size: 14.5px; }
+.toc .eyebrow, .toc > div:first-child { margin-bottom: 10px; }
+.toc a { display: block; color: var(--muted); text-decoration: none; padding: 6px 0 6px 12px; border-left: 2px solid var(--line); }
+.toc a:hover { color: var(--ink); }
+.toc a.on { color: var(--ink); border-left-color: var(--accent); }
+.refBody { max-width: 780px; min-width: 0; }
+.pn { display: flex; justify-content: space-between; gap: 16px; margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14.5px; }
+.pn a { text-decoration: none; }
+
+/* Quiz */
+.quiz { padding: 40px 0 64px; }
+
+@media (max-width: 1100px) {
+  .map { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 920px) {
+  .hero { grid-template-columns: 1fr; gap: 28px; padding-top: 40px; }
+  .map { grid-template-columns: 1fr; }
+  .explainCard { grid-column: auto; }
+  .parts { grid-template-columns: 1fr; }
+  .ref { grid-template-columns: 1fr; gap: 12px; }
+  .toc { position: static; display: flex; flex-wrap: wrap; gap: 4px; }
+  .toc > div:first-child { width: 100%; }
+  .toc a { border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; }
+  .toc a.on { border-color: var(--accent); }
+}

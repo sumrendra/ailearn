@@ -1,0 +1,18 @@
+.card { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; width: 100%; }
+.svg { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; }
+.bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; padding: 9px 14px; border-top: 1px solid var(--line); font: 13px var(--mono); color: var(--muted); }
+.bar span { white-space: nowrap; }
+.bar b { color: var(--ink); font-weight: 600; }
+.bar b.up { color: var(--warn); }
+.bar b.down { color: var(--ok); }
+.bar b.bad { color: var(--bad); }
+.sp { flex: 1; }
+.iconBtn { background: none; border: 1px solid var(--line); border-radius: 7px; padding: 2px 9px; font: 12px var(--mono); color: var(--ink-2); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 0 14px 10px; font: 11.5px var(--mono); color: var(--muted); }
+.legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
+.cap { padding: 11px 14px 13px; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.5; color: var(--ink-2); min-height: 62px; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 920px) {
+  .bar { gap: 4px 10px; font-size: 12px; padding: 8px 10px; }
+  .legend { display: none; }
+}
