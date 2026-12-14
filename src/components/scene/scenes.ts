@@ -7,6 +7,7 @@ import type { Engine, EngineOptions, Theme } from "@/engines/types";
 import { FlowEngine, KEYS } from "@/engines/kafka/flow";
 import { ReplicationEngine } from "@/engines/kafka/replication";
 import { LlmEngine } from "@/engines/llm/generation";
+import { ScalingEngine } from "@/engines/system/scaling";
 import type { SceneId, SceneState } from "@/topics/types";
 
 export type AnyEngine = Engine<SceneState>;
@@ -65,6 +66,21 @@ export const SCENES: Record<SceneId, SceneDef> = {
     onPointer: (e, target) => {
       const row = target.closest("[data-row]");
       if (row) (e as unknown as LlmEngine).setAttention(Number(row.getAttribute("data-row")));
+    },
+  },
+  "system-scaling": {
+    create: (o) => new ScalingEngine(o) as unknown as AnyEngine,
+    bar: (e, s) => {
+      const m = (e as unknown as ScalingEngine).metrics();
+      const items: BarItem[] = [
+        { label: "traffic", value: `${Math.round(m.rps)}/s` },
+        { label: "p50", value: `${m.p50} ms` },
+        { label: "p99", value: `${m.p99} ms`, tone: m.p99 >= 1000 ? "bad" : m.p99 > 400 ? "up" : undefined },
+        { label: "errors", value: `${(m.errorRate * 100).toFixed(m.errorRate > 0 && m.errorRate < 0.1 ? 1 : 0)}%`, tone: m.errorRate > 0.01 ? "bad" : undefined },
+      ];
+      if (s.slowWork) items.push({ label: "write p50", value: `${m.writeP50} ms`, tone: m.writeP50 > 200 ? "up" : undefined });
+      items.push({ label: "cost", value: `$${m.costPerMonth.toLocaleString("en-US")}/mo` });
+      return items;
     },
   },
 };

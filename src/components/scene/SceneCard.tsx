@@ -11,6 +11,7 @@ const VIEWBOX: Record<SceneId, string> = {
   "kafka-flow": "0 0 720 400",
   "kafka-replication": "0 0 720 330",
   "llm-generation": "0 0 720 420",
+  "system-scaling": "0 0 720 420",
 };
 
 interface Props {

@@ -199,7 +199,7 @@ export class ScalingEngine implements Engine<ScalingState> {
   /** Lab: change settings without resetting time, backlogs or failures. */
   configure(c: Partial<Omit<ScalingState, "killApp" | "coldCache" | "spike">>): void {
     const next = normalise({ ...this.s, ...c });
-    const structural = next.appServers !== this.s.appServers || next.shards !== this.s.shards || next.replicas !== this.s.replicas ||
+    const structural = next.appServers !== this.s.appServers || next.appSize !== this.s.appSize || next.shards !== this.s.shards || next.replicas !== this.s.replicas ||
       next.cache !== this.s.cache || next.lb !== this.s.lb || next.queue !== this.s.queue || next.slowWork !== this.s.slowWork;
     this.s = next;
     if (structural) this.build();
@@ -273,7 +273,7 @@ export class ScalingEngine implements Engine<ScalingState> {
     const n = this.s.shards;
     if (n === 1) return [1];
     if (!this.s.hotShard) return Array.from({ length: n }, () => 1 / n);
-    const hot = 0.4 + 0.6 / n;
+    const hot = 0.5 + 0.5 / n;
     return Array.from({ length: n }, (_, i) => (i === 0 ? hot : (1 - hot) / (n - 1)));
   }
   /** App servers the load balancer still sends traffic to (crashed ones until the health check notices). */
@@ -386,7 +386,7 @@ export class ScalingEngine implements Engine<ScalingState> {
     this.recompute(dt);
 
     // latency samples: a fixed sampling rate, independent of traffic, so percentiles stay stable
-    this.sampleAcc += dt * 120;
+    this.sampleAcc += dt * 360;
     while (this.sampleAcc >= 1) {
       this.sampleAcc -= 1;
       const q = this.sampleRequest();

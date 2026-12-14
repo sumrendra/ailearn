@@ -46,6 +46,19 @@ export const TOPICS: readonly TopicMeta[] = [
     labName: "Playground",
     diagrams: 1,
   },
+  {
+    slug: "system-design",
+    title: "How systems scale",
+    short: "System design",
+    area: "System design",
+    summary:
+      "Load balancers, caches, replicas, shards and queues: which bottleneck each one removes, and what breaks when traffic grows or a server dies.",
+    model:
+      "Every request passes through a chain of components, and the most loaded one sets your limit. Scaling means finding that bottleneck and moving work away from it: spread it across more machines, skip it with a cache, split the data across databases, or defer it onto a queue.",
+    minutes: 25,
+    labName: "Capacity Lab",
+    diagrams: 1,
+  },
 ];
 
 export function getTopic(slug: string): TopicMeta | undefined {

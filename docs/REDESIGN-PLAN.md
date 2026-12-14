@@ -86,7 +86,11 @@ Phases 2 and 3 can run in parallel: the framework here, the engine ports with Ge
   - Step player, scene card (server-rendered first frame), Predict and Quiz blocks, and the LLM playground.
   - Delegated to Gemini: verbatim Kafka and LLM content modules (`src/topics/*/content.tsx`) and the Kafka Cluster Lab React UI. Both were verified in the browser, including a Black Friday challenge won through the UI.
   - Content authoring note: Next's JSX compiler drops a space next to an inline tag when the text also contains an HTML entity (e.g. `</strong> alice&apos;s`). Write spaces around inline tags explicitly as `{" "}`; the content files now do.
-- **Next:** Phase 5 (portrait diagram layouts for phones, accessibility pass), then Phase 6/7 (SEO polish, cleanup, deploy).
+- **Deployed 2026-12-14** (`main` = `089ab75`, live at ailearn.sumrendra.com; rollback tag `pre-redesign`).
+- **Topic 3: System design ("How systems scale")** built the same day:
+  - **Built here:** the scaling engine (fluid queueing model + 5 lab challenges, all proven solvable in tests) and 17 explainer steps whose numbers are checked against the model.
+  - **Gemini:** the SVG renderer, the Capacity Lab UI, and the reference + quiz (fact-checked).
+- **Next:** Phase 5 (portrait diagram layouts for phones, accessibility pass), more topics (interview framework, real-time systems, case studies, RAG, …).
 
 ## 5. Using Gemini (Antigravity) for code generation
 
