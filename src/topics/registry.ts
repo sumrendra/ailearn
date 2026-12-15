@@ -72,6 +72,19 @@ export const TOPICS: readonly TopicMeta[] = [
     labName: "Cluster Lab",
     diagrams: 1,
   },
+  {
+    slug: "rag",
+    title: "How RAG works",
+    short: "RAG",
+    area: "AI",
+    summary:
+      "Chunking, embeddings, hybrid search, reranking and the prompt, then the production failures interviews ask about: stale docs, leaks, injection, hallucination, cost.",
+    model:
+      "A language model only knows what is in its prompt. RAG finds the few passages of your own data most likely to hold the answer and puts them there. Every quality problem is either the right passage not being found, or the model not using it properly.",
+    minutes: 25,
+    labName: "RAG Lab",
+    diagrams: 1,
+  },
 ];
 
 export function getTopic(slug: string): TopicMeta | undefined {

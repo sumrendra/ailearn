@@ -1,0 +1,74 @@
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  border: 0;
+  background: none;
+  padding: 2px 0;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+}
+
+.toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.toggle i {
+  flex: none;
+  position: relative;
+  width: 30px;
+  height: 17px;
+  border-radius: 999px;
+  background: var(--lane);
+  border: 1px solid var(--line);
+  transition: background 0.15s ease;
+}
+
+.toggle i::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+  transition: transform 0.15s ease;
+}
+
+.toggle[aria-pressed="true"] i {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.toggle[aria-pressed="true"] i::after {
+  transform: translateX(13px);
+}
+
+.note {
+  margin: 5px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.locked {
+  opacity: 0.6;
+}
+
+.lockTag {
+  font-weight: 400;
+  color: var(--muted);
+}

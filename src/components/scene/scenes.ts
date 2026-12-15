@@ -9,6 +9,7 @@ import { ReplicationEngine } from "@/engines/kafka/replication";
 import { LlmEngine } from "@/engines/llm/generation";
 import { ScalingEngine } from "@/engines/system/scaling";
 import { K8sScene } from "@/engines/k8s/scene";
+import { RagScene } from "@/engines/rag/scene";
 import type { SceneId, SceneState } from "@/topics/types";
 
 export type AnyEngine = Engine<SceneState>;
@@ -96,6 +97,19 @@ export const SCENES: Record<SceneId, SceneDef> = {
       if (m.restarts) items.push({ label: "restarts", value: String(m.restarts), tone: "bad" });
       items.push({ label: "requests ok", value: `${(m.successRate * 100).toFixed(m.successRate >= 0.999 ? 0 : 1)}%`, tone: m.successRate < 0.99 ? "bad" : undefined });
       items.push({ label: "nodes ready", value: `${m.nodesReady}/${m.nodesTotal}`, tone: m.nodesReady < m.nodesTotal ? "bad" : undefined });
+      return items;
+    },
+  },
+  "rag-pipeline": {
+    create: (o) => new RagScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as RagScene).metrics();
+      const items: BarItem[] = [];
+      if (m.goldRank != null) items.push({ label: "answer at rank", value: String(m.goldRank), tone: m.goldRank > m.k ? "bad" : undefined });
+      items.push({ label: "top relevance", value: m.topRelevance.toFixed(2) });
+      items.push({ label: "prompt", value: `${m.contextTokens} tok` });
+      items.push({ label: "latency", value: `${m.latencyMs} ms` });
+      items.push({ label: "per 1k", value: `$${m.costPer1k.toFixed(2)}` });
       return items;
     },
   },

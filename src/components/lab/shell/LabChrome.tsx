@@ -180,12 +180,15 @@ export function ActiveChallengeCard({
   onToggleHint,
   onRestart,
   onClose,
+  checks,
 }: {
   challenge: LabChallengeStatus | null;
   showHint: boolean;
   onToggleHint: () => void;
   onRestart: () => void;
   onClose: () => void;
+  /** Optional per-goal progress (instant challenges). */
+  checks?: ReadonlyArray<{ label: string; ok: boolean }>;
 }) {
   if (!c) return null;
   const holdS = c.holdS ?? 5;
@@ -200,6 +203,16 @@ export function ActiveChallengeCard({
         {c.title}
       </b>
       <div className={shell.msg}>{c.goal}</div>
+      {checks?.length ? (
+        <ul className={shell.checks}>
+          {checks.map((x) => (
+            <li key={x.label} className={x.ok ? shell.checkOk : ""}>
+              <span aria-hidden="true">{x.ok ? "✓" : "○"}</span> {x.label}
+              <span className={shell.srOnly}>{x.ok ? " (done)" : " (not yet)"}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {!c.instant ? (
         <div className={shell.meter}>
           <i style={{ width: `${pct}%` }} />
