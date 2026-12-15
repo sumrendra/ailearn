@@ -72,3 +72,29 @@
   font-weight: 400;
   color: var(--muted);
 }
+
+/* "fix it here": the control the diagnosis points at */
+.hl {
+  margin-left: -8px;
+  margin-right: -8px;
+  padding: 8px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  box-shadow: 0 0 0 2px var(--accent);
+  animation: hlPulse 1.6s ease-out 2;
+}
+
+@keyframes hlPulse {
+  0% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hl {
+    animation: none;
+  }
+}

@@ -250,7 +250,8 @@ export class RagLab {
   private indexed: IndexState = { amendment: false, ortegaDeleted: false };
   private index: RagIndex;
   private evalResult: ReturnType<typeof evaluate>;
-  private current: { text: string; q: Question | null } = { text: QUESTIONS[0].text, q: QUESTIONS[0] };
+  /** Starts on a question the naive pipeline gets right, so the first screen shows a working path. */
+  private current: { text: string; q: Question | null } = { text: QUESTIONS.find((q) => q.id === "q-money-back")?.text ?? QUESTIONS[0].text, q: QUESTIONS.find((q) => q.id === "q-money-back") ?? QUESTIONS[0] };
   private traceCache: Trace | null = null;
   private events: LabEvent[] = [];
   private flows: LabFlow[] = [];

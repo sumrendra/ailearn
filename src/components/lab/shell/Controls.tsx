@@ -1,13 +1,26 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import shell from "./lab.module.css";
 import styles from "./controls.module.css";
 
-/** Small inspector controls shared by the labs. `locked` greys a control out with a reason. */
-export function Toggle({ label, on, onChange, note, locked }: { label: ReactNode; on: boolean; onChange: (v: boolean) => void; note?: ReactNode; locked?: string }) {
+/** Scrolls a highlighted control into view once, when it becomes highlighted. */
+function useHighlight(on: boolean | undefined) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (on) ref.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [on]);
+  return ref;
+}
+
+/**
+ * Small inspector controls shared by the labs. `locked` greys a control out with a reason;
+ * `highlight` outlines it and scrolls it into view (used by "fix it here" links).
+ */
+export function Toggle({ label, on, onChange, note, locked, highlight }: { label: ReactNode; on: boolean; onChange: (v: boolean) => void; note?: ReactNode; locked?: string; highlight?: boolean }) {
+  const ref = useHighlight(highlight);
   return (
-    <div className={shell.ctl}>
+    <div className={`${shell.ctl}${highlight ? ` ${styles.hl}` : ""}`} ref={ref}>
       <button type="button" className={styles.toggle} aria-pressed={on} disabled={Boolean(locked)} title={locked} onClick={() => onChange(!on)}>
         <i aria-hidden="true" />
         {label}
@@ -17,9 +30,10 @@ export function Toggle({ label, on, onChange, note, locked }: { label: ReactNode
   );
 }
 
-export function Field({ label, children, note, locked }: { label: ReactNode; children: ReactNode; note?: ReactNode; locked?: string }) {
+export function Field({ label, children, note, locked, highlight }: { label: ReactNode; children: ReactNode; note?: ReactNode; locked?: string; highlight?: boolean }) {
+  const ref = useHighlight(highlight);
   return (
-    <div className={`${shell.ctl}${locked ? ` ${styles.locked}` : ""}`} title={locked}>
+    <div className={`${shell.ctl}${locked ? ` ${styles.locked}` : ""}${highlight ? ` ${styles.hl}` : ""}`} title={locked} ref={ref}>
       <div className={shell.lbl}>
         {label}
         {locked ? <span className={styles.lockTag}> · fixed in this challenge</span> : null}
@@ -32,10 +46,11 @@ export function Field({ label, children, note, locked }: { label: ReactNode; chi
   );
 }
 
-export function Range({ label, value, min, max, step, format, onChange, note, locked }: { label: ReactNode; value: number; min: number; max: number; step: number; format: (v: number) => string; onChange: (v: number) => void; note?: ReactNode; locked?: string }) {
+export function Range({ label, value, min, max, step, format, onChange, note, locked, highlight }: { label: ReactNode; value: number; min: number; max: number; step: number; format: (v: number) => string; onChange: (v: number) => void; note?: ReactNode; locked?: string; highlight?: boolean }) {
   const id = useId();
+  const ref = useHighlight(highlight);
   return (
-    <div className={shell.ctl}>
+    <div className={`${shell.ctl}${highlight ? ` ${styles.hl}` : ""}`} ref={ref}>
       <label htmlFor={id}>
         {label} <b>{format(value)}</b>
       </label>
