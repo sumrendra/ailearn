@@ -152,25 +152,44 @@ This is a self-contained, well-specified engine, so it's a **good task to delega
 - A and K1 start together. K1 doesn't depend on the shell.
 - Each deploy follows the same checks and rollback tag/image as before, and needs your yes.
 
-## 5. Topics after that
+## 5. Topics after that (re-ranked 2026-12-15, research-based)
 
-Ranked by how well each fits the "one live diagram + lab" format and your current track (backend, infra, AI):
+Ranked for the owner's profile: 8 years of backend in banking and fintech (Java/Spring, Python), Kafka, Kubernetes, and production GenAI (Gemini ADK, MCP, text-to-SQL). The target is senior, SDE-3 or staff backend roles at product companies. That profile is common among the site's intended readers.
 
-**Next**
-1. **Raft and consensus:** leader election, log replication, split brain. The partitions make the animation work, and it's a natural follow-on from Kafka's KRaft.
-2. **Database internals:** B-tree vs LSM tree, indexes, transactions and isolation anomalies (dirty read, lost update) shown live.
-3. **RAG and vector search:** embeddings, chunking, approximate nearest-neighbour search (HNSW), reranking. Follows on from LLM internals.
-4. **Containers from scratch:** images and layers, namespaces, cgroups. This is the "what a pod actually is" prequel to Kubernetes.
+**What 2026 loops test, per the research:**
+- System design is the main filter: 2–3 rounds at senior level, centred on failure handling (partial failures, idempotency, retries, sagas).
+- A deep-dive round goes 45–60 minutes into a technology from your CV.
+- Indian product companies add a 90-minute machine-coding/LLD round and Java concurrency questions.
+- GenAI system design is now its own round: RAG at scale, agents with tool safety, evals, guardrails and cost.
+- Meta (since Oct 2025) and Google (2026 pilot) run AI-assisted coding rounds, which grade verification and communication.
 
-**Later**
-5. **How a web request travels:** DNS, TCP, TLS, HTTP/2 and /3, CDN.
-6. **Event-driven patterns:** outbox, saga, CQRS, exactly-once. Builds on Kafka.
-7. **Observability:** metrics, logs, traces, SLOs and error budgets.
-8. **AI agents:** tool calls, loops, memory, evaluation.
-9. **Design case studies:** URL shortener, news feed, chat, ride-sharing. These are Architecture Lab templates with a guided walkthrough, so they're cheap once v2 exists.
+| # | Topic | Why it's ranked here | Diagram + lab |
+|---|---|---|---|
+| 1 | **RAG: how retrieval makes LLMs useful** | The most common GenAI design question. "RAG patterns" is on the CV with nothing to back it. Follows on from LLM internals. | Query → embedding → nearest neighbours in a 2-D vector space → chunks → prompt → cited answer. Lab: chunk size, top-k, hybrid search, reranker, and live recall/faithfulness scores on a small corpus. |
+| 2 | **Payments: idempotency, sagas, outbox, ledgers** | The classic senior design question and the owner's home domain. The CV claims "distributed transaction patterns, zero data loss", which deep-dive rounds will probe. | A payment flowing through API → ledger → PSP. Lab: inject timeouts, duplicate retries, and a crash between commit and publish; toggle idempotency keys, outbox, saga compensation; run reconciliation. |
+| 3 | **AI agents: tools, MCP, guardrails** | Agent design questions (tool safety, budgets, MCP vs function calling, evals) are now standard. MCP and ADK are on the CV. | The agent loop (plan → call tool → observe) with MCP servers. Lab: tasks, step/cost budgets, tool failures, prompt injection hidden in tool output, retry-safe write tools, a trace view. |
+| 4 | **Database transactions and indexes** | Isolation anomalies (lost update, write skew), MVCC, B-tree vs LSM and query plans come up in DB rounds and deep dives. Fintech ledgers make it concrete. | Two transactions interleaving on a timeline. Pick an isolation level and watch which anomalies happen. Index lab: scan vs B-tree lookup. |
+| 5 | **Java concurrency, visually** | SDE-3 loops in India (Walmart, Flipkart, PhonePe…) test threads, locks, CAS, ConcurrentHashMap, executors and virtual threads, including in machine coding. | Threads interleaving over shared state. Race → lock → deadlock → CAS. Lab: thread pool size, contention, virtual vs platform threads. |
+| 6 | **LLM features in production** | The second half of GenAI design: latency (time to first token, streaming), semantic caching, model routing, rate limits, cost, evals, guardrails. | A request path with model router, cache and guard. Lab: traffic, model mix and cache hit rate vs p95, cost and quality. |
+| 7 | **Resilience: timeouts, retries, circuit breakers, rate limiting** | Every design round's failure questions. The CV claims Hystrix and 99.9%+ uptime. Includes the rate-limiter algorithms (a classic HLD prompt). | A call chain under a slow dependency: retry storms, backoff with jitter, breaker states, token bucket vs sliding window. |
+| 8 | **Consensus and replication (Raft, quorums)** | Staff-level depth, and links to Kafka's KRaft. Asked less often than 1–7. | Raft leader election and log replication under partitions. |
+
+**After that:**
+- Design case studies as guided Architecture Lab walkthroughs: payment system, notification service, chat, URL shortener. These are cheap once 2 and 7 exist.
+- LLD / machine coding (patterns, extensible classes). This is a practice skill, so it fits the site's format less well.
+- Observability; containers from scratch.
+
+**Dropped from the old list:** "How a web request travels" (rarely asked at senior level). "Event-driven patterns" (outbox and saga move into topic 2).
+
+**Not courses, but interview edge:**
+- **Know your CV mechanisms.** For "zero data loss", "guaranteed delivery", "99.99% uptime", "26M daily transactions" and the MCP/text-to-SQL work, be able to explain how each was achieved and its trade-offs. Topics 2, 3 and 4 map onto these claims.
+- **Practise AI-assisted coding.** Solve problems with an assistant while narrating, verifying and testing its output. That's what the new rounds grade.
+- **Keep Java current.** Java 17/21 (records, sealed types, virtual threads), given the Java 8-heavy history.
+- **Keep one DSA round warm.** Every loop still has at least one coding round without AI.
+- **Prepare leadership stories.** 3–4 STAR stories for the Newgen team-lead role and the Wayfair GenAI work.
 
 ## 6. Decisions needed
 
 1. **Lab layout:** lane board with click-to-add and inspector connections (recommended), or a free-form drag canvas.
 2. **Order:** shared shell first, then SD v2 and the K8s engine in parallel (recommended), or Kubernetes first.
-3. **Next topics after Kubernetes:** confirm or reorder §5.
+3. **Next topics after Kubernetes:** re-ranked in §5 (2026-12-15); confirm the order.
