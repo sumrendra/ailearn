@@ -9,7 +9,7 @@ import { Field, Range, Toggle } from "./shell/Controls";
 import { useLabMetrics, type AnchorMap, type LabEvent, type LabFlow, type LabModel, type LogEntry, type MetricsStore } from "./shell/store";
 import { useLabDriver } from "./shell/useLabDriver";
 import shell from "./shell/lab.module.css";
-import styles from "./RagLab.module.css";
+import styles from "./shell/pipeline-lab.module.css";
 
 type Store = MetricsStore<RagSnapshot>;
 

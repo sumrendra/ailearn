@@ -2,7 +2,7 @@
  * Payments Lab model: wraps the simulation for the lab UI (shared lab shell contract): config and fault
  * changes, the selected attempt (its sequence diagram and diagnosis), and the challenges.
  */
-import { ATTEMPTS, DEFAULT_CONFIG, DEFAULT_FAULTS, NO_FAULTS, diagnose, simulate, type Attempt, type Diagnosis, type Faults, type IncidentType, type PayConfig, type PayMetrics } from "./sim.ts";
+import { ATTEMPTS, DEFAULT_CONFIG, DEFAULT_FAULTS, NO_FAULTS, diagnose, simulate, type Attempt, type Diagnosis, type Faults, type IncidentType, type PayConfig, type PayMetrics, type StageId } from "./sim.ts";
 
 export interface LabEvent {
   t: number;
@@ -40,6 +40,8 @@ export interface PaySnapshot {
   metrics: PayMetrics;
   /** Attempts with at least one incident, in order. */
   incidents: Array<{ id: number; types: IncidentType[] }>;
+  /** Incidents per stage (where each went wrong, per the diagnosis), for the board's badges. */
+  stageCounts: Partial<Record<StageId, number>>;
   attempt: Attempt;
   diagnosis: Diagnosis | null;
   challenge: PayChallengeStatus | null;
@@ -268,12 +270,18 @@ export class PaymentsLab {
     const attempt = attempts[this.selected] ?? attempts[0];
     const first = attempt.incidents[0];
     const spec = this.challenge;
+    const stageCounts: Partial<Record<StageId, number>> = {};
+    for (const a of attempts) for (const i of a.incidents) {
+      const st = diagnose(i, this.cfg).stage;
+      stageCounts[st] = (stageCounts[st] ?? 0) + 1;
+    }
     return {
       t: this.t,
       config: { ...this.cfg },
       faults: { ...this.faults },
       metrics,
       incidents: attempts.filter((a) => a.incidents.length).map((a) => ({ id: a.id, types: [...new Set(a.incidents.map((i) => i.type))] })),
+      stageCounts,
       attempt,
       diagnosis: first ? diagnose(first, this.cfg) : null,
       challenge: spec

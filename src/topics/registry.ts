@@ -85,6 +85,19 @@ export const TOPICS: readonly TopicMeta[] = [
     labName: "RAG Lab",
     diagrams: 1,
   },
+  {
+    slug: "payments",
+    title: "How payments stay correct",
+    short: "Payments",
+    area: "System design",
+    summary:
+      "Idempotency keys, timeouts that hide a success, webhooks, the outbox, sagas, ledgers and reconciliation: how real payment systems avoid charging twice or losing money.",
+    model:
+      "In a payment system every network call can fail after it succeeded. So every step must be safe to repeat, every event is recorded before it's announced, every multi-step flow has an undo, money moves only as balanced entries, and a reconciler checks it all against the bank.",
+    minutes: 25,
+    labName: "Payments Lab",
+    diagrams: 1,
+  },
 ];
 
 export function getTopic(slug: string): TopicMeta | undefined {

@@ -5,6 +5,7 @@ import { LlmPlayground } from "@/components/lab/LlmPlayground";
 import { ArchitectureLab } from "@/components/lab/ArchitectureLab";
 import { K8sClusterLab } from "@/components/lab/K8sClusterLab";
 import { RagLab } from "@/components/lab/RagLab";
+import { PaymentsLab } from "@/components/lab/PaymentsLab";
 import { getTopic } from "@/topics/registry";
 
 type Props = PageProps<"/[topic]/lab">;
@@ -12,6 +13,7 @@ type Props = PageProps<"/[topic]/lab">;
 const DESCRIPTIONS: Record<string, string> = {
   kafka: "A Kafka cluster simulator: add brokers, create topics, start producers and consumer groups, then kill brokers and watch elections, ISR changes and lost or rejected writes.",
   "llm-internals": "Drive a toy language model: pick a prompt, change temperature and top-p, and generate text one token at a time.",
+  payments: "A payment system you can break: double clicks, lost PSP responses, duplicate and stale webhooks, crashes between writes, races and float maths, across 400 checkouts, with 12 interview-style challenges.",
   rag: "A RAG pipeline you can rebuild: chunking, hybrid search, reranking, filters, prompt rules, caching and routing, scored live on 25 test questions, with 13 interview-style challenges.",
   kubernetes: "A Kubernetes cluster simulator: add nodes, deployments and services, roll out new versions, kill pods and nodes, autoscale, and run kubectl against it.",
   "system-design": "Build a system from load balancers, services, caches, databases, CDNs and queues, send traffic through it, break parts of it, and watch latency, errors, cost and single points of failure.",
@@ -37,6 +39,8 @@ export default async function LabPage({ params }: Props) {
         <K8sClusterLab />
       ) : meta.slug === "rag" ? (
         <RagLab />
+      ) : meta.slug === "payments" ? (
+        <PaymentsLab />
       ) : (
         <LlmPlayground />
       )}

@@ -1,0 +1,77 @@
+/* Payments Lab extras. Shared layout: ./shell/pipeline-lab.module.css */
+
+.timeline {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.timeline li {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) 64px;
+  gap: 10px;
+  align-items: baseline;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  border-left: 3px solid var(--line);
+  background: var(--surface);
+}
+
+.tWho {
+  font: 11.5px var(--mono);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tWhat {
+  color: var(--ink);
+}
+
+.tWhen {
+  font: 11px var(--mono);
+  color: var(--muted);
+  text-align: right;
+}
+
+.tFail {
+  border-left-color: var(--bad) !important;
+  background: var(--bad-soft) !important;
+}
+
+.tFail .tWhat {
+  color: var(--bad);
+}
+
+.tFix {
+  border-left-color: var(--ok) !important;
+  background: var(--ok-soft) !important;
+}
+
+.tFix .tWhat {
+  color: var(--ok);
+}
+
+.tEvent {
+  border-left-color: var(--accent) !important;
+}
+
+.tNote .tWhat {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.faults {
+  display: grid;
+  gap: 6px;
+}
+
+.faultGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 4px 20px;
+}

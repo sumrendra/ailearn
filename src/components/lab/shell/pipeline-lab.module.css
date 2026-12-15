@@ -1,4 +1,4 @@
-/* RAG Lab. Shared lab styles: ./shell/lab.module.css */
+/* Shared layout for pipeline-style labs (RAG, Payments): ask/incident bar, diagnosis box, stage rows, scorecard, bottom tabs. Base lab styles: ./lab.module.css */
 
 .board {
   display: block;
