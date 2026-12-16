@@ -64,3 +64,13 @@ test("bad input gets a helpful error and changes nothing", () => {
   assert.equal(c.structureKey(), before);
   assert.match(runCommand(c, "help").output, /scale deployment/);
 });
+
+test("set selector repoints a service and get endpoints shows it", () => {
+  const c = settled();
+  assert.equal(runCommand(c, "set selector svc/web app=nope").changed, true);
+  assert.match(runCommand(c, "get endpoints web").output, /web\s+<none>/);
+  assert.equal(runCommand(c, "kubectl set selector service web app=web").output, "service/web selector updated");
+  assert.match(runCommand(c, "get ep web").output, /:80/);
+  assert.match(runCommand(c, "describe svc web").output, /Selector:\s+app=web/);
+  assert.match(runCommand(c, "set selector svc/web web").output, /^error: usage/);
+});

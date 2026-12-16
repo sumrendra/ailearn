@@ -512,6 +512,9 @@ function DeployInspector({ d, snap, actions }: { d: DeploymentView; snap: Cluste
 function ServiceInspector({ s, actions }: { s: ServiceView; actions: Actions }) {
   const [err, setErr] = useState<string | null>(null);
   const rpsId = useId();
+  const selId = useId();
+  const labels = (actions.cluster()?.snapshot().deployments ?? []).map((d) => d.name);
+  const selOptions = labels.includes(s.selector) ? labels : [s.selector, ...labels];
   return (
     <>
       <h3>Service {s.name}</h3>
@@ -535,6 +538,16 @@ function ServiceInspector({ s, actions }: { s: ServiceView; actions: Actions }) 
           Traffic <b>{s.rps} req/s</b>
         </label>
         <input id={rpsId} type="range" min={0} max={400} step={10} value={s.rps} onChange={(e) => setErr(actions.run((c) => c.setTraffic(s.name, Number(e.target.value))))} />
+      </div>
+      <div className={shell.ctl}>
+        <label htmlFor={selId}>Selector (which pod label it sends traffic to)</label>
+        <select id={selId} className={styles.select} value={s.selector} onChange={(e) => setErr(actions.run((c) => c.setSelector(s.name, e.target.value)))}>
+          {selOptions.map((l) => (
+            <option key={l} value={l}>
+              app={l}
+            </option>
+          ))}
+        </select>
       </div>
       <Yaml text={actions.cluster()?.toYaml("Service", s.name) ?? ""} />
       <div className="btn-row">

@@ -141,6 +141,16 @@ export const IMAGES: Readonly<Record<string, ImageSpec>> = Object.freeze({
     missing: false,
     description: "Healthy backend API server.",
   }),
+  "api:2.0": Object.freeze({
+    tag: "api:2.0",
+    healthy: true,
+    warmupS: 3,
+    crashAfterS: null,
+    leakMiPerS: 0,
+    missing: false,
+    memoryMi: 640,
+    description: "API v2.0 with an in-memory cache: steady at ~640 Mi (v1.0 used ~120 Mi).",
+  }),
 });
 
 export const SCENARIOS: ReadonlyArray<{ id: ScenarioId; title: string }> = Object.freeze([
@@ -209,6 +219,24 @@ export const CHALLENGES: ReadonlyArray<ChallengeDef> = Object.freeze([
     win: "Drained safely. The PodDisruptionBudget held each eviction until a replacement was Ready elsewhere.",
     instant: true,
     holdSeconds: 0,
+  }),
+  Object.freeze({
+    id: "no-endpoints",
+    title: "Pods are Running, the Service fails",
+    goal: "All 3 web pods are Running and Ready, yet every request through the web Service fails. Find out why and get success back to 99% or more for 10 s, without changing the web deployment.",
+    hint: "A Service sends traffic only to Ready pods whose labels match its selector. Run kubectl get endpoints web, then compare kubectl describe svc web with the pods’ labels (kubectl describe pod).",
+    win: "Fixed. The Service selected app=web-app, but the pods are labelled app=web, so it had no endpoints. When pods look healthy but a Service fails, check its endpoints first: empty endpoints mean a selector/label mismatch, or no pod passing its readiness probe. Fix the selector in place (kubectl set selector or patch): recreating a LoadBalancer Service can change its external IP.",
+    instant: false,
+    holdSeconds: 10,
+  }),
+  Object.freeze({
+    id: "oom-kills",
+    title: "Stop the OOMKills",
+    goal: "Today’s releases left web and api restarting with OOMKilled. api must stay on api:2.0 (it ships a new cache). Get both to full replicas, all Ready, with memory limits still set, and no restarts for 20 s.",
+    hint: "kubectl describe pod shows Last State: OOMKilled, exit code 137; kubectl top pods shows memory. Watch each one: does memory start above the limit, or climb until it hits it? The two need different fixes.",
+    win: "Fixed, two different ways. api:2.0 simply needs ~640 Mi, so its request and limit had to grow to fit. web:1.2-leak grows ~40 Mi/s, so any limit only delays the next kill: roll it back and fix the leak. Exit code 137 means the kernel killed the process; look at memory over time before you raise a limit.",
+    instant: false,
+    holdSeconds: 20,
   }),
 ]);
 
@@ -366,6 +394,8 @@ interface PodRecord {
   oomCount: number;
   lastScheduleWarnAt: number;
   lastScheduleMsg: string | null;
+  /** Why the container last terminated (shown by describe pod as Last State), or null if it never has. */
+  lastState: "OOMKilled" | "Error" | null;
   unhealthyEmitted: boolean;
 }
 
@@ -416,6 +446,8 @@ interface ChallengeTracker {
   drainedNodeNames: Set<string>;
   drainedCompleted: boolean;
   minReadyWebDuringDrain: number;
+  /** Deployment revision of web when a challenge started (no-endpoints must not change it). */
+  startRevision: number;
 }
 
 /**
@@ -1029,6 +1061,19 @@ export class K8sCluster {
     return null;
   }
 
+  /** Points a Service at pods labelled app=<selector> (kubectl set selector / patch); keeps its IPs. */
+  setSelector(service: string, selector: string): string | null {
+    const s = this.service(service);
+    if (!s) return `Service ${service} does not exist.`;
+    const sel = sanitizeDnsName(selector.replace(/^app=/, ""));
+    if (!DNS_LABEL_RE.test(sel)) return "Give a selector like app=web.";
+    if (s.selector === sel) return null;
+    s.selector = sel;
+    const n = this.endpointsFor(sel).length;
+    this.emit("Service", s.name, "SelectorUpdated", `Service ${s.name} now selects app=${sel} (${n} Ready endpoint${n === 1 ? "" : "s"}).`, n ? "ok" : "warn");
+    return null;
+  }
+
   deleteService(name: string): string | null {
     if (!this.service(name)) return `Service ${name} does not exist.`;
     this.services = this.services.filter(s => s.name !== name);
@@ -1566,7 +1611,7 @@ export class K8sCluster {
             p.status = "Running";
             p.startedAt = this.t;
             p.cpu = BASE_CPU_MILLICORES;
-            p.memory = BASE_MEMORY_MI;
+            p.memory = imgSpec?.memoryMi ?? BASE_MEMORY_MI;
             p.reason = null;
             p.unhealthyEmitted = false;
             p.ready = !p.template.readinessProbe;
@@ -1667,6 +1712,7 @@ export class K8sCluster {
             p.memory = 0;
             p.restarts += 1;
             p.reason = "Error";
+            p.lastState = "Error";
             p.errorHoldRemaining = TIMING.errorHoldS;
             this.emit(
               "Pod",
@@ -1679,27 +1725,27 @@ export class K8sCluster {
           }
         }
 
-        // Memory leak (web:1.2-leak)
-        if (imgSpec && imgSpec.leakMiPerS > 0) {
-          p.memory += imgSpec.leakMiPerS * dt;
-          if (p.template.limits !== null && p.memory > p.template.limits.memory) {
-            p.status = "OOMKilled";
-            p.ready = false;
-            p.cpu = 0;
-            p.memory = 0;
-            p.restarts += 1;
-            p.oomCount += 1;
-            p.reason = "OOMKilled";
-            p.errorHoldRemaining = TIMING.errorHoldS;
-            this.emit(
-              "Pod",
-              p.name,
-              "OOMKilling",
-              `Memory cgroup out of memory: Killed container ${p.deployment} in pod ${p.name} (exceeded ${p.template.limits.memory}Mi limit).`,
-              "bad",
-            );
-            continue;
-          }
+        // Memory leak (web:1.2-leak) grows usage; any image above its memory limit is OOMKilled
+        if (imgSpec && imgSpec.leakMiPerS > 0) p.memory += imgSpec.leakMiPerS * dt;
+        if (p.template.limits !== null && p.memory > p.template.limits.memory) {
+          const usedMi = Math.round(p.memory);
+          p.status = "OOMKilled";
+          p.ready = false;
+          p.cpu = 0;
+          p.memory = 0;
+          p.restarts += 1;
+          p.oomCount += 1;
+          p.reason = "OOMKilled";
+          p.lastState = "OOMKilled";
+          p.errorHoldRemaining = TIMING.errorHoldS;
+          this.emit(
+            "Pod",
+            p.name,
+            "OOMKilling",
+            `Memory cgroup out of memory: Killed container ${p.deployment} in pod ${p.name} (using ${usedMi}Mi, limit ${p.template.limits.memory}Mi).`,
+            "bad",
+          );
+          continue;
         }
 
         // Readiness probe transition for healthy containers
@@ -2180,6 +2226,73 @@ export class K8sCluster {
         this.resetClockAndLogs(7);
         break;
       }
+      case "no-endpoints": {
+        this.addNodeInternal("medium", true);
+        this.addNodeInternal("medium", true);
+        this.addNodeInternal("medium", true);
+        this.createDeploymentInternal(
+          {
+            name: "web",
+            image: "web:1.0",
+            replicas: 3,
+            requests: { cpu: 250, memory: 256 },
+            limits: { cpu: 500, memory: 512 },
+            readinessProbe: true,
+          },
+          true,
+        );
+        this.createServiceInternal(
+          { name: "web", selector: "web-app", type: "LoadBalancer", port: 80, rps: 60 },
+          true,
+        );
+        this.settleQuietly(8);
+        this.tracker.startRevision = this.deployment("web")?.revision ?? 0;
+        break;
+      }
+      case "oom-kills": {
+        this.addNodeInternal("medium", true);
+        this.addNodeInternal("medium", true);
+        this.addNodeInternal("medium", true);
+        this.createDeploymentInternal(
+          {
+            name: "web",
+            image: "web:1.0",
+            replicas: 3,
+            requests: { cpu: 250, memory: 256 },
+            limits: { cpu: 500, memory: 512 },
+            readinessProbe: true,
+          },
+          true,
+        );
+        this.createDeploymentInternal(
+          {
+            name: "api",
+            image: "api:1.0",
+            replicas: 2,
+            requests: { cpu: 250, memory: 256 },
+            limits: { cpu: 500, memory: 512 },
+            readinessProbe: true,
+          },
+          true,
+        );
+        this.createServiceInternal(
+          { name: "web", selector: "web", type: "LoadBalancer", port: 80, rps: 120 },
+          true,
+        );
+        this.createServiceInternal(
+          { name: "api", selector: "api", type: "ClusterIP", port: 8080, rps: 40 },
+          true,
+        );
+        this.settleQuietly(8);
+        // Ship both releases and let them run until both have been OOMKilled at least once
+        this.setImage("api", "api:2.0");
+        this.setImage("web", "web:1.2-leak");
+        for (let i = 0; i < 200; i++) {
+          this.step(0.1);
+        }
+        this.resetClockAndLogs(20);
+        break;
+      }
       case "fit-it": {
         this.applyBusy();
         this.settleQuietly(8);
@@ -2354,6 +2467,29 @@ export class K8sCluster {
           this.tracker.minReadyWebDuringDrain >= 2
         );
       }
+      case "no-endpoints": {
+        const d = this.deployment("web");
+        const s = this.service("web");
+        if (!d || !s || d.revision !== this.tracker.startRevision) return false;
+        return s.selector === "web" && this.serviceSuccessRate(s) >= 0.99;
+      }
+      case "oom-kills": {
+        const want: Array<[string, number]> = [
+          ["web", 3],
+          ["api", 2],
+        ];
+        for (const [name, minRep] of want) {
+          const d = this.deployment(name);
+          if (!d || d.replicas < minRep || d.template.limits === null) return false;
+          if (!this.toDeploymentView(d).rolloutComplete) return false;
+          const pods = this.pods.filter(p => p.deployment === name && !p.terminating);
+          if (pods.length < minRep || !pods.every(p => p.ready && p.status === "Running")) return false;
+        }
+        const web = this.deployment("web");
+        const api = this.deployment("api");
+        if (!web || !api || api.template.image !== "api:2.0") return false;
+        return (IMAGES[web.template.image]?.leakMiPerS ?? 0) === 0;
+      }
       default:
         return false;
     }
@@ -2389,6 +2525,33 @@ export class K8sCluster {
           return "Ready web pods dropped below 2 during the drain! Press Restart, scale web to >= 3 and add a PDB (minAvailable: 2) before draining.";
         }
         return null;
+      case "no-endpoints": {
+        const d = this.deployment("web");
+        if (!d) return "Deployment web was deleted! Press Restart: the pods were fine, the problem is in front of them.";
+        if (d.revision !== this.tracker.startRevision) {
+          return "The web deployment was changed, but its pods were never the problem. Press Restart and look at the Service instead.";
+        }
+        if (this.deployments.some(x => x.name === "web-app")) {
+          return "A deployment called web-app makes the selector match, but it isn’t your app. Point the Service at the pods you already have.";
+        }
+        return null;
+      }
+      case "oom-kills": {
+        const web = this.deployment("web");
+        const api = this.deployment("api");
+        if (!web || !api) return "A deployment was deleted! Press Restart and fix both without deleting them.";
+        if (api.template.image !== "api:2.0") {
+          return "api must stay on api:2.0. It isn’t broken, it just needs more memory than its limit allows.";
+        }
+        if (web.template.limits === null || api.template.limits === null) {
+          return "Keep memory limits on. Without one, a leaking pod grows until its node runs short of memory and the kubelet starts evicting pods.";
+        }
+        const webImg = IMAGES[web.template.image];
+        if (webImg && webImg.leakMiPerS > 0 && web.template.limits.memory > 512) {
+          return `web’s memory still climbs ~${webImg.leakMiPerS} Mi/s, so a ${web.template.limits.memory} Mi limit only delays the next OOMKill. A leak needs the previous image (rollout undo), not more memory.`;
+        }
+        return null;
+      }
       default:
         return null;
     }
@@ -2418,6 +2581,7 @@ export class K8sCluster {
       drainedNodeNames: new Set(),
       drainedCompleted: false,
       minReadyWebDuringDrain: Infinity,
+      startRevision: 0,
     };
   }
 
@@ -2661,6 +2825,7 @@ export class K8sCluster {
       lastScheduleWarnAt: -10,
       lastScheduleMsg: null,
       unhealthyEmitted: false,
+      lastState: null,
     };
     this.pods.push(pod);
     return pod;
@@ -2741,6 +2906,7 @@ export class K8sCluster {
       readinessProbe: p.template.readinessProbe,
       reason: p.reason,
       ip: p.ip,
+      lastState: p.lastState,
     };
   }
 

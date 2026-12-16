@@ -85,6 +85,8 @@ export interface ImageSpec {
   crashAfterS: number | null;
   leakMiPerS: number;
   missing: boolean;
+  /** Steady memory use once running, in Mi (default 120). */
+  memoryMi?: number;
   description: string;
 }
 
@@ -107,6 +109,8 @@ export interface PodView {
   readinessProbe: boolean;
   reason: string | null;
   ip: string | null;
+  /** Why the container last terminated (describe pod's Last State), or null if it never has. */
+  lastState?: "OOMKilled" | "Error" | null;
 }
 
 export interface NodeView {

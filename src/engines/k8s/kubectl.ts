@@ -64,8 +64,8 @@ function formatServicePort(port: number, type: string): string {
 function unknownCmd(raw: string): string {
   return (
     `error: unknown command "${raw}". ` +
-    "Supported commands: get (pods [-o wide], nodes, deploy, rs, svc, hpa, pdb, events), " +
-    "describe pod <name>, top (pods, nodes), rollout status deployment/<name>."
+    "Supported commands: get (pods [-o wide], nodes, deploy, rs, svc, endpoints, hpa, pdb, events), " +
+    "describe pod|svc <name>, top (pods, nodes), rollout status deployment/<name>."
   );
 }
 
@@ -263,6 +263,22 @@ function handleGet(ctx: KubectlContext, args: string[], raw: string): string {
         ]),
       );
     }
+    case "ep":
+    case "endpoints": {
+      if (wide) return unknownCmd(raw);
+      const svcs = nameFilter ? ctx.services.filter(s => s.name === nameFilter) : ctx.services;
+      if (nameFilter && !svcs.length) {
+        return `Error from server (NotFound): endpoints "${nameFilter}" not found`;
+      }
+      if (!svcs.length) return "No resources found in default namespace.";
+      return [
+        "Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice",
+        formatTable(
+          ["NAME", "ENDPOINTS", "AGE"],
+          svcs.map(s => [s.name, endpointList(ctx, s.endpoints, s.port), formatAge(s.age)]),
+        ),
+      ].join("\n");
+    }
     case "event":
     case "events":
     case "ev": {
@@ -284,9 +300,42 @@ function handleGet(ctx: KubectlContext, args: string[], raw: string): string {
   }
 }
 
+/** "10.244.1.5:80,10.244.2.3:80 + 1 more..." like kubectl, or <none> when no Ready pod matches. */
+function endpointList(ctx: KubectlContext, podNames: string[], port: number): string {
+  const addrs = podNames
+    .map(n => ctx.pods.find(p => p.name === n)?.ip)
+    .filter((ip): ip is string => Boolean(ip))
+    .map(ip => `${ip}:${port}`);
+  if (!addrs.length) return "<none>";
+  return addrs.length > 3 ? `${addrs.slice(0, 3).join(",")} + ${addrs.length - 3} more...` : addrs.join(",");
+}
+
+function describeService(ctx: KubectlContext, name: string): string {
+  const s = ctx.services.find(x => x.name === name);
+  if (!s) return `Error from server (NotFound): services "${name}" not found`;
+  const lines = [
+    `Name:              ${s.name}`,
+    `Namespace:         default`,
+    `Selector:          app=${s.selector}`,
+    `Type:              ${s.type}`,
+    `IP:                ${s.clusterIp}`,
+  ];
+  if (s.externalIp) lines.push(`LoadBalancer Ingress:  ${s.externalIp}`);
+  lines.push(
+    `Port:              <unset>  ${s.port}/TCP`,
+    `TargetPort:        ${s.port}/TCP`,
+    `Endpoints:         ${endpointList(ctx, s.endpoints, s.port)}`,
+  );
+  const evs = ctx.events.filter(e => e.kind === "Service" && e.object === s.name);
+  lines.push(`Events:            ${evs.length ? "" : "<none>"}`);
+  for (const e of evs) lines.push(`  ${e.level === "warn" || e.level === "bad" ? "Warning" : "Normal"}  ${e.reason}  ${formatAge(ctx.t - e.t)}  ${e.msg}`);
+  return lines.join("\n");
+}
+
 function handleDescribe(ctx: KubectlContext, args: string[], raw: string): string {
   if (args.length !== 2) return unknownCmd(raw);
   const [kind, name] = args;
+  if (kind === "svc" || kind === "service" || kind === "services") return describeService(ctx, name);
   if (kind !== "pod" && kind !== "pods" && kind !== "po") return unknownCmd(raw);
 
   const pod = ctx.pods.find(p => p.name === name);
@@ -308,6 +357,13 @@ function handleDescribe(ctx: KubectlContext, args: string[], raw: string): strin
     `    Image:          ${pod.image}`,
     `    Ready:          ${pod.ready}`,
     `    Restart Count:  ${pod.restarts}`,
+    ...(pod.lastState
+      ? [
+          `    Last State:     Terminated`,
+          `      Reason:       ${pod.lastState}`,
+          `      Exit Code:    ${pod.lastState === "OOMKilled" ? 137 : 1}`,
+        ]
+      : []),
     `    Requests:       cpu=${pod.requests.cpu}m, memory=${pod.requests.memory}Mi`,
     `    Limits:         ${pod.limits ? `cpu=${pod.limits.cpu}m, memory=${pod.limits.memory}Mi` : "<none>"}`,
   ];

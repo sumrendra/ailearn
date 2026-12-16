@@ -12,10 +12,11 @@ export interface CommandResult {
   changed: boolean;
 }
 
-export const COMMAND_HELP = `Read:   get pods [-o wide] | get nodes | get deploy | get rs | get svc | get hpa | get pdb | get events
-        describe pod <name> | top pods | top nodes | rollout status deployment/<name>
+export const COMMAND_HELP = `Read:   get pods [-o wide] | get nodes | get deploy | get rs | get svc | get endpoints | get hpa | get pdb | get events
+        describe pod <name> | describe svc <name> | top pods | top nodes | rollout status deployment/<name>
 Change: scale deployment/<name> --replicas=<n>
         set image deployment/<name> <container>=<image>
+        set selector svc/<name> app=<label>
         rollout undo deployment/<name>
         delete pod|deployment|svc|hpa|pdb <name>
         cordon|uncordon|drain <node>
@@ -74,7 +75,13 @@ export function runCommand(cluster: K8sCluster, input: string): CommandResult {
       return done(cluster.scale(t.name, n), `deployment.apps/${t.name} scaled`);
     }
     case "set": {
-      if (args[0] !== "image") return fail('only "set image" is supported');
+      if (args[0] === "selector") {
+        const t = target(args.slice(1), /^(?:svc|service|services)$/);
+        const sel = t?.rest.find((w) => w.includes("="));
+        if (!t || !sel || !sel.startsWith("app=")) return fail("usage: set selector svc/<name> app=<label>");
+        return done(cluster.setSelector(t.name, sel), `service/${t.name} selector updated`);
+      }
+      if (args[0] !== "image") return fail('only "set image" and "set selector" are supported');
       const t = target(args.slice(1), DEPLOY);
       const pair = t?.rest.find((w) => w.includes("="));
       const image = pair?.split("=")[1];

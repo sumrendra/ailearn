@@ -70,7 +70,7 @@ describe("K8sCluster", () => {
     );
     assert.deepEqual(
       CHALLENGES.map(c => c.id),
-      ["zero-downtime", "node-failure", "bad-deploy", "fit-it", "spike", "drain-safely"],
+      ["zero-downtime", "node-failure", "bad-deploy", "fit-it", "spike", "drain-safely", "no-endpoints", "oom-kills"],
     );
     assert.ok(IMAGES["web:1.0"] && IMAGES["web:2.0-bad"] && IMAGES["web:1.2-leak"] && IMAGES["web:1.0-typo"]);
 
@@ -748,6 +748,79 @@ describe("K8sCluster", () => {
     const snap = winK8s.snapshot();
     assert.equal(snap.challenge?.won, true);
     assert.ok(snap.completed.includes("spike"));
+  });
+
+  it("solves challenge: no-endpoints", () => {
+    const k8s = new K8sCluster({ random: makeRandom(207) });
+    k8s.startChallenge("no-endpoints");
+    let snap = k8s.snapshot();
+    assert.equal(snap.deployments[0].readyReplicas, 3);
+    assert.deepEqual(snap.services[0].endpoints, []);
+    assert.match(k8s.kubectl("get endpoints web"), /web\s+<none>/);
+    assert.match(k8s.kubectl("describe svc web"), /Selector:\s+app=web-app/);
+    run(k8s, 5, 0.1);
+    assert.ok(k8s.snapshot().services[0].successRate < 0.05);
+
+    // Restarting the pods changes the deployment and fixes nothing
+    const touched = new K8sCluster({ random: makeRandom(207) });
+    touched.startChallenge("no-endpoints");
+    assert.equal(touched.setResources("web", { cpu: 500, memory: 256 }, { cpu: 1000, memory: 512 }), null);
+    run(touched, 20, 0.1);
+    assert.equal(touched.snapshot().challenge?.won, false);
+    assert.match(touched.snapshot().challenge?.failMsg ?? "", /deployment was changed/);
+
+    // Fix in place: point the selector at app=web
+    assert.equal(k8s.setSelector("web", "app=web"), null);
+    assert.match(k8s.kubectl("get endpoints web"), /10\.244\.\d+\.\d+:80/);
+    run(k8s, 16, 0.1);
+    snap = k8s.snapshot();
+    assert.equal(snap.challenge?.won, true);
+
+    // Delete and re-expose also works
+    const recreate = new K8sCluster({ random: makeRandom(207) });
+    recreate.startChallenge("no-endpoints");
+    assert.equal(recreate.deleteService("web"), null);
+    assert.equal(recreate.createService({ name: "web", selector: "web", type: "LoadBalancer", port: 80, rps: 60 }), null);
+    run(recreate, 16, 0.1);
+    assert.equal(recreate.snapshot().challenge?.won, true);
+  });
+
+  it("solves challenge: oom-kills", () => {
+    const k8s = new K8sCluster({ random: makeRandom(208) });
+    k8s.startChallenge("oom-kills");
+    let snap = k8s.snapshot();
+    const apiPod = snap.nodes.flatMap(n => n.pods).find(p => p.image === "api:2.0");
+    const webPod = snap.nodes.flatMap(n => n.pods).find(p => p.image === "web:1.2-leak");
+    assert.ok(apiPod && webPod);
+    assert.equal(apiPod.lastState, "OOMKilled");
+    assert.equal(webPod.lastState, "OOMKilled");
+    assert.match(k8s.kubectl(`describe pod ${apiPod.name}`), /Last State:\s+Terminated\n\s+Reason:\s+OOMKilled\n\s+Exit Code:\s+137/);
+
+    // Wrong fix for the leak: a bigger web limit only delays the kill, and the lab says so
+    const bigger = new K8sCluster({ random: makeRandom(208) });
+    bigger.startChallenge("oom-kills");
+    assert.equal(bigger.setResources("api", { cpu: 250, memory: 1024 }, { cpu: 500, memory: 1024 }), null);
+    assert.equal(bigger.setResources("web", { cpu: 250, memory: 1024 }, { cpu: 500, memory: 2048 }), null);
+    run(bigger, 60, 0.1);
+    assert.equal(bigger.snapshot().challenge?.won, false);
+    assert.match(bigger.snapshot().challenge?.failMsg ?? "", /only delays/);
+
+    // Wrong fix for api: rolling it back breaks the rule
+    const rolled = new K8sCluster({ random: makeRandom(208) });
+    rolled.startChallenge("oom-kills");
+    assert.equal(rolled.rollback("api"), null);
+    assert.equal(rolled.rollback("web"), null);
+    run(rolled, 40, 0.1);
+    assert.equal(rolled.snapshot().challenge?.won, false);
+    assert.match(rolled.snapshot().challenge?.failMsg ?? "", /api must stay on api:2\.0/);
+
+    // Right fixes: give api:2.0 the memory it needs, roll web back off the leak
+    assert.equal(k8s.setResources("api", { cpu: 250, memory: 1024 }, { cpu: 500, memory: 1024 }), null);
+    assert.equal(k8s.rollback("web"), null);
+    run(k8s, 45, 0.1);
+    snap = k8s.snapshot();
+    assert.equal(snap.challenge?.won, true, snap.challenge?.failMsg ?? "");
+    assert.ok(snap.completed.includes("oom-kills"));
   });
 
   it("solves challenge: drain-safely", () => {
