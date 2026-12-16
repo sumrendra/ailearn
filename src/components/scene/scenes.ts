@@ -10,6 +10,7 @@ import { LlmEngine } from "@/engines/llm/generation";
 import { ScalingEngine } from "@/engines/system/scaling";
 import { K8sScene } from "@/engines/k8s/scene";
 import { RagScene } from "@/engines/rag/scene";
+import { AgentsScene, formatAgentOutcome } from "@/engines/agents/scene";
 import { PaymentsScene } from "@/engines/payments/scene";
 import type { SceneId, SceneState } from "@/topics/types";
 
@@ -124,6 +125,19 @@ export const SCENES: Record<SceneId, SceneDef> = {
         { label: "card charges", value: String(m.charges), tone: m.charges > 1 ? "bad" : undefined },
         { label: "outcome", value: m.stepIndex >= m.totalSteps ? outcome : "…", tone: m.stepIndex >= m.totalSteps && m.incidents ? "bad" : undefined },
         { label: "incidents", value: m.stepIndex >= m.totalSteps ? String(m.incidents) : "…", tone: m.stepIndex >= m.totalSteps && m.incidents ? "bad" : undefined },
+      ];
+    },
+  },
+  "agents-trace": {
+    create: (o) => new AgentsScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as AgentsScene).metrics();
+      const done = m.stepIndex >= m.totalSteps;
+      return [
+        { label: "step", value: `${m.stepIndex}/${m.totalSteps}` },
+        { label: "model turns", value: String(m.turns), tone: m.turns > 10 ? "bad" : undefined },
+        { label: "cost", value: `${(m.cost * 100).toFixed(1)}¢`, tone: m.cost > 0.1 ? "bad" : undefined },
+        { label: "outcome", value: done ? formatAgentOutcome(m.outcome) : "…", tone: done && m.outcome !== "solved" ? "bad" : undefined },
       ];
     },
   },
