@@ -17,7 +17,7 @@ export const content: TopicContent = {
   meta: getTopic("kubernetes")!,
   promise:
     "What a cluster is made of, how the scheduler places your pods, why a deleted pod comes back, how rolling updates, readiness probes and rollbacks keep users happy, and what happens when traffic spikes or a node dies. One live cluster, built up step by step.",
-  facts: ["16 steps", "Cluster lab with kubectl", "For backend engineers"],
+  facts: ["17 steps", "Cluster lab with kubectl", "For backend engineers"],
   parts: [
     {
       title: "Desired vs actual",
@@ -135,6 +135,25 @@ export const content: TopicContent = {
               </p>
             </>
           ),
+          fix: (
+            <>
+              <p>
+                <strong>Confirm:</strong> <code>kubectl describe pod &lt;name&gt;</code> and read the <code>FailedScheduling</code> event
+                at the bottom. It names the reason for each node.
+              </p>
+              <ul>
+                <li>
+                  <code>Insufficient cpu</code> or <code>memory</code>: add capacity (the cluster autoscaler, or a bigger node pool), or
+                  lower the requests. Requests should be what the pod really needs at peak (check <code>kubectl top pod</code>), not a
+                  guess. Here the nodes are almost idle, so 1.5 CPUs per pod is probably too much.
+                </li>
+                <li>
+                  <code>didn’t match node selector</code>, <code>had untolerated taint</code> or a volume in another zone: the pod
+                  excludes every node. Fix the pod’s rules, not the cluster.
+                </li>
+              </ul>
+            </>
+          ),
         },
       ],
     },
@@ -211,6 +230,20 @@ export const content: TopicContent = {
               script: [{ at: 1, op: { op: "setImage", deployment: web, image: "web:1.1" } }],
             },
           },
+          fix: (
+            <>
+              <p>
+                Give the container a <code>readinessProbe</code>: for example an HTTP GET on <code>/ready</code> every 5 seconds, which
+                returns 200 only once the app has warmed up (caches loaded, connections open). The rolling update then waits for each new
+                pod, and the Service only sends it traffic once it passes.
+              </p>
+              <p>
+                Keep the other two probes for different jobs. A <strong>liveness</strong> probe restarts a container that has hung; keep it
+                simple and never check the database in it, or a database blip restarts every pod. A <strong>startup</strong> probe gives a
+                slow-starting app time before liveness checks begin.
+              </p>
+            </>
+          ),
         },
         {
           label: "Failure",
@@ -227,6 +260,21 @@ export const content: TopicContent = {
               <p>
                 The rollout <strong>stalls</strong> instead of carrying on. The new pod never becomes Ready, so with maxUnavailable 0 no
                 old pod is removed. Users never notice: the three old pods keep serving every request.
+              </p>
+            </>
+          ),
+          fix: (
+            <>
+              <p>
+                <strong>Find out why:</strong> <code>kubectl logs &lt;pod&gt; --previous</code> shows the output of the run that crashed
+                (the current one has only just started). <code>kubectl describe pod</code> shows the exit code and recent events. The usual
+                causes are a missing environment variable or secret, bad config, a failed migration or a wrong start command.
+              </p>
+              <p>
+                <strong>Fix it now:</strong> roll back (next step), then fix the bug and roll forward with a new version. A stalled rollout
+                doesn’t undo itself: after <code>progressDeadlineSeconds</code> (10 minutes by default) the Deployment is only marked as
+                failed. Make your pipeline run <code>kubectl rollout status</code>, which exits with an error at that point, and undo
+                automatically.
               </p>
             </>
           ),
@@ -249,7 +297,12 @@ export const content: TopicContent = {
               </p>
               <p>
                 Deployments keep a short history of templates for exactly this. Run <code>kubectl get rs</code> in the{" "}
-                <Link href="/kubernetes/lab">Cluster Lab</Link> to see the old ReplicaSet scaled to 0, waiting.
+                <Link href="/kubernetes/lab">Cluster Lab</Link> to see the old ReplicaSet scaled to 0, waiting.{" "}
+                <code>kubectl rollout history</code> lists the versions, and <code>--to-revision</code> picks an older one.
+              </p>
+              <p>
+                Rolling back buys time; it doesn’t fix anything. You still find the bug (from the logs of the crashed container) and ship a
+                corrected version.
               </p>
             </>
           ),
@@ -301,6 +354,27 @@ export const content: TopicContent = {
               </p>
             </>
           ),
+          fix: (
+            <>
+              <p>
+                The dip happens because the HPA reacts after the fact. It checks metrics every 15 seconds, and new pods then need to start
+                and pass their readiness probe. To make the dip smaller:
+              </p>
+              <ul>
+                <li>Leave headroom: a lower target (50–60% instead of 70%) or a higher minimum means spare pods absorb the first surge.</li>
+                <li>For a known peak (a sale, a launch), raise the minimum beforehand.</li>
+                <li>Start faster: a smaller image and less work at startup shorten the wait for new pods.</li>
+                <li>
+                  Scale on what actually drives load, such as requests per second or queue length, through custom metrics or KEDA. CPU
+                  rises only once the pods are already struggling.
+                </li>
+                <li>
+                  If new pods are Pending, the nodes are full too, and the cluster autoscaler has to add a node first. That takes
+                  minutes.
+                </li>
+              </ul>
+            </>
+          ),
         },
         {
           label: "Limits",
@@ -315,10 +389,83 @@ export const content: TopicContent = {
                 <Term def="The container was killed for using more memory than its limit. The kubelet restarts it.">OOMKilled</Term>.
               </p>
               <p>
-                The pod restarts, leaks again and is killed again, in a loop. Unlike the crash two steps ago, these pods <em>pass</em>{" "}
-                their readiness probe at first, so the rollout carries on replacing old pods before the problem shows. Watch the restarts climb and the Ready
-                count fall. A limit protects the node’s other pods; the fix is in the code.
+                The pod restarts, leaks again and is killed again, in a loop. Unlike the crashing release earlier, these pods{" "}
+                <em>pass</em> their readiness probe for their first few seconds. The first kill comes at about 16 seconds, but the pod
+                restarts and passes its probe again, so the rollout counts it as healthy and carries on. By about 22 seconds all three old
+                pods are gone and no good version is left: Ready swings between 0 and 3, restarts climb, and a large share of requests
+                fail.
               </p>
+              <p>
+                The pods show <code>CrashLoopBackOff</code>, just like the crash. That status only means “keeps exiting”; the reason is
+                one level down.
+              </p>
+            </>
+          ),
+          fix: (
+            <>
+              <p>
+                <strong>Confirm it’s memory:</strong> <code>kubectl describe pod &lt;name&gt;</code> shows{" "}
+                <code>Last State: Terminated, Reason: OOMKilled, Exit Code: 137</code>. <code>kubectl top pod</code> shows memory climbing
+                towards the limit. A crash, by contrast, shows <code>Reason: Error</code> and an app exit code.
+              </p>
+              <p>
+                <strong>Leak or just big?</strong> If memory keeps growing for as long as the pod runs, it’s a leak, and no limit is big
+                enough. If it levels off a bit above the limit, the limit is too low: set it (and the request) to the measured peak plus
+                some headroom. The next step stops the damage either way.
+              </p>
+            </>
+          ),
+        },
+        {
+          label: "Limits",
+          title: "Stop the damage, then fix the leak",
+          state: { setup: [{ op: "setImage", deployment: web, image: "web:1.2-leak" }], settle: 45 },
+          predict: {
+            question: "All three pods now run the leaking web:1.2 and requests are failing. What stops the errors fastest?",
+            options: [
+              "Double the memory limit to 1 Gi",
+              "kubectl rollout undo deployment/web",
+              "Delete the three pods so they start fresh",
+              "Add a fourth node",
+            ],
+            answer: 1,
+            whyTitle: "Roll back: web:1.0 replaces the leaking pods one by one.",
+            why: (
+              <>
+                The undo brings back web:1.0’s template and rolls it out like any update, one pod at a time. As each leaking pod goes, the
+                failures drop; after about 15 seconds here all three pods run web:1.0 again. A bigger limit only delays each kill, because
+                a leak grows until it hits any limit. Deleted pods come back with the same leaking image. A node adds room, not memory to a
+                pod that leaks.
+              </>
+            ),
+            reveal: {
+              setup: [{ op: "setImage", deployment: web, image: "web:1.2-leak" }],
+              settle: 45,
+              script: [{ at: 2, op: { op: "rollback", deployment: web } }],
+            },
+          },
+          fix: (
+            <>
+              <p>
+                <strong>The real fix is in the code:</strong> find the leak with a heap dump or a memory profiler (often a cache or a list
+                that never shrinks), then ship 1.2.1. On the JVM, also size the heap to the container with{" "}
+                <code>-XX:MaxRAMPercentage=75</code>, so the heap plus everything else fits under the limit.
+              </p>
+              <p>
+                <strong>Stop a leak from replacing every pod next time:</strong>
+              </p>
+              <ul>
+                <li>
+                  <code>minReadySeconds: 30</code>: a new pod must stay Ready for 30 seconds before it counts as available. This leak kills
+                  pods after about 10 seconds, so the rollout would stall on the first pod, like the crash did, with the old pods still
+                  serving.
+                </li>
+                <li>
+                  A canary: send a small share of traffic to the new version first, and roll back automatically if errors or restarts rise
+                  (Argo Rollouts and Flagger do this).
+                </li>
+                <li>Alert on container restarts and <code>OOMKilled</code>, not just on the error rate.</li>
+              </ul>
             </>
           ),
         },
@@ -333,11 +480,31 @@ export const content: TopicContent = {
                 and those requests fail. The success rate falls to about 75%.
               </p>
               <p>
-                When the node misses its heartbeats it’s marked <strong>NotReady</strong> (about 4 seconds here, 40 seconds in a real
-                cluster). Its pod leaves the Service’s endpoints and the errors stop. A few seconds later the pod is evicted and replaced on
+                When the node misses its heartbeats it’s marked <strong>NotReady</strong> (about 4 seconds here, 40 to 50 seconds by
+                default in a real cluster). Its pod leaves the Service’s endpoints and the errors stop. A few seconds later the pod is evicted and replaced on
                 another node (5 seconds here, 5 minutes by default). Running several replicas on different nodes is what turns this from
                 an outage into a blip.
               </p>
+            </>
+          ),
+          fix: (
+            <>
+              <p>You can’t prevent hardware failure, so you limit what one failure can take down and recover from it quickly:</p>
+              <ul>
+                <li>
+                  Several replicas, guaranteed to be on different nodes (and zones). The scheduler only <em>prefers</em> to spread them; a{" "}
+                  <code>topologySpreadConstraint</code> or pod anti-affinity makes it a rule.
+                </li>
+                <li>
+                  Retries with a short timeout in the client or service mesh cover the gap before the node is marked NotReady. Retry only
+                  requests that are safe to repeat.
+                </li>
+                <li>
+                  Enough spare capacity on the other nodes to take the replacement pods, otherwise they stay Pending until the cluster
+                  autoscaler adds a node.
+                </li>
+              </ul>
+              <p>A PodDisruptionBudget doesn’t help here: it only governs voluntary disruptions, like the drain in the next step.</p>
             </>
           ),
         },

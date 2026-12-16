@@ -34,6 +34,9 @@ export interface StepDef {
   /** Step text (short paragraphs). Omit when the step is only a prediction. */
   body?: ReactNode;
   predict?: PredictDef;
+  /** For a step that shows a problem: how to confirm it, fix it now, and stop it recurring. Shown in a
+   *  "How to fix it" box under the text (after the answer, on a predict step). */
+  fix?: ReactNode;
 }
 
 export interface PartDef {

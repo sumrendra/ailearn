@@ -21,6 +21,7 @@ interface FlatStep {
   state: SceneState;
   body?: ReactNode;
   predict?: PartDef["steps"][number]["predict"];
+  fix?: ReactNode;
 }
 
 /**
@@ -119,6 +120,12 @@ export function StepPlayer({ parts, finishHref, finishLabel }: Props) {
                 <h2 className={styles.title}>{s.title}</h2>
                 {s.body}
                 {s.predict ? <Predict def={s.predict} onAnswer={() => setRevealed((r) => ({ ...r, [i]: true }))} /> : null}
+                {s.fix && (!s.predict || revealed[i]) ? (
+                  <aside className={styles.fix} aria-label="How to fix it">
+                    <div className={styles.fixHead}>How to fix it</div>
+                    {s.fix}
+                  </aside>
+                ) : null}
               </article>
             ))}
           </div>

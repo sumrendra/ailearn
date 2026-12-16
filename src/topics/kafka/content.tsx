@@ -72,6 +72,22 @@ export const content: TopicContent = {
               </p>
             </>
           ),
+          fix: (
+            <>
+              <p>
+                <strong>Is it a problem?</strong> Lag that rises during a burst and falls afterwards is Kafka doing its job: the log
+                buffers the spike. It’s a problem when lag keeps rising, or when the delay matters to users.
+              </p>
+              <ul>
+                <li>
+                  First make each consumer faster: batch the database writes, avoid one network call per event, and process I/O-bound
+                  work concurrently.
+                </li>
+                <li>Then read in parallel: more partitions, and more consumers in the group. The next three steps show how.</li>
+                <li>Watch lag per partition, and alert when it keeps growing, not on a fixed number.</li>
+              </ul>
+            </>
+          ),
         },
         {
           label: "Scaling",
@@ -151,6 +167,23 @@ export const content: TopicContent = {
             ),
             reveal: { partitions: 3, consumers: 4, rate: 5 },
           },
+          fix: (
+            <>
+              <p>When the group needs more parallelism than it has partitions:</p>
+              <ul>
+                <li>
+                  <strong>Add partitions</strong> (<code>kafka-topics --alter --partitions 6</code>). It’s quick, but{" "}
+                  <code>hash(key) % partitions</code> changes, so existing keys move to other partitions and lose ordering at that
+                  moment. Best done while producers are paused, or avoided by creating the topic with headroom.
+                </li>
+                <li>
+                  <strong>Process in parallel inside each consumer:</strong> fan a partition’s events out to worker threads by key, so
+                  each key stays in order. Confluent’s Parallel Consumer does this, but commits get trickier.
+                </li>
+              </ul>
+              <p>An idle spare consumer isn’t wasted: it takes over a partition at once if a member fails.</p>
+            </>
+          ),
         },
         {
           label: "Failure",
@@ -173,6 +206,33 @@ export const content: TopicContent = {
                 The survivor resumes from C2&apos;s{" "}<strong>last commit</strong>, so events C2 processed but hadn&apos;t
                 committed are processed again (dashed orange). That&apos;s{" "}<strong>at-least-once</strong>{" "}delivery, and
                 why consumers must be idempotent.
+              </p>
+            </>
+          ),
+          fix: (
+            <>
+              <p>
+                <strong>Make reprocessing harmless.</strong> An idempotent consumer has the same effect whether it handles an event once
+                or twice:
+              </p>
+              <ul>
+                <li>
+                  Record each event’s ID in a <code>processed_events</code> table with a unique constraint,{" "}
+                  <em>in the same database transaction</em> as the change itself. A repeat fails the insert and is skipped.
+                </li>
+                <li>
+                  Or write in a way that repeats safely: an upsert keyed by the event ID, or “set status to shipped” instead of
+                  “add 1”.
+                </li>
+                <li>
+                  For calls to other services, send the event ID as an idempotency key (see{" "}
+                  <Link href="/payments">payments</Link>).
+                </li>
+              </ul>
+              <p>
+                Commit <em>after</em> processing, never before: committing first turns a crash into a lost event. Committing more often
+                makes the repeats fewer but doesn’t remove them. To make rebalances shorter, use the cooperative-sticky assignor (or the
+                new consumer protocol in Kafka 4), plus <code>group.instance.id</code> so a quick restart doesn’t trigger one at all.
               </p>
             </>
           ),
@@ -280,7 +340,7 @@ export const content: TopicContent = {
             why: (
               <>
                 A follower from the ISR becomes leader with whatever it had copied. The producer won&apos;t resend writes
-                it was told succeeded, so the loss is silent.
+                it was told succeeded, so the loss is silent. The next step shows the fix.
               </>
             ),
             reveal: { acks: "1", rate: 3, killLeader: true },
@@ -323,6 +383,20 @@ export const content: TopicContent = {
               </p>
             </>
           ),
+          fix: (
+            <>
+              <p>
+                <strong>Notice it:</strong> <code>UnderReplicatedPartitions</code> goes above 0. Alert on it, because nothing else
+                looks wrong yet: writes still succeed.
+              </p>
+              <p>
+                <strong>Find out why the broker is slow:</strong> long GC pauses in its logs, disk latency (a failing disk, or another
+                workload on the same disk), or network saturation. Fix that, and the follower catches up and rejoins the ISR on its own.
+                If one broker leads too many busy partitions, move some leadership elsewhere (preferred leader election, or a
+                reassignment).
+              </p>
+            </>
+          ),
         },
         {
           label: "ISR",
@@ -334,7 +408,7 @@ export const content: TopicContent = {
                 Broker 2 is down too. The ISR is just the leader, so{" "}<code>acks=all</code>{" "}quietly behaves like{" "}
                 <code>acks=1</code>: one copy, acknowledged. If the leader dies now, data is lost.
               </p>
-              <p>Nothing warns the producer. Every write still succeeds.</p>
+              <p>Nothing warns the producer. Every write still succeeds. The next step closes this gap.</p>
             </>
           ),
         },
@@ -350,6 +424,22 @@ export const content: TopicContent = {
                 it never asked for.
               </p>
               <p>Safety over availability: writes stop rather than become fragile.</p>
+            </>
+          ),
+          fix: (
+            <>
+              <p>
+                <strong>What the producer does:</strong> it retries <code>NotEnoughReplicas</code> automatically, for up to{" "}
+                <code>delivery.timeout.ms</code> (2 minutes by default). If a broker returns in time, nobody notices. After that the send
+                fails, and your code decides: return an error to the caller, or keep the event somewhere durable (an{" "}
+                <Term def="A table written in the same database transaction as the business change. A separate process publishes its rows to Kafka later, so nothing is lost while Kafka is unavailable.">outbox</Term>{" "}
+                table) and publish it later.
+              </p>
+              <p>
+                <strong>Recover:</strong> bring a broker back, and its replicas catch up and rejoin the ISR. Alert on{" "}
+                <code>UnderMinIsrPartitionCount</code>. Don’t “fix” the outage by lowering <code>min.insync.replicas</code> or by turning
+                on <code>unclean.leader.election.enable</code>: both bring back the silent data loss of the previous step.
+              </p>
             </>
           ),
         },
