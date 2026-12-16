@@ -99,6 +99,8 @@ const FAULT_BANNER: Readonly<Record<keyof Faults, string>> = {
 };
 
 const DEFAULT_STEP_S = 0.8;
+/** Longest time the step-by-step reveal of one ticket may take, in seconds. */
+const MAX_REVEAL_S = 20;
 const DEFAULT_HOLD_S = 3;
 const EPS = 1e-9;
 
@@ -261,6 +263,8 @@ export class AgentsScene implements Engine<AgentsSceneState> {
     this.ticket = selectTicket(tickets, this.pick);
     this.lanes = collectLanes(this.ticket);
     this.banner = computeBanner(this.ticket);
+    // Long traces (a runaway loop has ~95 steps) speed up so the whole ticket plays in at most MAX_REVEAL_S.
+    this.stepS = Math.min(this.stepS, MAX_REVEAL_S / Math.max(1, this.ticket.steps.length));
   }
 
   update(dt: number): void {

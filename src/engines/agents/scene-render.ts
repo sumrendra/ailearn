@@ -386,7 +386,8 @@ function renderMessageArrow(
   }
 
   const span = Math.abs(x2 - x1);
-  const maxLabelW = Math.min(660, Math.max(span - 14, 340));
+  // The customer's message and the final answer have their rows to themselves, so they may run wide.
+  const maxLabelW = step.from === "user" || step.to === "user" ? 660 : Math.min(660, Math.max(span - 14, 340));
   const hasBadge = step.kind === "fail" || step.kind === "fix";
   const badgeGlyph = step.kind === "fail" ? "✕" : "✓";
   const badgeW = hasBadge ? 10 : 0;
@@ -395,8 +396,10 @@ function renderMessageArrow(
   const text = truncate(step.label, maxChars);
   const estTextW = text.length * charW;
   const totalW = badgeW + estTextW;
-  const midX = (x1 + x2) / 2;
-  const centerX = clamp(midX, 20 + totalW / 2, 700 - totalW / 2);
+  // A call from the Model usually follows a model-turn box drawn just right of the Model lifeline on the row
+  // above; right-aligning the label toward the called server keeps the two from overlapping.
+  const preferX = step.from === "agent" && x2 > x1 ? x2 - 10 - totalW / 2 : (x1 + x2) / 2;
+  const centerX = clamp(preferX, 20 + totalW / 2, 700 - totalW / 2);
   const labelY = r(ay - 2.8);
 
   if (hasBadge) {
