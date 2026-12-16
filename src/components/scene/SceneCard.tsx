@@ -14,6 +14,7 @@ const VIEWBOX: Record<SceneId, string> = {
   "system-scaling": "0 0 720 420",
   "k8s-cluster": "0 0 720 420",
   "rag-pipeline": "0 0 720 420",
+  "payments-sequence": "0 0 720 420",
 };
 
 interface Props {

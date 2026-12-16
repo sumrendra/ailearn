@@ -190,7 +190,6 @@ export class PaymentsScene implements Engine<PaymentsSceneState> {
   private attempt!: Attempt;
   private lanes: Lane[] = [];
   private cardCharges = 0;
-  private labelCharges = 0;
   private banner: PaymentsBannerView = { text: "No faults", tone: "muted" };
 
   constructor(options?: EngineOptions) {
@@ -220,7 +219,6 @@ export class PaymentsScene implements Engine<PaymentsSceneState> {
     this.attempt = selectAttempt(attempts, this.pick);
     this.lanes = collectLanes(this.attempt);
     this.cardCharges = countCardCharges(this.attempt);
-    this.labelCharges = this.attempt.steps.filter((s) => s.label.startsWith("charged")).length;
     this.banner = computeBanner(this.attempt);
   }
 
@@ -283,7 +281,8 @@ export class PaymentsScene implements Engine<PaymentsSceneState> {
     return {
       outcome: this.attempt.outcome,
       incidents: this.attempt.incidents.length,
-      charges: this.labelCharges,
+      // every successful charge, including one whose response was lost ("card charged")
+      charges: this.cardCharges,
       latencyMs: this.attempt.latencyMs,
       stepIndex,
       totalSteps,

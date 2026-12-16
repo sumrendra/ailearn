@@ -7,6 +7,7 @@ const LOADERS: Record<string, () => Promise<{ content: TopicContent }>> = {
   "system-design": () => import("./system-design/content"),
   kubernetes: () => import("./kubernetes/content"),
   rag: () => import("./rag/content"),
+  payments: () => import("./payments/content"),
 };
 
 export async function getContent(slug: string): Promise<TopicContent | null> {

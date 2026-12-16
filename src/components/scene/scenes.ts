@@ -10,6 +10,7 @@ import { LlmEngine } from "@/engines/llm/generation";
 import { ScalingEngine } from "@/engines/system/scaling";
 import { K8sScene } from "@/engines/k8s/scene";
 import { RagScene } from "@/engines/rag/scene";
+import { PaymentsScene } from "@/engines/payments/scene";
 import type { SceneId, SceneState } from "@/topics/types";
 
 export type AnyEngine = Engine<SceneState>;
@@ -111,6 +112,19 @@ export const SCENES: Record<SceneId, SceneDef> = {
       items.push({ label: "latency", value: `${m.latencyMs} ms` });
       items.push({ label: "per 1k", value: `$${m.costPer1k.toFixed(2)}` });
       return items;
+    },
+  },
+  "payments-sequence": {
+    create: (o) => new PaymentsScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as PaymentsScene).metrics();
+      const outcome = m.outcome === "paid" ? "paid" : m.outcome === "refunded" ? "refunded" : m.outcome === "failed" ? "failed" : "in limbo";
+      return [
+        { label: "step", value: `${m.stepIndex}/${m.totalSteps}` },
+        { label: "card charges", value: String(m.charges), tone: m.charges > 1 ? "bad" : undefined },
+        { label: "outcome", value: m.stepIndex >= m.totalSteps ? outcome : "…", tone: m.stepIndex >= m.totalSteps && m.incidents ? "bad" : undefined },
+        { label: "incidents", value: m.stepIndex >= m.totalSteps ? String(m.incidents) : "…", tone: m.stepIndex >= m.totalSteps && m.incidents ? "bad" : undefined },
+      ];
     },
   },
 };
