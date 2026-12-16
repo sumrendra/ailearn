@@ -1,4 +1,4 @@
-/* Payments Lab extras. Shared layout: ./shell/pipeline-lab.module.css */
+/* Trace-style labs (Payments, Agents): a step timeline and a faults panel. Shared layout: ./pipeline-lab.module.css */
 
 .timeline {
   list-style: none;
@@ -74,4 +74,27 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: 4px 20px;
+}
+
+.tThink {
+  border-left-color: var(--accent) !important;
+  background: var(--accent-soft) !important;
+}
+
+.tThink .tWhat {
+  color: var(--ink);
+}
+
+.tAnswer {
+  border-left-color: var(--ok) !important;
+}
+
+.tAnswer .tWhat {
+  font-weight: 600;
+}
+
+.tTok {
+  font: 11px var(--mono);
+  color: var(--muted);
+  margin-left: 6px;
 }

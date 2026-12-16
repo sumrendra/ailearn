@@ -185,6 +185,11 @@
   font: 600 16px var(--mono);
 }
 
+.kpiSub {
+  font: 11px var(--mono);
+  color: var(--muted);
+}
+
 .cats {
   display: flex;
   flex-wrap: wrap;

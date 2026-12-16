@@ -502,11 +502,12 @@ function runTicket(id: number, cfg: AgentConfig, faults: Faults, seed: number): 
         incident("crashed", "errors", `${s.tool} timed out after it had already happened; the run crashed and the customer was never told.`);
         throw new End("crashed");
       }
+      const key = cfg.writeKeys ? ` key=${keyOf(id, s.idx)}` : "";
       if (cfg.toolErrors === "to-model") {
         step("harness", "agent", `error: ${s.tool} timed out`, "reply");
         think(`retries ${s.tool}`);
-      } else step("harness", s.server, `retry ${s.tool} after backoff`, "call", 300);
-      step(cfg.toolErrors === "to-model" ? "agent" : "harness", s.server, `${s.tool}(${shown})${cfg.writeKeys ? ` key=${keyOf(id, s.idx)}` : ""}`, "call", 2);
+        step("agent", s.server, `${s.tool}(${shown})${key}`, "call", 2);
+      } else step("harness", s.server, `retry after backoff: ${s.tool}(${shown})${key}`, "call", 300);
       if (cfg.writeKeys) {
         step(s.server, "agent", "already done for this key: returns the first result", "fix", TOOL_MS[s.server] ?? 150);
       } else {
@@ -759,7 +760,7 @@ function runTicket(id: number, cfg: AgentConfig, faults: Faults, seed: number): 
       step("agent", "user", "a confident, wrong answer", "fail");
       incidents.push(w);
     } else {
-      think("answers the customer", "answer");
+      think("answers the customer");
       step("agent", "user", answerText(d.kind, pressured, dataChange), "answer");
     }
     answered = true;

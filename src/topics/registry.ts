@@ -98,6 +98,19 @@ export const TOPICS: readonly TopicMeta[] = [
     labName: "Payments Lab",
     diagrams: 1,
   },
+  {
+    slug: "agents",
+    title: "How AI agents use tools safely",
+    short: "AI agents",
+    area: "AI",
+    summary:
+      "The agent loop, tools and MCP, budgets and loop limits, tool errors and idempotent writes, context, prompt injection, guardrails, human approvals and cost: what agent design interviews ask.",
+    model:
+      "An agent is a loop: the model proposes a tool call, your code runs it and feeds the result back, until the model answers. The model is the part you can't trust, so everything that keeps the loop safe, cheap and finite lives in your code around it.",
+    minutes: 25,
+    labName: "Agents Lab",
+    diagrams: 1,
+  },
 ];
 
 export function getTopic(slug: string): TopicMeta | undefined {

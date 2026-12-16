@@ -9,7 +9,7 @@ import { useLabMetrics, type AnchorMap, type LabEvent, type LabFlow, type LabMod
 import { useLabDriver } from "./shell/useLabDriver";
 import shell from "./shell/lab.module.css";
 import styles from "./shell/pipeline-lab.module.css";
-import own from "./PaymentsLab.module.css";
+import own from "./shell/trace-lab.module.css";
 
 type Store = MetricsStore<PaySnapshot>;
 
