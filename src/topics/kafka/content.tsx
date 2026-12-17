@@ -1050,7 +1050,7 @@ export const content: TopicContent = {
         },
         {
           text: "A hot key is sending most of its traffic to partition 7",
-          why: "One key sending most of the traffic lands entirely on one partition, which only one consumer can read. Try it in the Lab's hot-partition challenge.",
+          why: "One key sending most of the traffic lands entirely on one partition, and a partition has only one reader per consumer group. Try it in the Lab's hot-partition challenge.",
           right: true,
         },
         {
