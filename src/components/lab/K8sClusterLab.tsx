@@ -441,6 +441,24 @@ function DeployInspector({ d, snap, actions }: { d: DeploymentView; snap: Cluste
         onChange={(on) => run((c) => c.setProbe(d.name, on))}
         note="Without it, a pod gets traffic the moment it starts, before it can serve."
       />
+      <Toggle
+        label="Liveness probe"
+        on={d.livenessProbe}
+        onChange={(on) => run((c) => c.setLiveness(d.name, on))}
+        note="Restarts the container when it stops answering. It starts checking 4 s after the container starts (sim)."
+      />
+      <Toggle
+        label="Startup probe"
+        on={d.startupProbe}
+        onChange={(on) => run((c) => c.setStartupProbe(d.name, on))}
+        note="Holds liveness off until the app has started once, for slow starters."
+      />
+      <Toggle
+        label={d.preStopS > 0 ? `preStop hook: sleep ${d.preStopS} s` : "preStop hook: none"}
+        on={d.preStopS > 0}
+        onChange={(on) => run((c) => c.setPreStop(d.name, on ? 2 : 0))}
+        note="Keeps a stopping pod serving while the endpoint change reaches kube-proxy (1.5 s here), before SIGTERM."
+      />
       <div className={shell.ctl}>
         <div className={shell.lbl}>Rolling update: extra pods allowed (maxSurge)</div>
         <SegControl label="maxSurge" options={[0, 1, 2] as const} value={Math.min(2, d.strategy.maxSurge) as 0 | 1 | 2} onChange={(v) => run((c) => c.setStrategy(d.name, { ...d.strategy, maxSurge: v }))} />

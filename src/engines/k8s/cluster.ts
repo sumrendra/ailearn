@@ -16,6 +16,7 @@ import type {
   ImageSpec,
   KubectlContext,
   LabOptions,
+  LastState,
   LogEvent,
   NodeSize,
   NodeStatus,
@@ -68,6 +69,12 @@ export const TIMING = Object.freeze({
   errorHoldS: 0.5,
   /** Rolling window length for service traffic successRate. */
   trafficWindowS: 5,
+  /** After a pod starts terminating, kube-proxy and load balancers keep sending it traffic this long, until they see the endpoint change (real: ~1–5 s; sim: 1.5 s). */
+  endpointLagS: 1.5,
+  /** A failing liveness probe restarts the container this long after it starts (real: initialDelaySeconds + failureThreshold × periodSeconds; sim: 4 s). */
+  livenessKillS: 4,
+  /** How long a startup probe tolerates a slow start before it gives up (real: failureThreshold × periodSeconds; sim: 30 s). */
+  startupBudgetS: 30,
 });
 
 export const NODE_SIZES: Readonly<Record<NodeSize, { cpu: number; memory: number; cost: number }>> =
@@ -140,6 +147,24 @@ export const IMAGES: Readonly<Record<string, ImageSpec>> = Object.freeze({
     leakMiPerS: 0,
     missing: false,
     description: "Healthy backend API server.",
+  }),
+  "web:1.3-slow": Object.freeze({
+    tag: "web:1.3-slow",
+    healthy: true,
+    warmupS: 9,
+    crashAfterS: null,
+    leakMiPerS: 0,
+    missing: false,
+    description: "Healthy, but takes ~9 s to start (a bigger cache to warm up).",
+  }),
+  "orders:1.0": Object.freeze({
+    tag: "orders:1.0",
+    healthy: true,
+    warmupS: 9,
+    crashAfterS: null,
+    leakMiPerS: 0,
+    missing: false,
+    description: "Spring Boot orders service: healthy, but takes ~9 s to start (big context, cache warm-up).",
   }),
   "api:2.0": Object.freeze({
     tag: "api:2.0",
@@ -238,6 +263,24 @@ export const CHALLENGES: ReadonlyArray<ChallengeDef> = Object.freeze([
     instant: false,
     holdSeconds: 20,
   }),
+  Object.freeze({
+    id: "graceful-shutdown",
+    title: "Scale down without dropping requests",
+    goal: "The spike is over. Scale web from 6 to 3 replicas and roll out web:1.1, with fewer than 0.5% of requests failing from your first change to the end.",
+    hint: "Readiness is fine, yet every pod that stops takes some requests with it. When a pod starts terminating it leaves the endpoints, but kube-proxy and load balancers hear about that a moment later. What is the pod doing in that moment?",
+    win: "No dropped requests. A preStop sleep keeps each old pod serving while the endpoint change spreads, and only then does it get SIGTERM. Readiness gets new pods in safely; preStop, graceful shutdown in the app and a terminationGracePeriodSeconds longer than both get old pods out safely. (The rollout that added the hook still dropped a few requests: the old pods didn’t have it yet.)",
+    instant: true,
+    holdSeconds: 0,
+  }),
+  Object.freeze({
+    id: "slow-start",
+    title: "A slow starter in a restart loop",
+    goal: "orders is a Spring Boot service that needs about 9 s to start. Its pods keep restarting and never become Ready. Get all 3 Ready with success at 99% or more for 15 s, without removing the liveness probe.",
+    hint: "Read the pod’s events: what kills the container, and how long after it starts? A liveness probe that starts checking before the app can answer kills it mid-startup. Kubernetes has a third kind of probe for exactly this phase.",
+    win: "Fixed. The startup probe holds the liveness probe off until the app has started once, so a slow start is tolerated without making liveness slow to catch a hung app. In Spring Boot, point liveness at /actuator/health/liveness and readiness at /actuator/health/readiness.",
+    instant: false,
+    holdSeconds: 15,
+  }),
 ]);
 
 const K8S_ALPHABET = "bcdfghjklmnpqrstvwxz2456789";
@@ -270,6 +313,9 @@ export function podTemplateHash(t: PodTemplateSpec): string {
     limCpu: t.limits ? t.limits.cpu : null,
     limMem: t.limits ? t.limits.memory : null,
     probe: t.readinessProbe,
+    ...(t.livenessProbe ? { live: true } : {}),
+    ...(t.startupProbe ? { startup: true } : {}),
+    ...((t.preStopS ?? 0) > 0 ? { preStop: t.preStopS } : {}),
   });
   let h1 = 0x811c9dc5;
   let h2 = 0x9e3779b9;
@@ -300,11 +346,16 @@ function cloneTemplate(t: PodTemplateSpec): PodTemplateSpec {
     requests: cloneResources(t.requests),
     limits: t.limits ? cloneResources(t.limits) : null,
     readinessProbe: t.readinessProbe,
+    livenessProbe: t.livenessProbe ?? false,
+    startupProbe: t.startupProbe ?? false,
+    preStopS: t.preStopS ?? 0,
   };
 }
 
 function templatesEqual(a: PodTemplateSpec, b: PodTemplateSpec): boolean {
   if (a.image !== b.image || a.readinessProbe !== b.readinessProbe) return false;
+  if ((a.livenessProbe ?? false) !== (b.livenessProbe ?? false) || (a.startupProbe ?? false) !== (b.startupProbe ?? false)) return false;
+  if ((a.preStopS ?? 0) !== (b.preStopS ?? 0)) return false;
   if (a.requests.cpu !== b.requests.cpu || a.requests.memory !== b.requests.memory) return false;
   if (a.limits === null && b.limits === null) return true;
   if (a.limits === null || b.limits === null) return false;
@@ -395,7 +446,10 @@ interface PodRecord {
   lastScheduleWarnAt: number;
   lastScheduleMsg: string | null;
   /** Why the container last terminated (shown by describe pod as Last State), or null if it never has. */
-  lastState: "OOMKilled" | "Error" | null;
+  lastState: LastState | null;
+  /** When termination started, and whether the pod was serving then (it keeps getting traffic for endpointLagS). */
+  terminatingAt: number;
+  servedBeforeTerm: boolean;
   unhealthyEmitted: boolean;
 }
 
@@ -448,6 +502,10 @@ interface ChallengeTracker {
   minReadyWebDuringDrain: number;
   /** Deployment revision of web when a challenge started (no-endpoints must not change it). */
   startRevision: number;
+  /** graceful-shutdown: served/failed counts of the web Service when the first tracked change happened. */
+  shutdownBase: { served: number; failed: number } | null;
+  /** graceful-shutdown: latched once too many requests failed, so waiting it out can’t dilute the ratio. */
+  shutdownFailed: boolean;
 }
 
 /**
@@ -647,6 +705,9 @@ export class K8sCluster {
         d.revision,
         d.template.image,
         d.template.readinessProbe,
+        d.template.livenessProbe ?? false,
+        d.template.startupProbe ?? false,
+        d.template.preStopS ?? 0,
         d.template.requests.cpu,
         d.template.requests.memory,
         d.template.limits?.cpu ?? null,
@@ -850,7 +911,7 @@ export class K8sCluster {
       if (p.phase === "Running" && p.status === "Running") {
         if (!p.template.readinessProbe) {
           p.ready = true;
-        } else if (p.startedAt !== null && this.t - p.startedAt >= TIMING.readinessDelayS - EPS) {
+        } else if (p.startedAt !== null && this.t - p.startedAt >= this.readyAfterS(p) - EPS) {
           p.ready = true;
         }
       }
@@ -983,6 +1044,34 @@ export class K8sCluster {
       `${on ? "Enabled" : "Disabled"} readinessProbe on ${d.name} (revision ${d.revision}).`,
       "info",
     );
+    this.reconcileDeployments();
+    this.reconcileReplicaSets();
+    return null;
+  }
+
+  /** Liveness probe on/off: a template change, so it rolls out. */
+  setLiveness(deployment: string, on: boolean): string | null {
+    return this.changeTemplate(deployment, { livenessProbe: on }, `${on ? "Enabled" : "Disabled"} livenessProbe`);
+  }
+
+  /** Startup probe on/off: holds off liveness until the app has started once. */
+  setStartupProbe(deployment: string, on: boolean): string | null {
+    return this.changeTemplate(deployment, { startupProbe: on }, `${on ? "Enabled" : "Disabled"} startupProbe`);
+  }
+
+  /** preStop sleep in seconds (0 = none): the pod keeps serving that long after termination starts, before SIGTERM. */
+  setPreStop(deployment: string, seconds: number): string | null {
+    if (!Number.isFinite(seconds) || seconds < 0 || seconds > 30) return "preStop sleep must be between 0 and 30 seconds.";
+    return this.changeTemplate(deployment, { preStopS: seconds }, seconds > 0 ? `Set preStop: sleep ${seconds}` : "Removed the preStop hook");
+  }
+
+  private changeTemplate(deployment: string, patch: Partial<PodTemplateSpec>, what: string): string | null {
+    const d = this.deployment(deployment);
+    if (!d) return `Deployment ${deployment} does not exist.`;
+    const next: PodTemplateSpec = { ...cloneTemplate(d.template), ...patch };
+    if (templatesEqual(d.template, next)) return null;
+    this.pushRevision(d, next);
+    this.emit("Deployment", d.name, "ScalingReplicaSet", `${what} on ${d.name} (revision ${d.revision}).`, "info");
     this.reconcileDeployments();
     this.reconcileReplicaSets();
     return null;
@@ -1337,7 +1426,8 @@ export class K8sCluster {
       const maxTotal = R + S;
       const minAvailable = Math.max(0, R - U);
 
-      const allDeployPods = this.pods.filter(p => p.deployment === d.name);
+      // Like the real Deployment controller, terminating pods do not count towards maxSurge or the total
+      const allDeployPods = this.pods.filter(p => p.deployment === d.name && !p.terminating);
       let totalReady = allDeployPods.filter(p => !p.terminating && p.ready).length;
 
       // 1. Scale down old ReplicaSets without violating minAvailable
@@ -1712,7 +1802,7 @@ export class K8sCluster {
             p.memory = 0;
             p.restarts += 1;
             p.reason = "Error";
-            p.lastState = "Error";
+            p.lastState = { reason: "Error", exitCode: 1 };
             p.errorHoldRemaining = TIMING.errorHoldS;
             this.emit(
               "Pod",
@@ -1736,7 +1826,7 @@ export class K8sCluster {
           p.restarts += 1;
           p.oomCount += 1;
           p.reason = "OOMKilled";
-          p.lastState = "OOMKilled";
+          p.lastState = { reason: "OOMKilled", exitCode: 137 };
           p.errorHoldRemaining = TIMING.errorHoldS;
           this.emit(
             "Pod",
@@ -1748,13 +1838,40 @@ export class K8sCluster {
           continue;
         }
 
+        // Liveness probe: an app that can't answer yet (still starting) is killed and restarted, unless a startup probe holds liveness off
+        if (imgSpec?.healthy && p.template.livenessProbe && p.startedAt !== null) {
+          const upFor = this.t - p.startedAt;
+          const started = upFor >= imgSpec.warmupS - EPS;
+          const killAt = p.template.startupProbe ? TIMING.startupBudgetS : TIMING.livenessKillS;
+          if (!started && upFor >= killAt - EPS) {
+            const probe = p.template.startupProbe ? "Startup" : "Liveness";
+            this.emit(
+              "Pod",
+              p.name,
+              "Unhealthy",
+              `${probe} probe failed: Get "http://${p.ip ?? "pod"}:80/livez": connect: connection refused`,
+              "warn",
+            );
+            this.emit("Pod", p.name, "Killing", `Container ${p.deployment} failed ${probe.toLowerCase()} probe, will be restarted`, "bad");
+            p.status = "Error";
+            p.ready = false;
+            p.cpu = 0;
+            p.memory = 0;
+            p.restarts += 1;
+            p.reason = "Error";
+            p.lastState = { reason: "Error", exitCode: 143 };
+            p.errorHoldRemaining = TIMING.errorHoldS;
+            continue;
+          }
+        }
+
         // Readiness probe transition for healthy containers
         if (
           imgSpec?.healthy &&
           p.template.readinessProbe &&
           !p.ready &&
           p.startedAt !== null &&
-          this.t - p.startedAt >= TIMING.readinessDelayS - EPS
+          this.t - p.startedAt >= this.readyAfterS(p) - EPS
         ) {
           p.ready = true;
         }
@@ -1891,7 +2008,7 @@ export class K8sCluster {
     const svcEndpoints = new Map<string, PodRecord[]>();
 
     for (const s of this.services) {
-      const eps = this.endpointsFor(s.selector);
+      const eps = this.routedEndpointsFor(s.selector);
       svcEndpoints.set(s.name, eps);
       if (eps.length > 0 && s.rps > 0) {
         const share = s.rps / eps.length;
@@ -1906,7 +2023,8 @@ export class K8sCluster {
     const podLatMs = new Map<string, number>();
 
     for (const p of this.pods) {
-      if (p.status !== "Running" || p.terminating || p.node === null) {
+      const serving = this.stillServing(p);
+      if ((p.status !== "Running" || p.terminating || p.node === null) && !(serving && p.node !== null)) {
         if (p.status !== "Running") p.cpu = 0;
         podOkFrac.set(p.name, 0);
         podLatMs.set(p.name, 0);
@@ -2064,6 +2182,7 @@ export class K8sCluster {
         requests: { cpu: 250, memory: 256 },
         limits: { cpu: 500, memory: 512 },
         readinessProbe: true,
+        preStopS: 2,
       },
       true,
     );
@@ -2085,6 +2204,7 @@ export class K8sCluster {
         requests: { cpu: 500, memory: 512 },
         limits: { cpu: 1000, memory: 1024 },
         readinessProbe: true,
+        preStopS: 2,
       },
       true,
     );
@@ -2096,6 +2216,7 @@ export class K8sCluster {
         requests: { cpu: 500, memory: 512 },
         limits: { cpu: 1000, memory: 1024 },
         readinessProbe: true,
+        preStopS: 2,
       },
       true,
     );
@@ -2107,6 +2228,7 @@ export class K8sCluster {
         requests: { cpu: 1000, memory: 1024 },
         limits: { cpu: 2000, memory: 2048 },
         readinessProbe: true,
+        preStopS: 2,
       },
       true,
     );
@@ -2164,6 +2286,7 @@ export class K8sCluster {
             requests: { cpu: 250, memory: 256 },
             limits: { cpu: 500, memory: 512 },
             readinessProbe: false,
+            preStopS: 2,
             strategy: { maxSurge: 1, maxUnavailable: 1 },
           },
           true,
@@ -2187,6 +2310,7 @@ export class K8sCluster {
             requests: { cpu: 250, memory: 256 },
             limits: { cpu: 500, memory: 512 },
             readinessProbe: true,
+            preStopS: 2,
           },
           true,
         );
@@ -2209,6 +2333,7 @@ export class K8sCluster {
             requests: { cpu: 250, memory: 256 },
             limits: { cpu: 500, memory: 512 },
             readinessProbe: true,
+            preStopS: 2,
             strategy: { maxSurge: 0, maxUnavailable: 1 },
           },
           true,
@@ -2238,6 +2363,7 @@ export class K8sCluster {
             requests: { cpu: 250, memory: 256 },
             limits: { cpu: 500, memory: 512 },
             readinessProbe: true,
+            preStopS: 2,
           },
           true,
         );
@@ -2261,6 +2387,7 @@ export class K8sCluster {
             requests: { cpu: 250, memory: 256 },
             limits: { cpu: 500, memory: 512 },
             readinessProbe: true,
+            preStopS: 2,
           },
           true,
         );
@@ -2272,6 +2399,7 @@ export class K8sCluster {
             requests: { cpu: 250, memory: 256 },
             limits: { cpu: 500, memory: 512 },
             readinessProbe: true,
+            preStopS: 2,
           },
           true,
         );
@@ -2293,6 +2421,54 @@ export class K8sCluster {
         this.resetClockAndLogs(20);
         break;
       }
+      case "graceful-shutdown": {
+        this.addNodeInternal("medium", true);
+        this.addNodeInternal("medium", true);
+        this.addNodeInternal("medium", true);
+        this.createDeploymentInternal(
+          {
+            name: "web",
+            image: "web:1.0",
+            replicas: 6,
+            requests: { cpu: 250, memory: 256 },
+            limits: { cpu: 500, memory: 512 },
+            readinessProbe: true,
+          },
+          true,
+        );
+        this.createServiceInternal(
+          { name: "web", selector: "web", type: "LoadBalancer", port: 80, rps: 90 },
+          true,
+        );
+        this.settleQuietly(8);
+        break;
+      }
+      case "slow-start": {
+        this.addNodeInternal("medium", true);
+        this.addNodeInternal("medium", true);
+        this.addNodeInternal("medium", true);
+        this.createDeploymentInternal(
+          {
+            name: "orders",
+            image: "orders:1.0",
+            replicas: 3,
+            requests: { cpu: 250, memory: 512 },
+            limits: { cpu: 500, memory: 1024 },
+            readinessProbe: true,
+            livenessProbe: true,
+            preStopS: 2,
+          },
+          true,
+        );
+        this.createServiceInternal(
+          { name: "orders", selector: "orders", type: "ClusterIP", port: 8080, rps: 60 },
+          true,
+        );
+        // Let it go round the restart loop a couple of times before the reader arrives
+        for (let i = 0; i < 150; i++) this.step(0.1);
+        this.resetClockAndLogs(15);
+        break;
+      }
       case "fit-it": {
         this.applyBusy();
         this.settleQuietly(8);
@@ -2304,6 +2480,7 @@ export class K8sCluster {
             requests: { cpu: 2500, memory: 2048 },
             limits: { cpu: 3000, memory: 4096 },
             readinessProbe: true,
+            preStopS: 2,
           },
           true,
         );
@@ -2325,6 +2502,7 @@ export class K8sCluster {
             requests: { cpu: 1000, memory: 1024 },
             limits: { cpu: 2000, memory: 2048 },
             readinessProbe: true,
+            preStopS: 2,
           },
           true,
         );
@@ -2336,6 +2514,7 @@ export class K8sCluster {
             requests: { cpu: 250, memory: 256 },
             limits: { cpu: 400, memory: 512 },
             readinessProbe: true,
+            preStopS: 2,
           },
           true,
         );
@@ -2359,6 +2538,7 @@ export class K8sCluster {
             requests: { cpu: 250, memory: 256 },
             limits: { cpu: 500, memory: 512 },
             readinessProbe: true,
+            preStopS: 2,
           },
           true,
         );
@@ -2467,6 +2647,29 @@ export class K8sCluster {
           this.tracker.minReadyWebDuringDrain >= 2
         );
       }
+      case "graceful-shutdown": {
+        const d = this.deployment("web");
+        const s = this.service("web");
+        if (!d || !s || s.rps < 90) return false;
+        if (!this.tracker.shutdownBase && (d.replicas < 6 || d.template.image !== "web:1.0")) {
+          this.tracker.shutdownBase = { served: s.served, failed: s.failed };
+        }
+        const base = this.tracker.shutdownBase;
+        if (base && this.shutdownFailRatio() >= 0.005) this.tracker.shutdownFailed = true;
+        if (!base || this.tracker.shutdownFailed || d.replicas !== 3 || d.template.image !== "web:1.1") return false;
+        if (!this.toDeploymentView(d).rolloutComplete) return false;
+        if (this.pods.some(p => p.deployment === "web" && p.terminating)) return false;
+        return this.shutdownFailRatio() < 0.005;
+      }
+      case "slow-start": {
+        const d = this.deployment("orders");
+        const s = this.service("orders");
+        if (!d || !s || d.replicas < 3 || !d.template.livenessProbe) return false;
+        if (!this.toDeploymentView(d).rolloutComplete) return false;
+        const pods = this.pods.filter(p => p.deployment === "orders" && !p.terminating);
+        if (pods.length < 3 || !pods.every(p => p.ready && p.status === "Running")) return false;
+        return this.serviceSuccessRate(s) >= 0.99;
+      }
       case "no-endpoints": {
         const d = this.deployment("web");
         const s = this.service("web");
@@ -2525,6 +2728,25 @@ export class K8sCluster {
           return "Ready web pods dropped below 2 during the drain! Press Restart, scale web to >= 3 and add a PDB (minAvailable: 2) before draining.";
         }
         return null;
+      case "graceful-shutdown": {
+        const d = this.deployment("web");
+        const s = this.service("web");
+        if (!d || !s) return "Something was deleted! Press Restart and keep web and its Service.";
+        if (s.rps < 90) return "Keep traffic at 90 req/s: the point is to change pods while users are calling.";
+        const ratio = this.shutdownFailRatio();
+        if (this.tracker.shutdownFailed || (this.tracker.shutdownBase && ratio >= 0.005)) {
+          return `${(ratio * 100).toFixed(1)}% of requests failed since your first change: every pod that stopped took some with it. Press Restart, and look at what an old pod does in its last seconds before you scale or roll out.`;
+        }
+        return null;
+      }
+      case "slow-start": {
+        const d = this.deployment("orders");
+        if (!d) return "Deployment orders was deleted! Press Restart and fix it in place.";
+        if (!d.template.livenessProbe) {
+          return "Keep the liveness probe. Without it, an app that hangs (a deadlock, an exhausted thread pool) stays Running forever and is never restarted. Fix when it starts checking instead.";
+        }
+        return null;
+      }
       case "no-endpoints": {
         const d = this.deployment("web");
         if (!d) return "Deployment web was deleted! Press Restart: the pods were fine, the problem is in front of them.";
@@ -2557,6 +2779,16 @@ export class K8sCluster {
     }
   }
 
+  /** graceful-shutdown: the share of web requests that failed since the first tracked change. */
+  private shutdownFailRatio(): number {
+    const s = this.service("web");
+    const base = this.tracker.shutdownBase;
+    if (!s || !base) return 0;
+    const failed = s.failed - base.failed;
+    const total = failed + (s.served - base.served);
+    return total > 0 ? failed / total : 0;
+  }
+
   private checkChallenge(dt: number): void {
     const c = this.challenge;
     if (!c || this.won) return;
@@ -2582,6 +2814,8 @@ export class K8sCluster {
       drainedCompleted: false,
       minReadyWebDuringDrain: Infinity,
       startRevision: 0,
+      shutdownBase: null,
+      shutdownFailed: false,
     };
   }
 
@@ -2674,6 +2908,9 @@ export class K8sCluster {
         requests,
         limits,
         readinessProbe: spec.readinessProbe ?? true,
+        livenessProbe: spec.livenessProbe ?? false,
+        startupProbe: spec.startupProbe ?? false,
+        preStopS: spec.preStopS ?? 0,
       },
       strategy,
       revision: 1,
@@ -2826,12 +3063,16 @@ export class K8sCluster {
       lastScheduleMsg: null,
       unhealthyEmitted: false,
       lastState: null,
+      terminatingAt: 0,
+      servedBeforeTerm: false,
     };
     this.pods.push(pod);
     return pod;
   }
 
   private beginPodTermination(p: PodRecord, msg: string, reason = "Killing"): void {
+    p.servedBeforeTerm = p.ready && p.status === "Running";
+    p.terminatingAt = this.t;
     p.ready = false;
     p.terminating = true;
     const node = p.node ? this.node(p.node) : undefined;
@@ -2849,7 +3090,7 @@ export class K8sCluster {
     }
 
     p.status = "Terminating";
-    p.termRemaining = TIMING.terminationGraceS;
+    p.termRemaining = (p.template.preStopS ?? 0) + TIMING.terminationGraceS;
     this.emit("Pod", p.name, reason, msg, "info");
   }
 
@@ -2859,6 +3100,25 @@ export class K8sCluster {
 
   private endpointsFor(selector: string): PodRecord[] {
     return this.pods.filter(p => p.deployment === selector && p.ready && !p.terminating);
+  }
+
+  /** Where traffic actually goes: the endpoints, plus pods that just started terminating but that kube-proxy hasn't heard about yet. */
+  private routedEndpointsFor(selector: string): PodRecord[] {
+    return this.pods.filter(
+      p =>
+        p.deployment === selector &&
+        ((p.ready && !p.terminating) || (p.terminating && p.servedBeforeTerm && this.t - p.terminatingAt < TIMING.endpointLagS - EPS)),
+    );
+  }
+
+  /** A terminating pod still serves while its preStop hook runs; after that it has had SIGTERM and refuses new requests. */
+  private stillServing(p: PodRecord): boolean {
+    return p.terminating && p.servedBeforeTerm && this.t - p.terminatingAt < (p.template.preStopS ?? 0) - EPS;
+  }
+
+  /** Readiness passes once the probe's delay has passed and the app has finished warming up. */
+  private readyAfterS(p: PodRecord): number {
+    return Math.max(TIMING.readinessDelayS, IMAGES[p.template.image]?.warmupS ?? 0);
   }
 
   private serviceSuccessRate(s: ServiceRecord): number {
@@ -2904,6 +3164,9 @@ export class K8sCluster {
       requests: cloneResources(p.template.requests),
       limits: p.template.limits ? cloneResources(p.template.limits) : null,
       readinessProbe: p.template.readinessProbe,
+      livenessProbe: p.template.livenessProbe ?? false,
+      startupProbe: p.template.startupProbe ?? false,
+      preStopS: p.template.preStopS ?? 0,
       reason: p.reason,
       ip: p.ip,
       lastState: p.lastState,
@@ -2963,6 +3226,9 @@ export class K8sCluster {
       requests: cloneResources(d.template.requests),
       limits: d.template.limits ? cloneResources(d.template.limits) : null,
       readinessProbe: d.template.readinessProbe,
+      livenessProbe: d.template.livenessProbe ?? false,
+      startupProbe: d.template.startupProbe ?? false,
+      preStopS: d.template.preStopS ?? 0,
       strategy: { ...d.strategy },
       revision: d.revision,
       history: d.history.map(h => ({ revision: h.revision, template: cloneTemplate(h.template) })),

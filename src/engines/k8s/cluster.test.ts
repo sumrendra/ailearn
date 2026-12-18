@@ -70,7 +70,7 @@ describe("K8sCluster", () => {
     );
     assert.deepEqual(
       CHALLENGES.map(c => c.id),
-      ["zero-downtime", "node-failure", "bad-deploy", "fit-it", "spike", "drain-safely", "no-endpoints", "oom-kills"],
+      ["zero-downtime", "node-failure", "bad-deploy", "fit-it", "spike", "drain-safely", "no-endpoints", "oom-kills", "graceful-shutdown", "slow-start"],
     );
     assert.ok(IMAGES["web:1.0"] && IMAGES["web:2.0-bad"] && IMAGES["web:1.2-leak"] && IMAGES["web:1.0-typo"]);
 
@@ -150,7 +150,7 @@ describe("K8sCluster", () => {
       k1.update(0.1);
       const snap = k1.snapshot();
       const d = snap.deployments[0];
-      const totalPods = snap.nodes.reduce((a, n) => a + n.pods.length, 0) + snap.unscheduledPods.length;
+      const totalPods = snap.nodes.reduce((a, n) => a + n.pods.filter(p => !p.terminating).length, 0) + snap.unscheduledPods.length; // terminating pods do not count towards maxSurge, as in Kubernetes
       assert.ok(totalPods <= d.replicas + d.strategy.maxSurge, `totalPods ${totalPods} exceeded R+S`);
       assert.ok(d.readyReplicas >= d.replicas - d.strategy.maxUnavailable, `ready ${d.readyReplicas} < R-U`);
       if (d.rolloutComplete) break;
@@ -168,7 +168,7 @@ describe("K8sCluster", () => {
       k2.update(0.1);
       const snap = k2.snapshot();
       const d = snap.deployments[0];
-      const totalPods = snap.nodes.reduce((a, n) => a + n.pods.length, 0) + snap.unscheduledPods.length;
+      const totalPods = snap.nodes.reduce((a, n) => a + n.pods.filter(p => !p.terminating).length, 0) + snap.unscheduledPods.length; // terminating pods do not count towards maxSurge, as in Kubernetes
       assert.ok(totalPods <= d.replicas + d.strategy.maxSurge, `totalPods ${totalPods} exceeded R+S`);
       assert.ok(d.readyReplicas >= d.replicas - d.strategy.maxUnavailable, `ready ${d.readyReplicas} < R-U`);
       if (d.rolloutComplete) break;
@@ -383,10 +383,10 @@ describe("K8sCluster", () => {
     // removeNode drains first then removes node
     assert.equal(k8s.deletePdb("web"), null);
     assert.equal(k8s.removeNode("node-2"), null);
-    // While terminating (2s grace), node-2 is still draining
+    // While terminating (preStop sleep 2 s, then 2 s to shut down), node-2 is still draining
     run(k8s, 0.5);
     assert.ok(k8s.snapshot().nodes.some(n => n.name === "node-2" && n.draining));
-    run(k8s, 2.5);
+    run(k8s, 4.5);
     assert.equal(k8s.snapshot().nodes.some(n => n.name === "node-2"), false);
   });
 
@@ -792,8 +792,8 @@ describe("K8sCluster", () => {
     const apiPod = snap.nodes.flatMap(n => n.pods).find(p => p.image === "api:2.0");
     const webPod = snap.nodes.flatMap(n => n.pods).find(p => p.image === "web:1.2-leak");
     assert.ok(apiPod && webPod);
-    assert.equal(apiPod.lastState, "OOMKilled");
-    assert.equal(webPod.lastState, "OOMKilled");
+    assert.deepEqual(apiPod.lastState, { reason: "OOMKilled", exitCode: 137 });
+    assert.equal(webPod.lastState?.reason, "OOMKilled");
     assert.match(k8s.kubectl(`describe pod ${apiPod.name}`), /Last State:\s+Terminated\n\s+Reason:\s+OOMKilled\n\s+Exit Code:\s+137/);
 
     // Wrong fix for the leak: a bigger web limit only delays the kill, and the lab says so
@@ -821,6 +821,69 @@ describe("K8sCluster", () => {
     snap = k8s.snapshot();
     assert.equal(snap.challenge?.won, true, snap.challenge?.failMsg ?? "");
     assert.ok(snap.completed.includes("oom-kills"));
+  });
+
+  it("keeps sending traffic to a terminating pod for the endpoint lag; a preStop sleep covers it", () => {
+    const failuresDuringScaleDown = (preStopS: number) => {
+      const k = new K8sCluster({ random: makeRandom(301) });
+      k.load("empty");
+      k.createDeployment({ name: "web", image: "web:1.0", replicas: 6, preStopS });
+      k.createService({ name: "web", selector: "web", type: "LoadBalancer", port: 80, rps: 90 });
+      run(k, 10, 0.1);
+      const before = k.snapshot().services[0].failed;
+      k.scale("web", 3);
+      run(k, 8, 0.1);
+      return k.snapshot().services[0].failed - before;
+    };
+    assert.ok(failuresDuringScaleDown(0) > 30, "no preStop: requests routed to stopped pods fail");
+    assert.equal(failuresDuringScaleDown(2), 0);
+  });
+
+  it("solves challenge: graceful-shutdown", () => {
+    const naive = new K8sCluster({ random: makeRandom(209) });
+    naive.startChallenge("graceful-shutdown");
+    assert.equal(naive.scale("web", 3), null);
+    run(naive, 8, 0.1);
+    assert.equal(naive.setImage("web", "web:1.1"), null);
+    run(naive, 25, 0.1);
+    assert.equal(naive.snapshot().challenge?.won, false);
+    assert.match(naive.snapshot().challenge?.failMsg ?? "", /failed since your first change/);
+
+    const k = new K8sCluster({ random: makeRandom(209) });
+    k.startChallenge("graceful-shutdown");
+    assert.equal(k.setPreStop("web", 2), null);
+    run(k, 30, 0.1);
+    assert.match(k.toYaml("Deployment", "web"), /preStop:\n\s+exec:\n\s+command: \["sleep", "2"\]/);
+    assert.equal(k.scale("web", 3), null);
+    run(k, 8, 0.1);
+    assert.equal(k.setImage("web", "web:1.1"), null);
+    run(k, 30, 0.1);
+    assert.equal(k.snapshot().challenge?.won, true, k.snapshot().challenge?.failMsg ?? "");
+  });
+
+  it("solves challenge: slow-start", () => {
+    const k = new K8sCluster({ random: makeRandom(210) });
+    k.startChallenge("slow-start");
+    run(k, 12, 0.1);
+    const pod = k.snapshot().nodes.flatMap(n => n.pods).find(p => p.deployment === "orders");
+    assert.ok(pod);
+    const desc = k.kubectl(`describe pod ${pod.name}`);
+    assert.match(desc, /Liveness:\s+http-get/);
+    assert.ok(k.kubectl("get events").includes("failed liveness probe, will be restarted"));
+    assert.equal(k.snapshot().challenge?.won, false);
+
+    const off = new K8sCluster({ random: makeRandom(210) });
+    off.startChallenge("slow-start");
+    assert.equal(off.setLiveness("orders", false), null);
+    run(off, 40, 0.1);
+    assert.equal(off.snapshot().challenge?.won, false);
+    assert.match(off.snapshot().challenge?.failMsg ?? "", /Keep the liveness probe/);
+
+    const fix = new K8sCluster({ random: makeRandom(210) });
+    fix.startChallenge("slow-start");
+    assert.equal(fix.setStartupProbe("orders", true), null);
+    run(fix, 40, 0.1);
+    assert.equal(fix.snapshot().challenge?.won, true, fix.snapshot().challenge?.failMsg ?? "");
   });
 
   it("solves challenge: drain-safely", () => {

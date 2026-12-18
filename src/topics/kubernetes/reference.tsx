@@ -150,6 +150,188 @@ export const reference: RefSection[] = [
     ),
   },
   {
+    id: "interview-drill",
+    title: "Interview drill",
+    description:
+      "The Kubernetes questions backend interviews ask most, each with what’s being tested, a 30-second answer, likely follow-ups and where to practise.",
+    body: (
+      <Prose>
+        <p>
+          The questions that come up most in backend and platform interviews. Answer out loud first, then open the answer. Each one
+          links to the step or lab challenge where you can see it happen.
+        </p>
+        <h4>What happens when you run kubectl apply -f deployment.yaml?</h4>
+        <p>
+          <em>What they’re testing:</em> The control plane: API server, etcd, controllers, scheduler, kubelet, and that nothing calls anything directly.
+        </p>
+        <details>
+          <summary>A 30-second answer</summary>
+          <p>The API server authenticates, authorizes (RBAC), runs admission, validates and stores the object in etcd. The Deployment controller creates a ReplicaSet; the ReplicaSet controller creates Pods. The scheduler assigns each Pod a node by requests, affinity and taints. That node’s kubelet pulls the image, starts the container and runs probes. Once readiness passes, the Pod is added to the Service’s endpoints and kube-proxy routes to it.</p>
+          <p>Follow-ups: What if etcd is down? (Running pods keep running; no changes can be made.) What if the scheduler is down? (New pods stay Pending.)</p>
+        </details>
+        <p>
+          Practise: <Link href="/kubernetes/explain#3">Explain: What kubectl apply sets off</Link>
+        </p>
+        <h4>A pod is in CrashLoopBackOff. How do you debug it?</h4>
+        <p>
+          <em>What they’re testing:</em> A method, not a guess: status, events, previous logs, exit code.
+        </p>
+        <details>
+          <summary>A 30-second answer</summary>
+          <p>kubectl describe pod for events and Last State: Reason and Exit Code. kubectl logs --previous for the crashed container’s output. Exit 137 with OOMKilled is memory; 143 after Liveness probe failed is the probe killing it; 1 or another app code is the app (bad config, missing env, can’t reach a dependency). CrashLoopBackOff only means it keeps exiting, with a growing delay up to 5 minutes.</p>
+          <p>Follow-ups: What if the logs are empty? (It died before logging: check the command, image entrypoint, mounts and env.)</p>
+        </details>
+        <p>
+          Practise: <Link href="/kubernetes/lab#c=bad-deploy">Lab: Recover from a bad rollout</Link>
+        </p>
+        <h4>Readiness vs liveness vs startup probes?</h4>
+        <p>
+          <em>What they’re testing:</em> That each failure has a different consequence, and the classic mistakes.
+        </p>
+        <details>
+          <summary>A 30-second answer</summary>
+          <p>Readiness failing removes the pod from endpoints; it keeps running. Liveness failing restarts the container. Startup holds the other two off until the app has started once. Never check dependencies in liveness, or a database blip restarts every pod. Use startup probes for slow starters rather than a long liveness delay.</p>
+          <p>Follow-ups: Your Spring Boot app takes 90 s to start and keeps restarting. Why? What should /ready check?</p>
+        </details>
+        <p>
+          Practise: <Link href="/kubernetes/lab#c=slow-start">Lab: A slow starter in a restart loop</Link>
+        </p>
+        <h4>How do you get zero-downtime deployments?</h4>
+        <p>
+          <em>What they’re testing:</em> Both ends of a pod’s life, not just the rolling update.
+        </p>
+        <details>
+          <summary>A 30-second answer</summary>
+          <p>RollingUpdate with maxUnavailable: 0 and maxSurge: 1 so capacity never drops; a readiness probe so new pods only get traffic when they can serve; a preStop sleep plus graceful shutdown so old pods drain before they stop; a PDB so voluntary disruptions don’t take too many at once. Database changes must be backward compatible (expand, then contract).</p>
+          <p>Follow-ups: Rolling vs blue-green vs canary? How would you roll back?</p>
+        </details>
+        <p>
+          Practise: <Link href="/kubernetes/lab#c=graceful-shutdown">Lab: Scale down without dropping requests</Link>
+        </p>
+        <h4>Pods are Running but the Service returns errors or times out. What do you check?</h4>
+        <p>
+          <em>What they’re testing:</em> The Service → endpoints → pods chain.
+        </p>
+        <details>
+          <summary>A 30-second answer</summary>
+          <p>kubectl get endpoints (or endpointslices) for the Service. Empty means the selector matches no Ready pod: compare spec.selector with the pod labels, and check readiness. Then check targetPort matches the container port, and that a NetworkPolicy isn’t blocking. From inside the cluster, curl the Service DNS name.</p>
+          <p>Follow-ups: What’s a headless Service for?</p>
+        </details>
+        <p>
+          Practise: <Link href="/kubernetes/lab#c=no-endpoints">Lab: Pods Running, Service failing</Link>
+        </p>
+        <h4>A pod is stuck in Pending. Why?</h4>
+        <p>
+          <em>What they’re testing:</em> That Pending means the scheduler couldn’t place it, and how to read why.
+        </p>
+        <details>
+          <summary>A 30-second answer</summary>
+          <p>kubectl describe pod and read the FailedScheduling event: insufficient CPU or memory requests, taints without tolerations, node affinity or selectors that match nothing, or an unbound PVC. Fixes: lower requests, add nodes (or let the cluster autoscaler), fix labels or tolerations.</p>
+          <p>Follow-ups: Requests vs limits? Does the scheduler look at actual usage? (No, only requests.)</p>
+        </details>
+        <p>
+          Practise: <Link href="/kubernetes/lab#c=fit-it">Lab: Fit the pending workload</Link>
+        </p>
+        <h4>Requests vs limits, and what happens when each is exceeded?</h4>
+        <p>
+          <em>What they’re testing:</em> Scheduling vs enforcement, and CPU vs memory behaviour.
+        </p>
+        <details>
+          <summary>A 30-second answer</summary>
+          <p>Requests are what the scheduler reserves; limits are the hard cap. Over the CPU limit the container is throttled; over the memory limit it’s OOMKilled (exit 137). Requests also set the QoS class: Guaranteed (requests = limits), Burstable, or BestEffort (none), which decides who is evicted first under node pressure.</p>
+          <p>Follow-ups: Should you set CPU limits? (Many teams set memory limits but leave CPU unlimited to avoid throttling.)</p>
+        </details>
+        <p>
+          Practise: <Link href="/kubernetes/lab#c=oom-kills">Lab: Stop the OOMKills</Link>
+        </p>
+        <h4>How does the HPA work, and why might it not scale?</h4>
+        <p>
+          <em>What they’re testing:</em> The formula and its preconditions.
+        </p>
+        <details>
+          <summary>A 30-second answer</summary>
+          <p>Every 15 s it computes desired = ceil(current × currentUtil / target), where utilisation is a percentage of requests. It needs metrics-server and CPU requests set. It scales up quickly and down only after a 5-minute stabilisation window. If new pods are Pending, the cluster autoscaler has to add nodes too.</p>
+          <p>Follow-ups: HPA vs VPA vs cluster autoscaler? How would you scale on queue length? (KEDA or external metrics.)</p>
+        </details>
+        <p>
+          Practise: <Link href="/kubernetes/lab#c=spike">Lab: Handle a 4× traffic spike</Link>
+        </p>
+        <h4>A node fails. What happens to its pods?</h4>
+        <p>
+          <em>What they’re testing:</em> Node lifecycle and timing.
+        </p>
+        <details>
+          <summary>A 30-second answer</summary>
+          <p>The node stops sending heartbeats; after the node-monitor grace period (40–50 s depending on version) it’s marked NotReady. After the default 5-minute toleration, its pods are evicted and controllers recreate them on healthy nodes. StatefulSet pods are not replaced automatically while the node might still be running them, to avoid two copies of db-0.</p>
+          <p>Follow-ups: How do you make it faster? (Lower tolerationSeconds; spread replicas across nodes and zones.)</p>
+        </details>
+        <p>
+          Practise: <Link href="/kubernetes/lab#c=node-failure">Lab: Survive a node failure</Link>
+        </p>
+        <h4>How do you upgrade or drain a node safely?</h4>
+        <p>
+          <em>What they’re testing:</em> cordon, drain, PDBs.
+        </p>
+        <details>
+          <summary>A 30-second answer</summary>
+          <p>kubectl cordon marks it unschedulable; kubectl drain evicts pods through the Eviction API, which respects PodDisruptionBudgets. With minAvailable equal to the replica count, drain waits forever: add a replica first or relax the PDB.</p>
+          <p>Follow-ups: PDB minAvailable vs maxUnavailable?</p>
+        </details>
+        <p>
+          Practise: <Link href="/kubernetes/lab#c=drain-safely">Lab: Drain a node safely</Link>
+        </p>
+        <h4>How do you pass configuration and secrets to pods?</h4>
+        <p>
+          <em>What they’re testing:</em> ConfigMap vs Secret, env vs volume, and that Secrets aren’t encrypted by default.
+        </p>
+        <details>
+          <summary>A 30-second answer</summary>
+          <p>ConfigMaps for config, Secrets for credentials, as env vars (read once at start) or mounted files (updated live). Secrets are base64, not encrypted: protect them with RBAC, encryption at rest and an external secret manager. Roll the Deployment when config changes.</p>
+          <p>Follow-ups: You updated a ConfigMap and nothing changed. Why?</p>
+        </details>
+        <p>
+          Practise: <Link href="/kubernetes/reference/config-state-security">Reference: Config, state and security</Link>
+        </p>
+        <h4>StatefulSet vs Deployment?</h4>
+        <p>
+          <em>What they’re testing:</em> Identity and storage.
+        </p>
+        <details>
+          <summary>A 30-second answer</summary>
+          <p>StatefulSets give each pod a stable name, its own PVC and DNS through a headless Service, and start and stop in order. Use them for databases and brokers; use Deployments for stateless services.</p>
+          <p>Follow-ups: What happens to the PVCs when you scale down? (They stay.)</p>
+        </details>
+        <p>
+          Practise: <Link href="/kubernetes/reference/config-state-security">Reference: Config, state and security</Link>
+        </p>
+        <h4>Service types, and Ingress vs Gateway API?</h4>
+        <p>
+          <em>What they’re testing:</em> L4 vs L7 and who owns what.
+        </p>
+        <details>
+          <summary>A 30-second answer</summary>
+          <p>ClusterIP is internal; NodePort opens a port on every node; LoadBalancer provisions a cloud load balancer. Ingress and Gateway API route HTTP by host and path and terminate TLS. Gateway API is the successor: role-based (Gateway for the platform team, HTTPRoute for app teams) and portable without annotations.</p>
+          <p>Follow-ups: How does a request reach a pod from the internet?</p>
+        </details>
+        <p>
+          Practise: <Link href="/kubernetes/reference/networking">Reference: Services and networking</Link>
+        </p>
+        <h4>How do you secure a cluster?</h4>
+        <p>
+          <em>What they’re testing:</em> Layers, not one tool.
+        </p>
+        <details>
+          <summary>A 30-second answer</summary>
+          <p>RBAC with least privilege and one ServiceAccount per app; NetworkPolicies with default deny; Pod Security Standards (restricted: non-root, no privilege escalation, read-only root filesystem); images scanned and pinned by digest; Secrets encrypted at rest and synced from a manager; audit logging on the API server.</p>
+          <p>Follow-ups: What’s a ServiceAccount token used for?</p>
+        </details>
+        <p>
+          Practise: <Link href="/kubernetes/reference/config-state-security">Reference: Config, state and security</Link>
+        </p>
+      </Prose>
+    ),
+  },
+  {
     id: "scheduling",
     title: "Scheduling and resources",
     description:
@@ -250,7 +432,7 @@ export const reference: RefSection[] = [
     id: "rollouts",
     title: "Rollouts and probes",
     description:
-      "RollingUpdate vs Recreate, maxSurge and maxUnavailable with a worked example, readiness vs liveness vs startup probes, and rollbacks.",
+      "RollingUpdate vs Recreate, maxSurge and maxUnavailable, readiness vs liveness vs startup probes, graceful shutdown with preStop, and rollbacks.",
     body: (
       <Prose>
         <p>
@@ -312,6 +494,57 @@ export const reference: RefSection[] = [
             cluster-wide container restarts.
           </p>
         </Callout>
+        <p>
+          A slow starter needs a <strong>startup probe</strong>, not a long liveness delay: give it{" "}
+          <code>failureThreshold × periodSeconds</code> above the slowest boot (for example <code>30 × 10s</code>), and liveness
+          stays quick once the app is up. In Spring Boot, enable the Actuator probe groups and point liveness at{" "}
+          <code>/actuator/health/liveness</code> and readiness at <code>/actuator/health/readiness</code>.
+        </p>
+        <pre>
+          <code>{`startupProbe:
+  httpGet: { path: /actuator/health/liveness, port: 8080 }
+  periodSeconds: 10
+  failureThreshold: 30      # up to 300 s to start
+livenessProbe:
+  httpGet: { path: /actuator/health/liveness, port: 8080 }
+  periodSeconds: 10
+  failureThreshold: 3
+readinessProbe:
+  httpGet: { path: /actuator/health/readiness, port: 8080 }
+  periodSeconds: 5`}</code>
+        </pre>
+        <h4>Graceful shutdown</h4>
+        <p>When a pod is deleted (rollout, scale-down, drain), two things happen in parallel:</p>
+        <ol>
+          <li>
+            The pod is marked Terminating and removed from EndpointSlices; kube-proxy on every node, and any cloud load balancer or
+            Ingress, update a moment later.
+          </li>
+          <li>
+            The kubelet runs the <code>preStop</code> hook, if any, then sends SIGTERM. After{" "}
+            <code>terminationGracePeriodSeconds</code> (default 30, counted from the start of preStop) it sends SIGKILL.
+          </li>
+        </ol>
+        <p>
+          If the app exits on SIGTERM before step 1 has spread, requests still routed to it fail. The fix is a short{" "}
+          <code>preStop</code> sleep, then a graceful shutdown in the app that finishes in-flight requests:
+        </p>
+        <pre>
+          <code>{`spec:
+  terminationGracePeriodSeconds: 45   # > preStop + app drain time
+  containers:
+    - name: orders
+      lifecycle:
+        preStop:
+          exec: { command: ["sleep", "10"] }   # or sleep: { seconds: 10 } on 1.30+
+# application.yaml
+server.shutdown: graceful                     # default since Spring Boot 3.4
+spring.lifecycle.timeout-per-shutdown-phase: 30s`}</code>
+        </pre>
+        <p>
+          Practise both in the Cluster Lab: <Link href="/kubernetes/lab#c=slow-start">slow starter</Link> and{" "}
+          <Link href="/kubernetes/lab#c=graceful-shutdown">scale down without dropping requests</Link>.
+        </p>
         <h4>Stalled rollouts and rollbacks</h4>
         <p>
           If a new image crashes or fails readiness, the Deployment halts after starting at most{" "}
@@ -336,7 +569,7 @@ export const reference: RefSection[] = [
     id: "networking",
     title: "Services and networking",
     description:
-      "Labels and selectors, ClusterIP vs NodePort vs LoadBalancer vs headless Services, Ready endpoints, cluster DNS, Ingress, and kube-proxy.",
+      "Labels and selectors, ClusterIP vs NodePort vs LoadBalancer vs headless Services, Ready endpoints, cluster DNS, Ingress, Gateway API, and kube-proxy.",
     body: (
       <Prose>
         <p>
@@ -391,7 +624,7 @@ export const reference: RefSection[] = [
             </tr>
           </tbody>
         </table>
-        <h4>Cluster DNS, Ingress, and kube-proxy</h4>
+        <h4>Cluster DNS, Ingress, Gateway API and kube-proxy</h4>
         <ul>
           <li>
             <strong>Cluster DNS:</strong>{" "}CoreDNS creates{" "}<code>&lt;service&gt;.&lt;namespace&gt;.svc.cluster.local</code>{" "}
@@ -402,6 +635,13 @@ export const reference: RefSection[] = [
             <strong>Ingress vs Service:</strong>{" "}Services balance L4 TCP/UDP packets to pods.{" "}
             <strong>Ingress</strong>{" "}sits at L7 (HTTP/HTTPS) in front of Services to route by host and URL path and
             terminate TLS—requiring an Ingress controller to enforce rules.
+          </li>
+          <li>
+            <strong>Gateway API:</strong>{" "}the successor to Ingress (GA since 2023). It splits the job into roles: a{" "}
+            <code>GatewayClass</code> (which implementation), a <code>Gateway</code> (listeners, ports, TLS; owned by the platform
+            team) and <code>HTTPRoute</code>s (routing rules; owned by each app team). It supports header matching, traffic splitting
+            and canaries without vendor annotations. The community <code>ingress-nginx</code> controller was retired in March 2026,
+            so new clusters should start with Gateway API.
           </li>
           <li>
             <strong>kube-proxy:</strong>{" "}runs on every node, watching Services and EndpointSlices to program{" "}
@@ -466,6 +706,120 @@ export const reference: RefSection[] = [
           PDB’s floor, the API rejects the eviction and{" "}<code>drain</code>{" "}waits until replacements become Ready
           elsewhere.
         </p>
+      </Prose>
+    ),
+  },
+  {
+    id: "config-state-security",
+    title: "Config, state and security",
+    description:
+      "ConfigMaps and Secrets (env vs volume, what base64 isn’t), StatefulSets and PVCs vs Deployments, NetworkPolicy, and RBAC with ServiceAccounts.",
+    body: (
+      <Prose>
+        <p>Four things the Cluster Lab doesn’t simulate, and interviews often ask about.</p>
+        <h4>ConfigMaps and Secrets</h4>
+        <table>
+          <thead>
+            <tr>
+              <th>Consumed as</th>
+              <th>Updates when you edit the ConfigMap or Secret?</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Environment variables (<code>env</code>, <code>envFrom</code>)</td>
+              <td>No. Read once at container start; restart the pods (<code>kubectl rollout restart deploy/web</code>).</td>
+            </tr>
+            <tr>
+              <td>Mounted volume</td>
+              <td>
+                Yes, after the kubelet’s next sync (up to about a minute), except <code>subPath</code> mounts. The app must re-read the
+                file.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          A common pattern: put a hash of the config in a pod-template annotation (Helm’s <code>checksum/config</code>), so a config
+          change rolls the Deployment like any other change.
+        </p>
+        <Callout kind="pitfall" title="base64 is not encryption">
+          <p>
+            Secret values are only base64-encoded. Anyone who can read the Secret, or etcd, can read the value. Protect them with RBAC
+            (few people may <code>get secrets</code>), turn on encryption at rest for etcd, and ideally sync them from a secret manager
+            (Vault, AWS Secrets Manager) with something like External Secrets Operator.
+          </p>
+        </Callout>
+        <h4>StatefulSet vs Deployment</h4>
+        <table>
+          <thead>
+            <tr>
+              <th></th>
+              <th>Deployment</th>
+              <th>StatefulSet</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Pod names</td>
+              <td>Random (<code>web-7d4f9-x2kq1</code>)</td>
+              <td>Stable and ordered (<code>db-0</code>, <code>db-1</code>)</td>
+            </tr>
+            <tr>
+              <td>Storage</td>
+              <td>Shared or none; pods are interchangeable</td>
+              <td>
+                One PVC per pod from <code>volumeClaimTemplates</code>; <code>db-0</code> gets its own disk back after rescheduling
+              </td>
+            </tr>
+            <tr>
+              <td>Network identity</td>
+              <td>Behind a Service’s virtual IP</td>
+              <td>
+                Per-pod DNS through a headless Service (<code>db-0.db.default.svc.cluster.local</code>)
+              </td>
+            </tr>
+            <tr>
+              <td>Order</td>
+              <td>All at once, any order</td>
+              <td>Starts 0, 1, 2… and stops in reverse (by default)</td>
+            </tr>
+            <tr>
+              <td>Use for</td>
+              <td>Stateless services</td>
+              <td>Databases, Kafka, ZooKeeper, anything with a replica identity</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          Deleting or scaling down a StatefulSet keeps its PVCs, on purpose: the data outlives the pods. Many teams still run
+          databases on a managed service rather than in the cluster.
+        </p>
+        <h4>NetworkPolicy</h4>
+        <p>
+          By default every pod can reach every other pod, across namespaces. A <code>NetworkPolicy</code> selects pods by label and
+          lists who may connect to them (ingress) and where they may connect (egress). Once a pod is selected by a policy for a
+          direction, everything not allowed is denied. Policies only work if the network plugin enforces them (Calico, Cilium do;
+          plain flannel doesn’t). Start with a default-deny policy per namespace, then allow the paths you need, not forgetting DNS
+          egress to CoreDNS.
+        </p>
+        <h4>RBAC and ServiceAccounts</h4>
+        <ul>
+          <li>
+            A <strong>Role</strong> lists verbs on resources in one namespace (<code>get, list, watch</code> on <code>pods</code>); a{" "}
+            <strong>ClusterRole</strong> does the same cluster-wide.
+          </li>
+          <li>
+            A <strong>RoleBinding</strong> or <strong>ClusterRoleBinding</strong> grants a role to users, groups or ServiceAccounts.
+          </li>
+          <li>
+            Pods act as their <strong>ServiceAccount</strong>. Give each app its own, with only the permissions it needs, and set{" "}
+            <code>automountServiceAccountToken: false</code> when it never calls the API.
+          </li>
+          <li>
+            Check access with <code>kubectl auth can-i list secrets --as=system:serviceaccount:shop:orders</code>.
+          </li>
+        </ul>
       </Prose>
     ),
   },
@@ -1055,6 +1409,86 @@ export const quiz: QuizQuestion[] = [
       {
         text: "kubectl drain ignores PodDisruptionBudgets unless --strict is passed",
         why: "kubectl drain respects PDBs by default through the Eviction API; only direct kubectl delete pod bypasses PDB protection.",
+      },
+    ],
+  },
+  {
+    label: "Probes",
+    question:
+      "A Spring Boot service takes about 60 seconds to start. Its liveness probe starts checking after 10 seconds and fails 3 times in a row at 10-second intervals. The pods restart over and over and never become Ready. What is the right fix?",
+    options: [
+      {
+        text: "Remove the liveness probe; readiness is enough",
+        why: "That stops the loop, but a hung app (a deadlock, an exhausted thread pool) would then stay Running forever and never be restarted.",
+      },
+      {
+        text: "Add a startup probe that allows at least 60 seconds; liveness begins only after it passes",
+        why: "The startup probe covers the slow boot, and liveness stays quick to catch a real hang once the app is up.",
+        right: true,
+      },
+      {
+        text: "Make the liveness probe check the database too, so it only passes when everything is up",
+        why: "Liveness should never check dependencies: a database blip would then restart every pod at once. It also doesn’t give the app more time to start.",
+      },
+    ],
+  },
+  {
+    label: "Shutdown",
+    question:
+      "Every rolling update of a service with a working readiness probe still drops a few requests, each time an old pod stops. What is the most likely cause?",
+    options: [
+      {
+        text: "maxUnavailable is too high",
+        why: "Capacity isn’t the problem: the drops happen as each old pod stops, whatever maxUnavailable is set to.",
+      },
+      {
+        text: "The app exits on SIGTERM before kube-proxy and load balancers stop sending it traffic",
+        why: "Removing a pod from endpoints and sending SIGTERM happen at the same time, and the endpoint change takes a moment to spread. A short preStop sleep and graceful shutdown in the app close the gap.",
+        right: true,
+      },
+      {
+        text: "The readiness probe runs too often",
+        why: "Readiness controls when new pods get traffic. It plays no part in an old pod being deleted.",
+      },
+    ],
+  },
+  {
+    label: "Config",
+    question:
+      "You change a value in a ConfigMap that a Deployment reads through envFrom. An hour later, the pods still use the old value. Why?",
+    options: [
+      {
+        text: "Environment variables are read once when the container starts; the pods need restarting",
+        why: "Env vars are fixed at container start. Run kubectl rollout restart, or put a hash of the config in a pod-template annotation so changes roll out automatically. Mounted ConfigMap files, by contrast, do update.",
+        right: true,
+      },
+      {
+        text: "The kubelet only syncs ConfigMaps once a day",
+        why: "The kubelet refreshes mounted ConfigMap files within about a minute, but that never applies to environment variables.",
+      },
+      {
+        text: "ConfigMaps are immutable after creation",
+        why: "Only if you set immutable: true. Normally you can edit them; the change just doesn’t reach env vars in running containers.",
+      },
+    ],
+  },
+  {
+    label: "State",
+    question:
+      "You need to run a 3-node database cluster in Kubernetes where each replica keeps its own data and peers address each other by name. What do you use?",
+    options: [
+      {
+        text: "A Deployment with 3 replicas and one shared PersistentVolumeClaim",
+        why: "Deployment pods have random names and are interchangeable; a shared volume would have all three writing the same data.",
+      },
+      {
+        text: "A StatefulSet with volumeClaimTemplates and a headless Service",
+        why: "Each pod gets a stable name (db-0, db-1, db-2), its own PVC that follows it when rescheduled, and its own DNS name through the headless Service.",
+        right: true,
+      },
+      {
+        text: "A DaemonSet, so each node runs one replica",
+        why: "A DaemonSet runs one pod per node for node-level agents (logging, monitoring), not stable replicas with their own storage.",
       },
     ],
   },

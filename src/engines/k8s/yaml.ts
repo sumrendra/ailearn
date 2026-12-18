@@ -62,14 +62,7 @@ function deploymentYaml(d: DeploymentView): string {
     `            - containerPort: 80`,
     ...renderResources("          ", d.requests, d.limits),
   ];
-  if (d.readinessProbe) {
-    lines.push(
-      `          readinessProbe:`,
-      `            httpGet:`,
-      `              path: /healthz`,
-      `              port: 80`,
-    );
-  }
+  lines.push(...renderProbes("          ", d));
   return lines.join("\n");
 }
 
@@ -148,14 +141,7 @@ function podYaml(p: PodView): string {
     `        - containerPort: 80`,
     ...renderResources("      ", p.requests, p.limits),
   );
-  if (p.readinessProbe) {
-    lines.push(
-      `      readinessProbe:`,
-      `        httpGet:`,
-      `          path: /healthz`,
-      `          port: 80`,
-    );
-  }
+  lines.push(...renderProbes("      ", p));
   lines.push(`status:`, `  phase: ${p.phase}`);
   if (p.ip !== null) {
     lines.push(`  podIP: ${p.ip}`);
@@ -202,4 +188,26 @@ export function formatYaml(lookup: YamlLookup, kind: string, name: string): stri
     default:
       return `# Error: unsupported kind "${kind}". Supported: Deployment, Service, HorizontalPodAutoscaler, PodDisruptionBudget, Pod.`;
   }
+}
+
+/** Probes and the preStop hook, indented under a container. */
+function renderProbes(
+  ind: string,
+  c: { readinessProbe: boolean; livenessProbe: boolean; startupProbe: boolean; preStopS: number },
+): string[] {
+  const probe = (name: string, path: string, extra: string[]) => [
+    `${ind}${name}:`,
+    `${ind}  httpGet:`,
+    `${ind}    path: ${path}`,
+    `${ind}    port: 80`,
+    ...extra.map(e => `${ind}  ${e}`),
+  ];
+  const out: string[] = [];
+  if (c.startupProbe) out.push(...probe("startupProbe", "/livez", ["periodSeconds: 5", "failureThreshold: 12"]));
+  if (c.livenessProbe) out.push(...probe("livenessProbe", "/livez", ["periodSeconds: 10", "failureThreshold: 3"]));
+  if (c.readinessProbe) out.push(...probe("readinessProbe", "/ready", ["periodSeconds: 5"]));
+  if (c.preStopS > 0) {
+    out.push(`${ind}lifecycle:`, `${ind}  preStop:`, `${ind}    exec:`, `${ind}      command: ["sleep", "${c.preStopS}"]`);
+  }
+  return out;
 }

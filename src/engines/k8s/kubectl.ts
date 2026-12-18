@@ -360,12 +360,16 @@ function handleDescribe(ctx: KubectlContext, args: string[], raw: string): strin
     ...(pod.lastState
       ? [
           `    Last State:     Terminated`,
-          `      Reason:       ${pod.lastState}`,
-          `      Exit Code:    ${pod.lastState === "OOMKilled" ? 137 : 1}`,
+          `      Reason:       ${pod.lastState.reason}`,
+          `      Exit Code:    ${pod.lastState.exitCode}`,
         ]
       : []),
     `    Requests:       cpu=${pod.requests.cpu}m, memory=${pod.requests.memory}Mi`,
     `    Limits:         ${pod.limits ? `cpu=${pod.limits.cpu}m, memory=${pod.limits.memory}Mi` : "<none>"}`,
+    ...(pod.livenessProbe ? [`    Liveness:       http-get http://:80/livez delay=0s period=10s #failure=3`] : []),
+    ...(pod.readinessProbe ? [`    Readiness:      http-get http://:80/ready delay=0s period=5s #failure=3`] : []),
+    ...(pod.startupProbe ? [`    Startup:        http-get http://:80/livez delay=0s period=5s #failure=12`] : []),
+    ...(pod.preStopS > 0 ? [`    PreStop:        exec [sleep ${pod.preStopS}]`] : []),
   ];
   if (pod.reason) {
     lines.push(`Reason:           ${pod.reason}`);

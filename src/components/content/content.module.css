@@ -26,6 +26,10 @@
 .prose figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; }
 .prose figure svg { display: block; width: 100%; height: auto; }
 .prose .table-scroll { overflow-x: auto; }
+.prose details { margin: 6px 0 4px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.prose details summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.prose details[open] summary { margin-bottom: 6px; }
+.prose details p { margin: 6px 0; }
 @media (max-width: 720px) {
   .prose dl { grid-template-columns: 1fr; }
   .prose dd { border-top: 0; padding-top: 0; }

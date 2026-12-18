@@ -20,6 +20,9 @@ export type SceneOp =
   | { op: "setImage"; deployment: string; image: string }
   | { op: "rollback"; deployment: string }
   | { op: "setProbe"; deployment: string; on: boolean }
+  | { op: "setLiveness"; deployment: string; on: boolean }
+  | { op: "setStartupProbe"; deployment: string; on: boolean }
+  | { op: "setPreStop"; deployment: string; seconds: number }
   | { op: "setStrategy"; deployment: string; maxSurge: number; maxUnavailable: number }
   | { op: "setResources"; deployment: string; requests: ResourceSpec; limits: ResourceSpec | null }
   | { op: "createDeployment"; spec: CreateDeploymentSpec }
@@ -580,6 +583,15 @@ export class K8sScene implements Engine<K8sSceneState> {
         break;
       case "setProbe":
         this.clusterInst.setProbe(op.deployment, op.on);
+        break;
+      case "setLiveness":
+        this.clusterInst.setLiveness(op.deployment, op.on);
+        break;
+      case "setStartupProbe":
+        this.clusterInst.setStartupProbe(op.deployment, op.on);
+        break;
+      case "setPreStop":
+        this.clusterInst.setPreStop(op.deployment, op.seconds);
         break;
       case "setStrategy":
         this.clusterInst.setStrategy(op.deployment, {

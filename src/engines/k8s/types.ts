@@ -76,6 +76,12 @@ export interface PodTemplateSpec {
   requests: ResourceSpec;
   limits: ResourceSpec | null;
   readinessProbe: boolean;
+  /** Liveness probe: restart the container when it stops answering (default off, as in Kubernetes). */
+  livenessProbe?: boolean;
+  /** Startup probe: hold off liveness until the app has started once (default off). */
+  startupProbe?: boolean;
+  /** preStop hook: keep serving this many seconds after termination starts, before SIGTERM (default 0). */
+  preStopS?: number;
 }
 
 export interface ImageSpec {
@@ -109,8 +115,11 @@ export interface PodView {
   readinessProbe: boolean;
   reason: string | null;
   ip: string | null;
+  livenessProbe: boolean;
+  startupProbe: boolean;
+  preStopS: number;
   /** Why the container last terminated (describe pod's Last State), or null if it never has. */
-  lastState?: "OOMKilled" | "Error" | null;
+  lastState?: LastState | null;
 }
 
 export interface NodeView {
@@ -145,6 +154,12 @@ export interface DeploymentRevisionView {
   template: PodTemplateSpec;
 }
 
+/** A container's last termination, as describe pod shows it. */
+export interface LastState {
+  reason: "OOMKilled" | "Error";
+  exitCode: number;
+}
+
 export interface DeploymentView {
   name: string;
   image: string;
@@ -152,6 +167,9 @@ export interface DeploymentView {
   requests: ResourceSpec;
   limits: ResourceSpec | null;
   readinessProbe: boolean;
+  livenessProbe: boolean;
+  startupProbe: boolean;
+  preStopS: number;
   strategy: RolloutStrategy;
   revision: number;
   history: DeploymentRevisionView[];
@@ -236,6 +254,9 @@ export interface CreateDeploymentSpec {
   requests?: ResourceSpec;
   limits?: ResourceSpec | null;
   readinessProbe?: boolean;
+  livenessProbe?: boolean;
+  startupProbe?: boolean;
+  preStopS?: number;
   strategy?: Partial<RolloutStrategy>;
 }
 

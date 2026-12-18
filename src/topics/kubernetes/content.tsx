@@ -17,7 +17,7 @@ export const content: TopicContent = {
   meta: getTopic("kubernetes")!,
   promise:
     "What a cluster is made of, how the scheduler places your pods, why a deleted pod comes back, how rolling updates, readiness probes and rollbacks keep users happy, and what happens when traffic spikes or a node dies. One live cluster, built up step by step.",
-  facts: ["17 steps", "Cluster lab with kubectl", "For backend engineers"],
+  facts: ["20 steps", "Cluster lab with kubectl", "For backend engineers"],
   parts: [
     {
       title: "Desired vs actual",
@@ -60,6 +60,48 @@ export const content: TopicContent = {
                 <Term def="A loop that watches one kind of object, compares desired with actual, and makes one change to close the gap. Then it repeats.">controllers</Term>{" "}
                 compare the two, forever, and act whenever they differ. You never say “start a pod”; you say “there should be 3” and the
                 controllers make it so.
+              </p>
+            </>
+          ),
+        },
+        {
+          label: "The core idea",
+          title: "What kubectl apply sets off",
+          state: { script: [{ at: 1, op: { op: "scale", deployment: web, replicas: 4 } }] },
+          body: (
+            <>
+              <p>
+                We ask for 4 replicas instead of 3. A favourite opening question is “what happens next?”, and the answer is a chain in
+                which every component only talks to the API server:
+              </p>
+              <ol>
+                <li>
+                  <strong>API server</strong>: authenticates you, checks you’re allowed (RBAC), runs admission (defaults and policies),
+                  validates, and writes the new Deployment to{" "}
+                  <Term def="The cluster’s key-value store. Only the API server reads and writes it.">etcd</Term>. kubectl returns here:
+                  nothing has started yet.
+                </li>
+                <li>
+                  <strong>Deployment and ReplicaSet controllers</strong> notice the change (they <em>watch</em> the API server). The
+                  ReplicaSet wants 4 pods, sees 3 and creates one Pod object, with no node yet: Pending.
+                </li>
+                <li>
+                  <strong>Scheduler</strong>: picks a node that fits the pod’s requests (and any affinity or taints) and records it on
+                  the pod.
+                </li>
+                <li>
+                  <strong>kubelet</strong> on that node: pulls the image through the container runtime, starts the container and runs its
+                  probes.
+                </li>
+                <li>
+                  <strong>Ready</strong>: once the readiness probe passes, the pod’s IP is added to the Service’s endpoints, and{" "}
+                  <Term def="Runs on every node and turns each Service into routing rules (iptables, IPVS or eBPF) that spread traffic over its endpoints.">kube-proxy</Term>{" "}
+                  on every node starts sending it traffic.
+                </li>
+              </ol>
+              <p>
+                No component calls another directly; each watches for changes and fixes its part. That’s why the cluster heals itself, and
+                why a dead controller only delays things until it’s back.
               </p>
             </>
           ),
@@ -219,9 +261,9 @@ export const content: TopicContent = {
             why: (
               <>
                 Without a{" "}
-                <Term def="A check (for example, an HTTP request to /healthz) that must pass before a pod gets traffic.">readiness probe</Term>,
+                <Term def="A check (for example, an HTTP request to /ready) that must pass before a pod gets traffic.">readiness probe</Term>,
                 Kubernetes marks a pod Ready the moment its container starts. The Service sends it a share of traffic before it can serve,
-                and those requests fail: the success rate drops to about 80% during the rollout. With the probe on, traffic waits until the
+                and those requests fail: the success rate drops to about 75% during the rollout. With the probe on, traffic waits until the
                 app says it’s ready.
               </>
             ),
@@ -237,11 +279,132 @@ export const content: TopicContent = {
                 returns 200 only once the app has warmed up (caches loaded, connections open). The rolling update then waits for each new
                 pod, and the Service only sends it traffic once it passes.
               </p>
+              <p>Readiness is one of three probes. The next step covers the other two, and how they go wrong.</p>
+            </>
+          ),
+        },
+        {
+          label: "Probes",
+          title: "Three probes, three questions",
+          state: { setup: [{ op: "setLiveness", deployment: web, on: true }] },
+          body: (
+            <>
+              <p>Each probe asks the container one question, and a failed answer has a different consequence:</p>
+              <ul>
+                <li>
+                  <strong>Readiness</strong>: “can you take traffic right now?” No → the pod leaves the Service’s endpoints. It keeps
+                  running.
+                </li>
+                <li>
+                  <strong>Liveness</strong>: “are you stuck?” No, several times in a row → the kubelet restarts the container. It’s for
+                  hangs that never fix themselves: a deadlock, an exhausted thread pool.
+                </li>
+                <li>
+                  <strong>Startup</strong>: “have you finished starting?” Until it passes, liveness and readiness are off. No for too long
+                  → restart.
+                </li>
+              </ul>
+              <p>web now has a liveness probe that starts checking 4 seconds after the container starts.</p>
+            </>
+          ),
+          predict: {
+            question:
+              "web 1.3 needs about 9 seconds to start (a bigger cache to warm up). You roll it out with that liveness probe. What happens?",
+            options: [
+              "Pods start a bit slower, and the rollout finishes",
+              "Each new pod is killed mid-start and restarted, so the rollout never finishes",
+              "Readiness fails, so the new pods are kept out of traffic until they start",
+              "Kubernetes waits, because liveness only starts once the pod is Ready",
+            ],
+            answer: 1,
+            whyTitle: "Liveness doesn’t wait for the app.",
+            why: (
+              <>
+                At 4 seconds the app can’t answer yet, so liveness fails and the kubelet restarts the container, which starts from zero and
+                is killed again. Restarts climb, the pod lands in <code>CrashLoopBackOff</code>, and the rollout stalls. Users are fine only
+                because <code>maxUnavailable: 0</code> keeps the old pods serving. The events say{" "}
+                <code>Liveness probe failed … will be restarted</code>, not an app error.
+              </>
+            ),
+            reveal: {
+              setup: [{ op: "setLiveness", deployment: web, on: true }],
+              script: [{ at: 1, op: { op: "setImage", deployment: web, image: "web:1.3-slow" } }],
+            },
+          },
+          fix: (
+            <>
               <p>
-                Keep the other two probes for different jobs. A <strong>liveness</strong> probe restarts a container that has hung; keep it
-                simple and never check the database in it, or a database blip restarts every pod. A <strong>startup</strong> probe gives a
-                slow-starting app time before liveness checks begin.
+                <strong>Add a startup probe</strong> on the same endpoint, with <code>failureThreshold × periodSeconds</code> above the
+                slowest start you expect (for example 30 × 10 s for a large Spring app). Liveness only begins once it passes, so it can stay
+                quick to catch a real hang. (A long <code>initialDelaySeconds</code> on liveness also works, but delays every check.)
               </p>
+              <ul>
+                <li>
+                  Keep liveness <strong>local and cheap</strong>: never check the database or other services in it, or one slow dependency
+                  restarts every pod at once.
+                </li>
+                <li>
+                  In Spring Boot, use the Actuator probe groups: liveness on <code>/actuator/health/liveness</code>, readiness on{" "}
+                  <code>/actuator/health/readiness</code>.
+                </li>
+                <li>
+                  Practise it in the <Link href="/kubernetes/lab#c=slow-start">Cluster Lab’s slow-starter challenge</Link>.
+                </li>
+              </ul>
+            </>
+          ),
+        },
+        {
+          label: "Rollouts",
+          title: "The last seconds of a pod",
+          state: {
+            setup: [{ op: "setPreStop", deployment: web, seconds: 0 }],
+            settle: 20,
+            script: [{ at: 1, op: { op: "setImage", deployment: web, image: "web:1.1" } }],
+          },
+          body: (
+            <>
+              <p>
+                The same rollout as before, readiness probe and all, with one difference: these pods have no{" "}
+                <Term def="A command the kubelet runs inside the container before sending SIGTERM. Often just a short sleep.">preStop hook</Term>.
+                Each time an old pod stops, the success rate dips, to about 93% here.
+              </p>
+              <p>When a pod is deleted, two things start at the same moment:</p>
+              <ul>
+                <li>The kubelet sends the app SIGTERM. The app stops accepting new requests and shuts down.</li>
+                <li>
+                  The pod is removed from the Service’s endpoints, and that change has to reach kube-proxy on every node and any load
+                  balancer in front. That takes a moment: 1 to a few seconds.
+                </li>
+              </ul>
+              <p>
+                In between, traffic still arrives at a pod that has stopped listening, and those requests fail. It happens on every
+                rollout, scale-down and drain. A readiness probe can’t help: it governs pods arriving, not leaving.
+              </p>
+            </>
+          ),
+          fix: (
+            <>
+              <p>
+                <strong>Delay SIGTERM, then shut down gracefully:</strong>
+              </p>
+              <ul>
+                <li>
+                  Add a <code>preStop</code> hook that sleeps a little longer than the endpoint change takes, typically{" "}
+                  <code>sleep 5</code>–<code>10</code>. The pod keeps serving while traffic drains away.
+                </li>
+                <li>
+                  Make the app finish in-flight requests on SIGTERM. In Spring Boot that’s <code>server.shutdown=graceful</code> (on by
+                  default since 3.4), with <code>spring.lifecycle.timeout-per-shutdown-phase</code> as its limit.
+                </li>
+                <li>
+                  Keep <code>terminationGracePeriodSeconds</code> (default 30) longer than preStop plus that drain. When it runs out, the
+                  container gets SIGKILL mid-request.
+                </li>
+                <li>
+                  Practise it in the <Link href="/kubernetes/lab#c=graceful-shutdown">Cluster Lab’s graceful-shutdown challenge</Link>.
+                </li>
+              </ul>
             </>
           ),
         },
@@ -390,8 +553,8 @@ export const content: TopicContent = {
               </p>
               <p>
                 The pod restarts, leaks again and is killed again, in a loop. Unlike the crashing release earlier, these pods{" "}
-                <em>pass</em> their readiness probe for their first few seconds. The first kill comes at about 16 seconds, but the pod
-                restarts and passes its probe again, so the rollout counts it as healthy and carries on. By about 22 seconds all three old
+                <em>pass</em> their readiness probe for their first few seconds. The first kill comes at about 14 seconds, but the pod
+                restarts and passes its probe again, so the rollout counts it as healthy and carries on. By about 25 seconds all three old
                 pods are gone and no good version is left: Ready swings between 0 and 3, restarts climb, and a large share of requests
                 fail.
               </p>
@@ -556,7 +719,18 @@ export const content: TopicContent = {
   lab: {
     blurb:
       "A live cluster you can change: add nodes, deployments and services, roll out good and bad versions, kill pods and nodes, autoscale, and run kubectl against it.",
-    items: ["Zero-downtime rollout", "Survive a node failure", "Recover from a bad rollout", "Fit the pending workload", "Handle a 4× traffic spike", "Drain a node safely"],
+    items: [
+      "Zero-downtime rollout",
+      "Survive a node failure",
+      "Recover from a bad rollout",
+      "Fit the pending workload",
+      "Handle a 4× traffic spike",
+      "Drain a node safely",
+      "Pods Running, Service failing",
+      "Stop the OOMKills",
+      "Scale down without dropping requests",
+      "A slow starter in a restart loop",
+    ],
   },
   reference,
   quiz,
