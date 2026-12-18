@@ -12,6 +12,8 @@ import { K8sScene } from "@/engines/k8s/scene";
 import { RagScene } from "@/engines/rag/scene";
 import { AgentsScene, formatAgentOutcome } from "@/engines/agents/scene";
 import { PaymentsScene } from "@/engines/payments/scene";
+import { LiveScene, pctLabel } from "@/engines/micro/live-scene";
+import { SagaScene } from "@/engines/micro/saga-scene";
 import type { SceneId, SceneState } from "@/topics/types";
 
 export type AnyEngine = Engine<SceneState>;
@@ -125,6 +127,37 @@ export const SCENES: Record<SceneId, SceneDef> = {
         { label: "card charges", value: String(m.charges), tone: m.charges > 1 ? "bad" : undefined },
         { label: "outcome", value: m.stepIndex >= m.totalSteps ? outcome : "…", tone: m.stepIndex >= m.totalSteps && m.incidents ? "bad" : undefined },
         { label: "incidents", value: m.stepIndex >= m.totalSteps ? String(m.incidents) : "…", tone: m.stepIndex >= m.totalSteps && m.incidents ? "bad" : undefined },
+      ];
+    },
+  },
+  "micro-live": {
+    create: (o) => new LiveScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as LiveScene).metrics();
+      if (m.table)
+        return [
+          { label: "apps to deploy", value: m.layout === "monolith" ? "1" : "6" },
+          { label: "databases", value: m.dbs === "shared" ? "1" : "6" },
+        ];
+      return [
+        { label: "checkouts ok", value: pctLabel(m.checkoutOk), tone: m.checkoutOk < 0.9 ? "bad" : undefined },
+        { label: "history ok", value: pctLabel(m.viewsOk), tone: m.viewsOk < 0.9 ? "bad" : undefined },
+        { label: "threads", value: `${m.threads}/30`, tone: m.threads >= 30 ? "bad" : undefined },
+        { label: "waiting", value: String(m.waiting), tone: m.waiting ? "bad" : undefined },
+      ];
+    },
+  },
+  "micro-saga": {
+    create: (o) => new SagaScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as SagaScene).metrics();
+      const done = m.stepIndex >= m.totalSteps;
+      return [
+        { label: "step", value: `${m.stepIndex}/${m.totalSteps}` },
+        { label: "order", value: done ? m.status : "…", tone: done && m.incident ? "bad" : undefined },
+        { label: "charged", value: done ? `${m.charges}×` : "…" },
+        { label: "refunded", value: done ? `${m.refunds}×` : "…" },
+        { label: "parcels", value: done ? String(m.shipments) : "…" },
       ];
     },
   },

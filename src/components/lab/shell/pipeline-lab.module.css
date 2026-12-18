@@ -586,6 +586,16 @@
   flex: none;
 }
 
+@media (max-width: 600px) {
+  .diag {
+    flex-wrap: wrap;
+  }
+
+  .diagMain {
+    flex: 1 0 100%;
+  }
+}
+
 /* the pipeline: compact stage cards */
 .pipe {
   margin-bottom: 14px;

@@ -99,6 +99,19 @@ export const TOPICS: readonly TopicMeta[] = [
     diagrams: 1,
   },
   {
+    slug: "microservices",
+    title: "How microservices work together",
+    short: "Microservices",
+    area: "System design",
+    summary:
+      "Timeouts, retries, circuit breakers, bulkheads, sagas, the outbox and safe event changes, with Spring Boot: how to keep many services working when one of them isn’t.",
+    model:
+      "Splitting an app turns function calls into network calls and one transaction into several. So every call needs a limit (timeout, few retries, breaker, bulkhead), and every change that spans services needs a way to finish or undo itself (saga, outbox, idempotent steps).",
+    minutes: 30,
+    labName: "Services Lab",
+    diagrams: 2,
+  },
+  {
     slug: "agents",
     title: "How AI agents use tools safely",
     short: "AI agents",

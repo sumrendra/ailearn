@@ -1,5 +1,5 @@
 /* Overview */
-.hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 48px; align-items: start; padding: 56px 0 0; }
+.hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 48px; align-items: start; padding-top: 56px; }
 .promise { font-size: 20px; line-height: 1.5; color: var(--ink-2); margin: 0 0 20px; max-width: 600px; }
 .facts { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 14px; color: var(--muted); margin-bottom: 24px; }
 .model { border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius); padding: 22px 24px; }
@@ -21,7 +21,7 @@
 .partTitle { margin: 6px 0 4px; font: 500 13px var(--mono); color: var(--muted); }
 
 /* Reference */
-.ref { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 48px; padding: 40px 0 64px; }
+.ref { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 48px; padding-block: 40px 64px; }
 .toc { position: sticky; top: calc(var(--top) + 24px); align-self: start; font-size: 14.5px; }
 .toc .eyebrow, .toc > div:first-child { margin-bottom: 10px; }
 .toc a { display: block; color: var(--muted); text-decoration: none; padding: 6px 0 6px 12px; border-left: 2px solid var(--line); }
@@ -32,7 +32,7 @@
 .pn a { text-decoration: none; }
 
 /* Quiz */
-.quiz { padding: 40px 0 64px; }
+.quiz { padding-block: 40px 64px; }
 
 @media (max-width: 1100px) {
   .map { grid-template-columns: 1fr 1fr; }
@@ -42,7 +42,7 @@
   .map { grid-template-columns: 1fr; }
   .explainCard { grid-column: auto; }
   .parts { grid-template-columns: 1fr; }
-  .ref { grid-template-columns: 1fr; gap: 12px; }
+  .ref { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .toc { position: static; display: flex; flex-wrap: wrap; gap: 4px; }
   .toc > div:first-child { width: 100%; }
   .toc a { border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; }

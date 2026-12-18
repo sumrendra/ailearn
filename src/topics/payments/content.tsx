@@ -212,7 +212,8 @@ export const content: TopicContent = {
                 A{" "}
                 <Term def="A sequence of local transactions where each step has a compensating action that undoes it if a later step fails.">saga</Term>{" "}
                 gives each step an undo: release the stock, refund the charge. Compensations are network calls too, so they need their own
-                idempotency keys. An orchestrator that runs the steps is easier to follow than services reacting to each other’s events.
+                idempotency keys. An orchestrator that runs the steps is easier to follow than services reacting to each other’s events. Crashes, failed refunds and
+                cancels in the middle of a saga are in <Link href="/microservices/explain#12">Microservices</Link>.
               </p>
             </>
           ),

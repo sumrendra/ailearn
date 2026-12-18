@@ -31,6 +31,7 @@
 .prose details[open] summary { margin-bottom: 6px; }
 .prose details p { margin: 6px 0; }
 @media (max-width: 720px) {
+  .prose table { display: block; overflow-x: auto; }
   .prose dl { grid-template-columns: 1fr; }
   .prose dd { border-top: 0; padding-top: 0; }
 }

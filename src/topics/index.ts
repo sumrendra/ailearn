@@ -8,6 +8,7 @@ const LOADERS: Record<string, () => Promise<{ content: TopicContent }>> = {
   kubernetes: () => import("./kubernetes/content"),
   rag: () => import("./rag/content"),
   payments: () => import("./payments/content"),
+  microservices: () => import("./microservices/content"),
   agents: () => import("./agents/content"),
 };
 

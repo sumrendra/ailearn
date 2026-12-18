@@ -1,4 +1,4 @@
-.player { height: calc(100vh - var(--top)); display: grid; grid-template-rows: auto minmax(0, 1fr); position: relative; }
+.player { height: calc(100vh - var(--top)); display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); position: relative; }
 .timelineBar { display: flex; align-items: center; gap: 16px; padding: 10px 24px; border-bottom: 1px solid var(--line); }
 .timeline { display: flex; gap: 22px; flex: 1; min-width: 0; overflow-x: auto; }
 .tlPart { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -40,7 +40,8 @@
 @media (max-width: 920px) {
   .player { height: auto; min-height: calc(100vh - var(--top)); }
   .timelineBar { padding: 8px 14px; }
-  .body { grid-template-columns: 1fr; padding: 10px 12px 80px; gap: 12px; }
+  .tlPart { flex: none; }
+  .body { grid-template-columns: minmax(0, 1fr); padding: 10px 12px 80px; gap: 12px; }
   .scenePane { order: -1; position: sticky; top: var(--top); z-index: 5; background: var(--bg); padding-bottom: 6px; }
   .scenePane svg { max-height: none; }
   .stepNav { position: fixed; left: 0; right: 0; bottom: 0; background: var(--surface); z-index: 10; }

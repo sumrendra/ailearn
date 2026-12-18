@@ -407,6 +407,10 @@ export const content: TopicContent = {
                   <strong>Break each component</strong>{" "}in your head: what happens in the seconds before anything notices?
                 </li>
                 <li>
+                  <strong>Does one action change data in several services?</strong>{" "}Then it needs a saga and an outbox: see{" "}
+                  <Link href="/microservices/explain#11">Microservices</Link>.
+                </li>
+                <li>
                   <strong>Check the cost</strong>{" "}and remove what the numbers don&apos;t need.
                 </li>
               </ol>
