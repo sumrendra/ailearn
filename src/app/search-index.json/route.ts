@@ -1,4 +1,5 @@
 import { isValidElement, type ReactNode } from "react";
+import { kids, textOf } from "@/lib/jsx-text";
 import type { SearchEntry } from "@/lib/search";
 import { getContent } from "@/topics";
 import { LAB_CHALLENGES } from "@/topics/challenges";
@@ -6,14 +7,6 @@ import { TOPICS } from "@/topics/registry";
 
 /** Built once with the site: everything the search box can find. */
 export const dynamic = "force-static";
-
-const kids = (n: ReactNode): ReactNode => (isValidElement<{ children?: ReactNode }>(n) ? n.props.children : null);
-
-function textOf(n: ReactNode): string {
-  if (typeof n === "string" || typeof n === "number") return String(n);
-  if (Array.isArray(n)) return n.map(textOf).join("");
-  return isValidElement(n) ? textOf(kids(n)) : "";
-}
 
 const clip = (s: string) => {
   const t = s.replace(/\s+/g, " ").trim();

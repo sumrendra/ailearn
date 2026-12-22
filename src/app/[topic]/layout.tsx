@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import { Header } from "@/components/site/Header";
-import { TopicTabs } from "@/components/topic/TopicTabs";
 import { TOPICS, getTopic } from "@/topics/registry";
 
 export const dynamicParams = false;
@@ -14,9 +13,9 @@ export default async function TopicLayout({ children, params }: LayoutProps<"/[t
   const meta = getTopic(topic);
   if (!meta) notFound();
   return (
-    <>
-      <Header crumb={<>/ <b style={{ color: "var(--ink)", fontWeight: 500 }}>{meta.title}</b></>} nav={<TopicTabs slug={meta.slug} labName={meta.labName} />} />
+    <div className="topicPage">
+      <Header topic={meta} />
       {children}
-    </>
+    </div>
   );
 }

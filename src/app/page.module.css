@@ -1,18 +1,26 @@
-.hero { padding: 84px 0 48px; max-width: 760px; }
-.promise { font-size: 20px; line-height: 1.5; color: var(--ink-2); margin: 0; max-width: 620px; }
-.topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 20px; padding-bottom: 80px; }
-.topic {
-  display: block; text-decoration: none; color: var(--ink);
-  border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow: hidden;
-  transition: border-color 0.2s, transform 0.2s;
+.page { max-width: 1080px; width: 100%; margin: 0 auto; padding: 0 24px 24px; }
+.hero { padding: 52px 0 28px; }
+.hero h1 { font-size: clamp(32px, 4.4vw, 48px); margin: 0 0 12px; }
+.hero p { font-size: 18px; line-height: 1.5; color: var(--ink-2); margin: 0; max-width: 620px; }
+
+.group { margin: 40px 0; }
+.group h2 { font-size: 22px; margin: 0 0 6px; }
+.group ul { list-style: none; margin: 0; padding: 0; }
+.course {
+  display: grid; grid-template-columns: 148px minmax(0, 1fr) 190px; gap: 24px; align-items: center;
+  padding: 14px 10px; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none;
 }
-.topic:hover { border-color: var(--accent); transform: translateY(-2px); }
-.art { background: var(--sunken); border-bottom: 1px solid var(--line); }
-.art svg { display: block; width: 100%; height: auto; }
-.body { padding: 20px 22px 22px; }
-.body h2 { font-size: 26px; margin: 6px 0; }
-.body p { color: var(--ink-2); margin: 0 0 12px; font-size: 16px; }
-@media (max-width: 560px) {
-  .hero { padding: 48px 0 32px; }
-  .topics { grid-template-columns: 1fr; }
+.course:hover { background: var(--sunken); }
+.art { display: block; width: 100%; height: auto; border-radius: 8px; background: var(--sunken); }
+.text b { display: block; font: 600 19px/1.3 var(--serif); margin-bottom: 3px; }
+.text > span { font-size: 14.5px; line-height: 1.5; color: var(--ink-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.meta { display: grid; gap: 8px; font-size: 12.5px; color: var(--muted); }
+
+@media (max-width: 760px) {
+  .page { padding: 0 16px 16px; }
+  .hero { padding: 32px 0 22px; }
+  .hero p { font-size: 16.5px; }
+  .group { margin: 32px 0; }
+  .course { grid-template-columns: 1fr; gap: 6px; padding: 14px 4px; }
+  .art { display: none; }
 }

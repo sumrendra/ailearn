@@ -1,6 +1,6 @@
 # AILearn: codebase reference
 
-> Read before structural changes. Last reviewed 2026-12-22.
+> Read before structural changes. Last reviewed 2026-12-23.
 
 ## What it is
 
@@ -13,12 +13,17 @@ Next 16 differs from older versions: check `node_modules/next/dist/docs/` before
 ```
 src/
   app/
-    page.tsx                  Home: one card per topic
+    page.tsx                  Home: continue card, then the courses by group
+    labs/                     Every lab challenge, by kind of problem or by course
+    interview-prep/           Every interview drill question (/interview is taken by an old redirect)
     [topic]/                  Overview, explain/, lab/, reference/[section]/, quiz/ (all static)
     search-index.json/        Built with the site: everything the search box can find
     (auth)/, api/auth/        Login and sign-up, used by TCF Canada only
   topics/
-    registry.ts               The list of topics. Home, routes, sitemap and search read it
+    registry.ts               The list of topics, and GROUPS: the menu, in study order
+    catalog.ts                Groups with step and challenge counts, for the menu and home (server only)
+    kinds.ts                  Every challenge by kind of problem, for the Labs page
+    drills.tsx                Reads the interview drills as questions and answers (server only)
     types.ts                  Shape of a topic's content
     <slug>/content.tsx        Steps, lab blurb, quiz; reference.tsx and interview.tsx beside it
     challenges.ts             Every lab's challenges, by topic (server only)
@@ -31,12 +36,17 @@ src/
     lab/case/                 The lab's front page and challenge screens (below)
     lab/shell/                What the free play boards share (below)
     content/                  Prose, Callout, Term, Drill, phone tables
-    site/                     Header, search, theme, footer
+    site/                     Header, Courses menu, search, theme, footer
+    browse/                   The Labs and Interview pages: picker, random problem or question
     topic/                    Tabs, reference layout, progress
   lib/
     progress.ts               Step reached and challenges won, in localStorage
     search.ts                 Matching and ranking
 ```
+
+## Header
+
+The first row is the same everywhere: Courses, Labs, Interview, search, theme. It never grows; a new course appears in the Courses menu. On topic pages a second row has the course's name (which opens the same menu) and its tabs; it stays in view while the first row scrolls away. `--top` is the header's full height (for full-height screens), `--stick` the part that stays (for sticky elements). Reasons: `docs/COURSES-AND-MENU.md`.
 
 ## Labs
 
@@ -58,8 +68,8 @@ The LLM Playground is a simpler page without `LabFrame`, but uses the same chall
 
 ## Adding things
 
-- **Topic**: an entry in `registry.ts`, a folder in `topics/`, a loader in `topics/index.ts`, a lab in `[topic]/lab/page.tsx`, its challenges in `topics/challenges.ts`, and home art in `components/home/topic-art.ts`.
-- **Challenge**: in the engine, with a test that it can be won and isn't won from the start. Keep ids stable: links and saved progress use them.
+- **Topic**: an entry in `registry.ts` and its slug in `GROUPS`, a folder in `topics/`, a loader in `topics/index.ts`, a lab in `[topic]/lab/page.tsx`, its challenges in `topics/challenges.ts`, and home art in `components/home/topic-art.ts`.
+- **Challenge**: in the engine and in one kind in `topics/kinds.ts`, with a test that it can be won and isn't won from the start. Keep ids stable: links and saved progress use them.
 - **Reference page**: a `RefSection`. Headings and glossary terms become searchable by themselves.
 
 ## Checks

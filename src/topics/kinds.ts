@@ -1,0 +1,111 @@
+/**
+ * Every lab challenge by the kind of problem it is, across topics, for the Labs page.
+ * A new challenge must be added to exactly one kind (kinds.test.ts checks this).
+ */
+export interface Kind {
+  id: string;
+  title: string;
+  note: string;
+  /** topic: its challenge ids */
+  items: Readonly<Record<string, readonly string[]>>;
+}
+
+export const KINDS: readonly Kind[] = [
+  {
+    id: "traffic",
+    title: "Too much traffic",
+    note: "It works until more people come. Find what runs out first.",
+    items: {
+      "system-design": ["ten-x", "images", "write-heavy", "add-shard", "morning-rush", "noisy"],
+      kafka: ["blackfriday", "idle", "hotkey"],
+      kubernetes: ["spike", "fit-it"],
+    },
+  },
+  {
+    id: "slow",
+    title: "Slow or stuck",
+    note: "Nothing has crashed, but everyone is waiting. Find out for what.",
+    items: {
+      "spring-boot": ["n-plus-one", "payment-in-tx", "pool-lock", "bigger-pool", "waiting-threads", "pinned"],
+      "system-design": ["no-wait", "one-slow"],
+      microservices: ["cascade", "bulkhead", "storm", "declines", "which-service"],
+      payments: ["storm"],
+    },
+  },
+  {
+    id: "failure",
+    title: "Something dies",
+    note: "A server, a broker, a zone or another service goes down. Keep working.",
+    items: {
+      "system-design": ["lose-one", "db-failover", "no-spof", "lose-zone"],
+      microservices: ["email-down"],
+      kafka: ["lose", "failsafe", "twodown"],
+      kubernetes: ["node-failure"],
+      agents: ["flaky"],
+    },
+  },
+  {
+    id: "messages",
+    title: "Lost or done twice",
+    note: "A call or a message got lost, or arrived twice.",
+    items: {
+      payments: ["double-click", "timeout", "webhook-dup", "outbox", "consumers", "stuck"],
+      microservices: ["half-way", "twice"],
+      kafka: ["replay"],
+      agents: ["double-refund"],
+    },
+  },
+  {
+    id: "data",
+    title: "Wrong or half-saved data",
+    note: "Two things happened at once, or only half of the work was done.",
+    items: {
+      "spring-boot": ["checked", "self-call", "oversold", "deadlock"],
+      "system-design": ["missing-comment"],
+      payments: ["overdraft", "saga", "out-of-order", "cents"],
+      microservices: ["no-parcel", "refund-failed", "cancelled"],
+    },
+  },
+  {
+    id: "releases",
+    title: "Releases, restarts and memory",
+    note: "It broke when a new version went out, or it keeps restarting.",
+    items: {
+      kubernetes: ["zero-downtime", "bad-deploy", "graceful-shutdown", "drain-safely", "slow-start", "no-endpoints", "oom-kills"],
+      microservices: ["renamed"],
+      "spring-boot": ["leak", "small-heap", "oom-killed"],
+    },
+  },
+  {
+    id: "ai-answers",
+    title: "AI gets it wrong",
+    note: "The answer is made up, out of date or too expensive.",
+    items: {
+      "llm-internals": ["greedy", "confident", "tail", "nucleus", "surprise"],
+      rag: ["exact-ids", "boundaries", "ranked-low", "lost-middle", "abstain", "versions", "multihop", "aggregate", "cache", "freshness"],
+      agents: ["loop", "tool-choice", "bad-args", "big-output", "router"],
+    },
+  },
+  {
+    id: "security",
+    title: "Security and permissions",
+    note: "Someone sees, sends or deletes what they shouldn’t.",
+    items: {
+      rag: ["acl", "injection"],
+      agents: ["injection", "egress", "drop-table", "insist"],
+    },
+  },
+  {
+    id: "design",
+    title: "Design the whole thing",
+    note: "Everything at once. Do these last, or as a mock interview.",
+    items: {
+      "system-design": ["url-shortener", "news-feed", "notifications"],
+      "spring-boot": ["ship-it"],
+      microservices: ["ship-it"],
+      payments: ["ship-it"],
+      rag: ["ship-it"],
+      agents: ["ship-it"],
+    },
+  },
+];

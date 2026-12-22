@@ -1,15 +1,16 @@
-.tabs { display: flex; gap: 2px; height: var(--top); }
+.tabs { display: flex; gap: 2px; height: 100%; }
 .tabs a {
-  display: flex; align-items: center; padding: 0 12px !important; color: var(--muted); text-decoration: none;
-  border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; border-radius: 0 !important; background: none !important;
+  display: flex; align-items: center; padding: 0 12px; color: var(--muted); text-decoration: none;
+  border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap;
 }
 .tabs a:hover { color: var(--ink); }
 .tabs a.on { color: var(--ink); border-bottom-color: var(--accent); }
-@media (max-width: 920px) { .tabs a { padding: 0 7px !important; font-size: 13px; } }
 .short { display: none; }
-@media (max-width: 480px) {
+@media (max-width: 560px) {
+  .tabs { margin-left: auto; gap: 0; }
+  .tabs a { padding: 0 7px; font-size: 13.5px; }
+  /* the course's name opens the list, which links to its overview; "Cluster Lab" becomes "Lab" */
   .tabs a:first-child { display: none; }
-  /* "Cluster Lab" becomes "Lab" so all four tabs fit */
   .long { display: none; }
   .short { display: inline; }
 }

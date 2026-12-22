@@ -11,6 +11,8 @@ export interface TopicProgress {
   step?: number;
   /** Ids of the lab challenges won. */
   wins?: string[];
+  /** When it last changed (ms), so the home page can offer the latest one. */
+  at?: number;
 }
 type Progress = Record<string, TopicProgress>;
 
@@ -29,10 +31,11 @@ export function parseProgress(raw: string | null): Progress {
     const out: Progress = {};
     for (const [slug, v] of Object.entries(data)) {
       if (typeof v !== "object" || v === null) continue;
-      const { step, wins } = v as { step?: unknown; wins?: unknown };
+      const { step, wins, at } = v as { step?: unknown; wins?: unknown; at?: unknown };
       const t: TopicProgress = {};
       if (typeof step === "number" && Number.isInteger(step) && step >= 1) t.step = step;
       if (Array.isArray(wins)) t.wins = wins.filter((w): w is string => typeof w === "string");
+      if (typeof at === "number" && Number.isFinite(at)) t.at = at;
       out[slug] = t;
     }
     return out;
@@ -78,14 +81,14 @@ function subscribe(cb: () => void): () => void {
 export function saveStep(slug: string, step: number): void {
   const p = read();
   if (p[slug]?.step === step) return;
-  write({ ...p, [slug]: { ...p[slug], step } });
+  write({ ...p, [slug]: { ...p[slug], step, at: Date.now() } });
 }
 
 export function saveWins(slug: string, ids: ReadonlyArray<string>): void {
   const p = read();
   const had = p[slug]?.wins ?? [];
   const fresh = ids.filter((id) => !had.includes(id));
-  if (fresh.length) write({ ...p, [slug]: { ...p[slug], wins: [...had, ...fresh] } });
+  if (fresh.length) write({ ...p, [slug]: { ...p[slug], wins: [...had, ...fresh], at: Date.now() } });
 }
 
 export function clearProgress(): void {

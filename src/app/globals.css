@@ -22,7 +22,11 @@
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
-  --top: 52px;
+  /* the header's two rows; --top is its full height, --stick the part that stays when you scroll */
+  --bar: 52px;
+  --row: 42px;
+  --top: var(--bar);
+  --stick: var(--bar);
   --radius: 14px;
   color-scheme: light;
 }
@@ -79,6 +83,8 @@ pre { font: 13.5px/1.6 var(--mono); background: var(--sunken); border: 1px solid
 pre code { background: none; border: 0; padding: 0; font-size: inherit; }
 
 /* ---------- shared utilities ---------- */
+/* around a topic page: the header has a second row, and only that row stays in view */
+.topicPage { display: contents; --top: calc(var(--bar) + var(--row)); --stick: var(--row); }
 .wrap { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
 .eyebrow { font: 500 12px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .lede { color: var(--ink-2); max-width: 660px; margin: 0 0 22px; }

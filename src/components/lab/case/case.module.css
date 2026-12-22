@@ -314,7 +314,7 @@
   padding: 24px 26px;
   min-width: 0;
   position: sticky;
-  top: calc(var(--top) + 20px);
+  top: calc(var(--stick) + 20px);
 }
 
 .map {

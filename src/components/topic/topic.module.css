@@ -22,7 +22,7 @@
 
 /* Reference */
 .ref { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 48px; padding-block: 40px 64px; }
-.toc { position: sticky; top: calc(var(--top) + 24px); align-self: start; font-size: 14.5px; }
+.toc { position: sticky; top: calc(var(--stick) + 24px); align-self: start; font-size: 14.5px; }
 .toc .eyebrow, .toc > div:first-child { margin-bottom: 10px; padding-left: 10px; }
 .toc a { display: block; color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 7px; }
 .toc a:hover { color: var(--ink); }

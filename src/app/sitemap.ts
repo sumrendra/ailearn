@@ -4,7 +4,11 @@ import { TOPICS } from "@/topics/registry";
 import { getContent } from "@/topics";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const entries: MetadataRoute.Sitemap = [{ url: SITE_URL, changeFrequency: "monthly", priority: 1 }];
+  const entries: MetadataRoute.Sitemap = [
+    { url: SITE_URL, changeFrequency: "monthly", priority: 1 },
+    { url: `${SITE_URL}/labs`, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${SITE_URL}/interview-prep`, changeFrequency: "monthly", priority: 0.8 },
+  ];
   for (const t of TOPICS) {
     const c = await getContent(t.slug);
     const base = `${SITE_URL}/${t.slug}`;

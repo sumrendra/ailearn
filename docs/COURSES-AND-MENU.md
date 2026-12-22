@@ -1,6 +1,6 @@
 # Courses and menu: review (2026-12-23)
 
-> Status: proposal, waiting for the owner's OK. Nothing here is built.
+> Status: the menu (section 2) is built, 2026-12-23. The courses (section 1) are a proposal; none is started.
 
 Written for the owner's target: senior, SDE-3 or staff backend roles (Java/Spring, Kafka, Kubernetes, fintech) with production GenAI.
 
@@ -50,11 +50,11 @@ Leave the other courses as they are. Low-level design is best practised in an ID
 
 - **Header, everywhere:** Courses, Labs, Interview, then search. It never grows.
 - **Courses** opens a panel with three groups, each course with its progress:
-  - *Java and databases*: Spring Boot (then Databases, Java concurrency, API security)
+  - *Java*: Spring Boot (becomes *Java and databases* when Databases, Java concurrency and API security arrive)
   - *Distributed systems*: System design, Microservices, Kafka, Payments, Kubernetes
   - *AI engineering*: LLM internals, RAG, AI agents (then LLM in production)
 - **Labs:** all challenges on one page, by course and by kind of problem, with what's solved.
-- **Interview:** all drills on one page, for the evening before.
+- **Interview:** all drills on one page (`/interview-prep`), for the evening before.
 - **Inside a course:** the course name becomes a switcher; the five tabs stay.
 - **Home:** "Continue where you stopped" first, then the three groups as short rows, in study order.
 - **Phone:** the same three links in the header; course tabs on a second row.

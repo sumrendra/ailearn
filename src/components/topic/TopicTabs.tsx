@@ -1,18 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import styles from "./TopicTabs.module.css";
 
-/** Overview · Explain · Lab · Reference · Quiz, shown in the site header on every topic page. */
+/** Overview · Explain · Lab · Reference · Quiz, shown in the header's second row on every topic page. */
 export function TopicTabs({ slug, labName }: { slug: string; labName: string }) {
   const path = usePathname();
-  const navRef = useRef<HTMLElement>(null);
-  // on a phone the tab list scrolls sideways: keep the current tab in view
-  useEffect(() => {
-    navRef.current?.querySelector("[aria-current=\"page\"]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [path]);
   const base = `/${slug}`;
   const tabs = [
     { href: base, label: "Overview", active: path === base },
@@ -22,7 +16,7 @@ export function TopicTabs({ slug, labName }: { slug: string; labName: string }) 
     { href: `${base}/quiz`, label: "Quiz", active: path.startsWith(`${base}/quiz`) },
   ];
   return (
-    <nav ref={navRef} className={styles.tabs} aria-label="Topic sections">
+    <nav className={styles.tabs} aria-label="Topic sections">
       {tabs.map((t) => (
         <Link key={t.href} href={t.href} aria-current={t.active ? "page" : undefined} className={t.active ? styles.on : undefined}>
           {"short" in t ? (
