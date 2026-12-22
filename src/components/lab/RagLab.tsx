@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { CATEGORY_LABEL, DOCS, QUESTIONS, type QuestionKind } from "@/engines/rag/corpus";
-import { RagLab as RagModel, type RagSnapshot, type StageId } from "@/engines/rag/lab";
+import { CHALLENGES, RagLab as RagModel, type RagSnapshot, type StageId } from "@/engines/rag/lab";
 import { diagnose, type Diagnosis } from "@/engines/rag/diagnose";
 import { DEFAULT_CONFIG, OPTIONS, chunkDoc, type RagConfig, type Trace, type Verdict } from "@/engines/rag/pipeline";
 import { EventLog, LabFrame, LabSidebar, SegControl } from "./shell/LabChrome";
 import { Field, Range, Toggle } from "./shell/Controls";
+import { ByHandCard } from "./shell/ByHand";
+import { useChallengeHash } from "./shell/labKeys";
 import { useLabMetrics, type AnchorMap, type LabEvent, type LabFlow, type LabModel, type LogEntry, type MetricsStore } from "./shell/store";
 import { useLabDriver } from "./shell/useLabDriver";
 import shell from "./shell/lab.module.css";
@@ -818,7 +820,14 @@ export function RagLab() {
     setError(null);
   }, []);
 
-
+  const startChallenge = (id: string) => {
+    lab()?.startChallenge(id);
+    setStage(null);
+    setFocusKey(null);
+    setError(null);
+    resetVisuals();
+  };
+  useChallengeHash(CHALLENGES, startChallenge);
   const actions: Actions = {
     set: (patch) => {
       setError(lab()?.configure(patch) ?? null);
@@ -852,7 +861,8 @@ export function RagLab() {
       onReset={() => {
         const l = lab();
         if (!l) return;
-        l.reset();
+        if (l.snapshot().challenge) l.restartChallenge();
+        else l.reset();
         resetVisuals();
         setStage(null);
         setFocusKey(null);
@@ -864,6 +874,18 @@ export function RagLab() {
       bottom={<BottomPanel store={metricsStore} logs={logs} onAsk={ask} />}
       sidebar={
         <LabSidebar
+          activeChallenge={
+            <ByHandCard
+              topic="rag"
+              store={metricsStore}
+              challenges={CHALLENGES}
+              onStart={startChallenge}
+              onStop={() => {
+                lab()?.stopChallenge();
+                sync();
+              }}
+            />
+          }
           inspector={
             <>
               {stage ? (

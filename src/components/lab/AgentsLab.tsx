@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { AgentsLab as AgentModel, type AgentSnapshot } from "@/engines/agents/lab";
+import { CHALLENGES, AgentsLab as AgentModel, type AgentSnapshot } from "@/engines/agents/lab";
 import { MODELS, TOOLS_ALL, TOOLS_SCOPED, type AgentConfig, type Diagnosis, type Faults, type IncidentType, type StageId, type Step, type TicketKind } from "@/engines/agents/sim";
 import { EventLog, LabFrame, LabSidebar, SegControl } from "./shell/LabChrome";
 import { Field, Range, Toggle } from "./shell/Controls";
 import { IncidentPicker } from "./shell/IncidentPicker";
+import { ByHandCard } from "./shell/ByHand";
+import { useChallengeHash } from "./shell/labKeys";
 import { useLabMetrics, type AnchorMap, type LabEvent, type LabFlow, type LabModel, type LogEntry, type MetricsStore } from "./shell/store";
 import { useLabDriver } from "./shell/useLabDriver";
 import shell from "./shell/lab.module.css";
@@ -690,6 +692,14 @@ export function AgentsLab() {
     setFocusKey(d.key ?? null);
     setError(null);
   }, []);
+  const startChallenge = (id: string) => {
+    lab()?.startChallenge(id);
+    setStage(null);
+    setFocusKey(null);
+    setError(null);
+    resetVisuals();
+  };
+  useChallengeHash(CHALLENGES, startChallenge);
   const actions: Actions = {
     set: (patch) => {
       setError(lab()?.configure(patch) ?? null);
@@ -711,7 +721,8 @@ export function AgentsLab() {
       onReset={() => {
         const l = lab();
         if (!l) return;
-        l.loadPreset("naive");
+        if (l.snapshot().challenge) l.restartChallenge();
+        else l.loadPreset("naive");
         resetVisuals();
         setStage(null);
         setFocusKey(null);
@@ -733,6 +744,18 @@ export function AgentsLab() {
       }
       sidebar={
         <LabSidebar
+          activeChallenge={
+            <ByHandCard
+              topic="agents"
+              store={metricsStore}
+              challenges={CHALLENGES}
+              onStart={startChallenge}
+              onStop={() => {
+                lab()?.stopChallenge();
+                sync();
+              }}
+            />
+          }
           inspector={
             <>
               {stage ? (

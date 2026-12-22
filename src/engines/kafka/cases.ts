@@ -207,7 +207,6 @@ const names = g.members.filter((m) => !m.assigned.length).map((m) => m.id.slice(
 export const kafkaCases: CaseTopic = playTopic<Settings>({
   noun: "order",
   plural: "orders",
-  board: "Do it by hand on the cluster",
   nodes: { producer: "Shop (producer)", topic: "Orders topic", group: "Fulfilment", analytics: "Analytics" },
   challenges: CHALLENGES.map((c) => ({ ...c, ...TEXT[c.id] })),
   specs: SPECS,

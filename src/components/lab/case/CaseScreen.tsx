@@ -86,12 +86,11 @@ export function CaseScreen({ topic, cases, id, index, nextId }: { topic: string;
                 Start over
               </button>
             ) : null}
-            {cases.board ? (
-              <a className={styles.link} href={`#free&do=${id}`}>
-                {cases.board}
-              </a>
-            ) : null}
           </div>
+          <a className={styles.byHand} href={`#free&do=${id}`}>
+            <b>Do it by hand →</b>
+            <span>Same problem in the full lab, with every setting yours to change.</span>
+          </a>
         </div>
       </div>
 

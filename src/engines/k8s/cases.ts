@@ -329,7 +329,6 @@ function play(id: string, o: Partial<Settings>): Played {
 export const k8sCases: CaseTopic = playTopic<Settings>({
   noun: "request",
   plural: "requests",
-  board: "Do it by hand on the cluster, with kubectl",
   nodes: { users: "Users", service: "Service", pods: "Pods", deploy: "Deployment", nodes: "Nodes", web: "web pods", api: "api pods" },
   challenges: CHALLENGES.map((c) => ({ ...c, ...TEXT[c.id] })),
   specs: SPECS,

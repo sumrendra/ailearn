@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { SpringLab as SpringModel, type SpringSnapshot } from "@/engines/spring/lab";
+import { CHALLENGES, SpringLab as SpringModel, type SpringSnapshot } from "@/engines/spring/lab";
 import { CONTAINER_MB, CORES, DB_CORES, KEY_STAGE, PAGE_SIZE, fmtMs, heapMb, type Counts, type Diagnosis, type Doing, type Faults, type IncidentType, type Kind, type Request, type SpringConfig, type StageId, type Who } from "@/engines/spring/sim";
 import { EventLog, LabFrame, LabSidebar, SegControl } from "./shell/LabChrome";
 import { Field, Range, Toggle } from "./shell/Controls";
 import { IncidentPicker } from "./shell/IncidentPicker";
+import { ByHandCard } from "./shell/ByHand";
+import { useChallengeHash } from "./shell/labKeys";
 import { useLabMetrics, type AnchorMap, type LabEvent, type LabFlow, type LabModel, type LogEntry, type MetricsStore } from "./shell/store";
 import { useLabDriver } from "./shell/useLabDriver";
 import shell from "./shell/lab.module.css";
@@ -730,6 +732,12 @@ export function SpringLab() {
   }, []);
   const select = useCallback((s: StageId) => open(s), [open]);
   const fix = useCallback((d: Diagnosis) => open(d.key ? KEY_STAGE[d.key] : d.stage, d.key ?? null), [open]);
+  const startChallenge = (id: string) => {
+    lab()?.startChallenge(id);
+    open(null);
+    resetVisuals();
+  };
+  useChallengeHash(CHALLENGES, startChallenge);
   const actions: Actions = {
     set: (patch) => {
       setError(lab()?.configure(patch) ?? null);
@@ -751,7 +759,8 @@ export function SpringLab() {
       onReset={() => {
         const l = lab();
         if (!l) return;
-        l.loadPreset("naive");
+        if (l.snapshot().challenge) l.restartChallenge();
+        else l.loadPreset("naive");
         resetVisuals();
         open(null);
       }}
@@ -772,6 +781,18 @@ export function SpringLab() {
       }
       sidebar={
         <LabSidebar
+          activeChallenge={
+            <ByHandCard
+              topic="spring-boot"
+              store={metricsStore}
+              challenges={CHALLENGES}
+              onStart={startChallenge}
+              onStop={() => {
+                lab()?.stopChallenge();
+                sync();
+              }}
+            />
+          }
           inspector={
             <>
               {stage ? (

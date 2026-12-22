@@ -84,8 +84,6 @@ export interface CaseTopic {
   moves: Readonly<Record<string, Move<object>>>;
   /** Stories are the lab's own log, second by second, not one item. */
   log?: true;
-  /** What the link to the same challenge on the full board says. */
-  board?: string;
   run: (id: string, applied: readonly string[]) => CaseState;
   /** What happened to one of them, step by step; or why nobody can tell. */
   story: (id: string, applied: readonly string[], who: number) => { title: string; steps: StoryStep[]; missing?: string };
@@ -255,7 +253,7 @@ export function brief(log: ReadonlyArray<StoryStep & { kind: string }>, max = 14
 }
 
 /** `play` starts the challenge, applies the settings, lets time pass and says how it went. */
-export function playTopic<C>(t: Pick<CaseTopic, "noun" | "plural" | "nodes" | "challenges" | "specs" | "board"> & {
+export function playTopic<C>(t: Pick<CaseTopic, "noun" | "plural" | "nodes" | "challenges" | "specs"> & {
   moves: Readonly<Record<string, Move<C>>>;
   play: (id: string, settings: Partial<C>) => Played;
 }): CaseTopic {

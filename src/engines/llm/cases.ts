@@ -144,7 +144,6 @@ function play(id: string, o: Partial<Settings>): Played {
 export const llmCases: CaseTopic = playTopic<Settings>({
   noun: "word",
   plural: "words",
-  board: "Turn the dials yourself",
   nodes: { prompt: "Prompt", model: "Model", sampler: "Sampler" },
   challenges: PLAYGROUND_CHALLENGES.map((c) => ({ id: c.id, title: c.title, win: c.win, hint: c.hint, ...TEXT[c.id] })),
   specs: SPECS,

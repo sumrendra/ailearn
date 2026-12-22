@@ -103,9 +103,31 @@
   font-weight: 700;
 }
 
-.free {
-  margin-top: 30px;
-  font-size: 14px;
+.byHand {
+  display: block;
+  margin-top: 14px;
+  padding: 13px 16px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface);
+  text-decoration: none;
+  transition: border-color 160ms;
+}
+
+.byHand:hover {
+  border-color: var(--accent);
+}
+
+.byHand b {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.byHand span {
+  font-size: 13.5px;
+  line-height: 1.5;
   color: var(--ink-2);
 }
 

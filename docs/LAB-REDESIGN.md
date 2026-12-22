@@ -4,9 +4,9 @@ The labs were right but too busy: the first screen had 12 to 45 controls and up 
 
 ## What a lab is now
 
-1. **Front page** (`/lab`): the lab's name, one sentence, one "Start here" card, the list of challenges, and a link to free play.
+1. **Front page** (`/lab`): the lab's name, one sentence, one "Start here" card, the list of challenges, and a link to the full lab.
 2. **Challenge** (`#c=<id>`): one question on its own screen. What is wrong, a small map with the trouble in red, and 3 to 5 changes to choose from, some right and some tempting. Each choice changes real settings and replays the real simulation. Hints come in two stages.
-3. **Free play** (`#free`): the full control room, for those who want every setting. Kafka, Kubernetes, System design and the LLM playground can also load a challenge there (`#free&do=<id>`), to solve it by hand.
+3. **Full lab** (`#free`): the full control room, with every setting. Every challenge in every lab also opens there with "Do it by hand" (`#free&do=<id>`). (Until 2026-12-23 five labs lacked this; the owner missed it.)
 
 First screen, live site before against front page after, at 1280 × 800:
 
@@ -26,7 +26,7 @@ First screen, live site before against front page after, at 1280 × 800:
 
 - Show the few things needed now and keep the rest one click away: [progressive disclosure, NN/g](https://www.nngroup.com/articles/progressive-disclosure/).
 - A simple opening screen, one obvious action, and limits that make every try informative: [implicit scaffolding, PhET](https://arxiv.org/pdf/1306.6544).
-- Beginners learn more from guided problems; experts are slowed down by the guidance, so free play stays: [expertise reversal](https://en.wikipedia.org/wiki/Expertise_reversal_effect).
+- Beginners learn more from guided problems; experts are slowed down by the guidance, so the full lab stays: [expertise reversal](https://en.wikipedia.org/wiki/Expertise_reversal_effect).
 
 ## Rules for a challenge
 

@@ -5,7 +5,7 @@ import { useWins } from "@/lib/progress";
 import { LabBack } from "../shell/LabChrome";
 import styles from "./case.module.css";
 
-/** Where you are in a lab, kept in the address: its front page, one challenge (#c=<id>) or free play (#free). */
+/** Where you are in a lab, kept in the address: its front page, one challenge (#c=<id>) or the full lab (#free). */
 function useHash(): string {
   return useSyncExternalStore(
     (cb) => {
@@ -26,13 +26,13 @@ export interface RoomChallenge {
 
 /**
  * A lab opens on a short list of real problems. Each opens as one question on its own screen; the full
- * control room is one click away as free play.
+ * control room is one click away as the full lab.
  */
 export function LabRoom({ topic, name, intro, freeText, challenges, challenge, free }: {
   topic: string;
   name: string;
   intro: string;
-  /** What free play offers, in one sentence. */
+  /** What the full lab offers, in one sentence. */
   freeText: string;
   challenges: ReadonlyArray<RoomChallenge>;
   challenge: (p: { id: string; index: number; nextId: string | null }) => ReactNode;
@@ -67,6 +67,10 @@ export function LabRoom({ topic, name, intro, freeText, challenges, challenge, f
         <p>{first.goal}</p>
         <span className={styles.go}>{done === 0 ? "Start" : "Continue"} →</span>
       </a>
+      <a className={styles.byHand} href="#free">
+        <b>Open the full lab →</b>
+        <span>No challenge, just {freeText}</span>
+      </a>
       <ol className={styles.list}>
         {challenges.map((c, i) => (
           <li key={c.id}>
@@ -84,9 +88,6 @@ export function LabRoom({ topic, name, intro, freeText, challenges, challenge, f
           </li>
         ))}
       </ol>
-      <p className={styles.free}>
-        <a href="#free">Free play</a>: {freeText}
-      </p>
     </div>
   );
 }

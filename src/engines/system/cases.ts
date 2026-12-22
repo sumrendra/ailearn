@@ -276,7 +276,6 @@ function play(id: string, o: Partial<Settings>): Played {
 export const systemCases: CaseTopic = playTopic<Settings>({
   noun: "request",
   plural: "requests",
-  board: "Build it by hand on the board",
   nodes: { users: "Users", cdn: "CDN", gateway: "API gateway", lb: "Load balancer", api: "Servers", cache: "Cache", db: "Database", queue: "Queue" },
   challenges: CHALLENGES.map((c) => ({ ...c, ...TEXT[c.id] })),
   specs: SPECS,
