@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { Kernel, Pool, Signal, wait, type Proc } from "./kernel.ts";
 import { CHALLENGES, SAFE, ServicesLab } from "./lab.ts";
-import { DEFAULT_CONFIG, DEFAULT_FAULTS, NO_FAULTS, THREADS, simulate, type Faults, type MicroConfig } from "./sim.ts";
+import { DEFAULT_CONFIG, DEFAULT_FAULTS, NO_FAULTS, THREADS, diagnose, simulate, type Faults, type MicroConfig } from "./sim.ts";
 
 const run = (c: Partial<MicroConfig>, f: Partial<Faults> = {}) => simulate({ ...DEFAULT_CONFIG, ...c }, { ...NO_FAULTS, ...f });
 const SYNC: Partial<MicroConfig> = { ...SAFE, saga: "none" };
@@ -127,11 +127,10 @@ describe("Services Lab challenges", () => {
       assert.equal(lab.snapshot().challenge?.won, false);
       assert.ok(lab.snapshot().incidents.length > 0);
       for (let i = 0; i < 20 && !lab.snapshot().challenge?.won; i++) {
-        const first = lab.snapshot().order.id;
         let d = lab.snapshot().diagnosis;
-        while (!d?.key) {
+        for (let tries = 0; !d?.key; tries++) {
           const n = lab.nextIncident();
-          assert.ok(n != null && n !== first, `${c.id}: no advice left`);
+          assert.ok(n != null && tries < 30, `${c.id}: no advice left`);
           lab.select(n);
           d = lab.snapshot().diagnosis;
         }
@@ -141,6 +140,26 @@ describe("Services Lab challenges", () => {
       assert.deepEqual(lab.snapshot().completed, [c.id]);
     });
   }
+
+  it("the last challenge can be won in another order too: rarest problem first", () => {
+    const lab = new ServicesLab();
+    lab.startChallenge("ship-it");
+    for (let i = 0; i < 25 && !lab.snapshot().challenge?.won; i++) {
+      const key = [...lab.snapshot().problems].reverse().map((p) => {
+        lab.select(p.examples[0]);
+        return lab.snapshot().diagnosis?.key;
+      }).find((k) => k);
+      assert.ok(key, "no advice left");
+      lab.configure({ [key]: FIX[key] });
+    }
+    assert.equal(lab.snapshot().challenge?.won, true);
+  });
+
+  it("says why Loyalty is still slow when it has a timeout and a fallback", () => {
+    const slow = { type: "slow", cause: "loyalty-slow", dep: "loyalty", detail: "" } as const;
+    assert.equal(diagnose(slow, { ...DEFAULT_CONFIG, ...SAFE, retry: "immediate", breaker: "off" }).key, "retry");
+    assert.equal(diagnose(slow, { ...DEFAULT_CONFIG, ...SAFE, retry: "off", breaker: "off" }).key, "breaker");
+  });
 
   it("the storm isn't won by backoff or one retry layer alone", () => {
     for (const patch of [{ retry: "backoff" }, { gatewayRetry: false }, { gatewayRetry: false, retry: "backoff" }] as Array<Partial<MicroConfig>>) {

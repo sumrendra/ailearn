@@ -1146,6 +1146,8 @@ export function diagnose(i: Incident, cfg: MicroConfig, locked: ReadonlyArray<ke
       return advise("loyalty", i.type === "slow" ? `${i.detail} Nearly all of it was the Loyalty call.` : "Loyalty didn’t answer in time, and checkout failed over a points balance.", [
         { key: "timeout", when: i.type === "slow" && (noTimeout || cfg.timeout > 1000), fix: "Stop waiting for it after 1 s. Then decide what checkout does without an answer." },
         { key: "fallback", when: !cfg.fallback, fix: "Points are nice to have. Add a fallback: carry on without them." },
+        { key: "retry", when: i.type === "slow" && cfg.retry !== "off", fix: `Every try waits up to ${fmtMs(cfg.timeout)}, and there are three. Cut the retries: one try is enough for something you can do without.` },
+        { key: "breaker", when: cfg.breaker === "off", fix: "Add a circuit breaker: after a few slow answers it skips Loyalty at once, instead of making every customer wait for the timeout." },
       ]);
     case "email-down":
       return advise("email", "Email was down, so checkout answered “something went wrong” although the order was charged and shipped.", [

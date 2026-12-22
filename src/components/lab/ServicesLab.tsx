@@ -5,6 +5,7 @@ import { CHALLENGES, ServicesLab as ServicesModel, type MicroSnapshot } from "@/
 import { BULKHEAD, DEP_NAME, KEY_STAGE, ORDERS_PER_S, THREADS, fmtMs, type Diagnosis, type Faults, type IncidentType, type Lane, type MicroConfig, type Order, type StageId } from "@/engines/micro/sim";
 import { ActiveChallengeCard, ChallengeList, ChallengesButton, EventLog, LabFrame, LabSidebar, SegControl, type SideTab } from "./shell/LabChrome";
 import { Field, Range, Toggle } from "./shell/Controls";
+import { IncidentPicker } from "./shell/IncidentPicker";
 import { useLabMetrics, type AnchorMap, type LabEvent, type LabFlow, type LabModel, type LogEntry, type MetricsStore } from "./shell/store";
 import { useLabDriver } from "./shell/useLabDriver";
 import shell from "./shell/lab.module.css";
@@ -162,29 +163,7 @@ function Board({ store, selected, onSelect, onFix, onPick, dotsSvgRef, onAnchors
 
 function OrderBar({ snap, onPick }: { snap: MicroSnapshot; onPick: (id: Pick) => void }) {
   const o = snap.order;
-  return (
-    <div className={styles.ask}>
-      <span className={styles.askLabel}>Order</span>
-      <select className={styles.select} aria-label="Order" value={o.id} onChange={(e) => onPick(Number(e.target.value))}>
-        {!o.incidents.length ? (
-          <option value={o.id}>
-            #{o.id + 1} · at {(o.at / 1000).toFixed(1)} s · went well
-          </option>
-        ) : null}
-        {snap.incidents.map((i) => (
-          <option key={i.id} value={i.id}>
-            #{i.id + 1} · {TYPE_LABEL[i.types[0]]}
-          </option>
-        ))}
-      </select>
-      <button type="button" className="btn primary" data-lab-next="" disabled={!snap.incidents.length} onClick={() => onPick("next")}>
-        Next incident ›
-      </button>
-      <button type="button" className={shell.iconBtn} onClick={() => onPick("clean")}>
-        One that went well
-      </button>
-    </div>
-  );
+  return <IncidentPicker noun="Order" plural="orders" id={o.id} problems={snap.problems} typeLabel={TYPE_LABEL} stageTitle={STAGE_TITLE} fine={`at ${(o.at / 1000).toFixed(1)} s · went well`} cleanLabel="One that went well" onPick={onPick} />;
 }
 
 function DiagnosisCard({ snap, onFix, onPick }: { snap: MicroSnapshot; onFix: (d: Diagnosis) => void; onPick: (id: Pick) => void }) {

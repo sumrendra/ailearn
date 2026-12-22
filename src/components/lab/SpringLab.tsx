@@ -5,6 +5,7 @@ import { CHALLENGES, SpringLab as SpringModel, type SpringSnapshot } from "@/eng
 import { CONTAINER_MB, CORES, DB_CORES, KEY_STAGE, PAGE_SIZE, fmtMs, heapMb, type Counts, type Diagnosis, type Doing, type Faults, type IncidentType, type Kind, type Request, type SpringConfig, type StageId, type Who } from "@/engines/spring/sim";
 import { ActiveChallengeCard, ChallengeList, ChallengesButton, EventLog, LabFrame, LabSidebar, SegControl, type SideTab } from "./shell/LabChrome";
 import { Field, Range, Toggle } from "./shell/Controls";
+import { IncidentPicker } from "./shell/IncidentPicker";
 import { useChallengeHash } from "./shell/labKeys";
 import { useLabMetrics, type AnchorMap, type LabEvent, type LabFlow, type LabModel, type LogEntry, type MetricsStore } from "./shell/store";
 import { useLabDriver } from "./shell/useLabDriver";
@@ -146,29 +147,7 @@ function Board({ store, selected, onSelect, onFix, onPick, dotsSvgRef, onAnchors
 
 function RequestBar({ snap, onPick }: { snap: SpringSnapshot; onPick: (id: Pick) => void }) {
   const r = snap.request;
-  return (
-    <div className={styles.ask}>
-      <span className={styles.askLabel}>Request</span>
-      <select className={styles.select} aria-label="Request" value={r.id} onChange={(e) => onPick(Number(e.target.value))}>
-        {!r.incidents.length ? (
-          <option value={r.id}>
-            #{r.id + 1} · {KIND_LABEL[r.kind]} · at {(r.at / 1000).toFixed(1)} s · went well
-          </option>
-        ) : null}
-        {shortList(snap).map((i) => (
-          <option key={i.id} value={i.id}>
-            #{i.id + 1} · {KIND_LABEL[i.kind]} · {TYPE_LABEL[i.types[0]]}
-          </option>
-        ))}
-      </select>
-      <button type="button" className="btn primary" data-lab-next="" disabled={!snap.incidents.length} onClick={() => onPick("next")}>
-        Next incident ›
-      </button>
-      <button type="button" className={shell.iconBtn} onClick={() => onPick("clean")}>
-        One that went well
-      </button>
-    </div>
-  );
+  return <IncidentPicker noun="Request" plural="requests" id={r.id} problems={snap.problems} typeLabel={TYPE_LABEL} stageTitle={STAGE_TITLE} fine={`${KIND_LABEL[r.kind]} · at ${(r.at / 1000).toFixed(1)} s · went well`} cleanLabel="One that went well" onPick={onPick} />;
 }
 
 const LIST_MAX = 200;

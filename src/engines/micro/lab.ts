@@ -2,6 +2,7 @@
  * Services Lab model: wraps the simulation for the lab UI (shared lab shell contract): settings and faults, the
  * selected order (its trace and diagnosis), and the challenges.
  */
+import { groupProblems, nextProblem, type Problem } from "../problems/problems.ts";
 import { DEFAULT_CONFIG, DEFAULT_FAULTS, NO_FAULTS, diagnose, simulate, type Diagnosis, type Faults, type IncidentType, type Lane, type MicroConfig, type MicroMetrics, type Order, type Second, type StageId } from "./sim.ts";
 
 export interface LabEvent {
@@ -41,6 +42,8 @@ export interface MicroSnapshot {
   seconds: Second[];
   window: { start: number; end: number } | null;
   incidents: Array<{ id: number; types: IncidentType[]; detail: string }>;
+  /** The different things that went wrong, most common first. */
+  problems: Array<Problem<IncidentType, StageId>>;
   stageCounts: Partial<Record<StageId, number>>;
   order: Order;
   diagnosis: Diagnosis | null;
@@ -257,6 +260,7 @@ export class ServicesLab {
   private done = new Set<string>();
   private wonCurrent = false;
   private version = 0;
+  private grouped: { of: unknown; list: Array<Problem<IncidentType, StageId>> } = { of: null, list: [] };
 
   constructor() {
     this.result = simulate(this.cfg, this.faults);
@@ -305,6 +309,7 @@ export class ServicesLab {
       seconds,
       window,
       incidents: orders.filter((o) => o.incidents.length).map((o) => ({ id: o.id, types: o.incidents.map((i) => i.type), detail: o.incidents[0].detail })),
+      problems: this.problems(),
       stageCounts,
       order,
       diagnosis: first ? diagnose(first, this.cfg, locked) : null,
@@ -357,14 +362,22 @@ export class ServicesLab {
     }
   }
 
-  /** The next order with an incident after the selected one (wraps). */
+  /** The next different problem, so nobody has to click through hundreds that look the same. */
   nextIncident(): number | null {
-    const list = this.result.orders;
-    for (let k = 1; k <= list.length; k++) {
-      const o = list[(this.selected + k) % list.length];
-      if (o.incidents.length) return o.id;
+    return nextProblem(this.problems(), this.selected);
+  }
+
+  /** Grouped once per replay: snapshots are taken many times a second. */
+  private problems(): Array<Problem<IncidentType, StageId>> {
+    if (this.grouped.of !== this.result) {
+      const hits = this.result.orders.flatMap(({ id, incidents: [i] }) => {
+        if (!i) return [];
+        const d = diagnose(i, this.cfg, this.challenge?.locked);
+        return [{ id, type: i.type, stage: d.stage, fixable: !!d.key }];
+      });
+      this.grouped = { of: this.result, list: groupProblems(hits) };
     }
-    return null;
+    return this.grouped.list;
   }
 
   nextClean(): number | null {

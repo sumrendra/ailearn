@@ -2,6 +2,7 @@
  * Spring Lab model: wraps the simulation for the lab UI (shared lab shell contract): settings and traffic, the selected
  * request (its trace and diagnosis), and the challenges.
  */
+import { groupProblems, nextProblem, type Problem } from "../problems/problems.ts";
 import { DEFAULT_CONFIG, DEFAULT_FAULTS, NO_FAULTS, diagnose, simulate, type Cause, type Diagnosis, type Faults, type IncidentType, type Request, type Sample, type SpringConfig, type SpringMetrics, type SpringResult, type StageId, type Who } from "./sim.ts";
 
 export interface LabEvent {
@@ -42,6 +43,8 @@ export interface SpringSnapshot {
   crashes: SpringResult["crashes"];
   window: SpringResult["window"];
   incidents: Array<{ id: number; kind: Request["kind"]; types: IncidentType[]; detail: string }>;
+  /** The different things that went wrong, most common first. */
+  problems: Array<Problem<IncidentType, StageId>>;
   stageCounts: Partial<Record<StageId, number>>;
   request: Request;
   /** The whole service half-way through the selected request. */
@@ -262,6 +265,7 @@ export class SpringLab {
   private done = new Set<string>();
   private wonCurrent = false;
   private version = 0;
+  private grouped: { of: unknown; list: Array<Problem<IncidentType, StageId>> } = { of: null, list: [] };
   /** Derived once per replay: snapshots are taken many times a second. */
   private incidents: SpringSnapshot["incidents"] = [];
   private stageCounts: SpringSnapshot["stageCounts"] = {};
@@ -310,6 +314,7 @@ export class SpringLab {
       crashes,
       window,
       incidents: this.incidents,
+      problems: this.problems(),
       stageCounts: this.stageCounts,
       request,
       moment: samples[Math.min(samples.length - 1, Math.ceil((request.at + request.latencyMs / 2) / 250))],
@@ -366,18 +371,22 @@ export class SpringLab {
     if (from !== "web") this.scheduled.push({ at, flow: { from, to: "web", color: r.incidents.length ? "var(--bad)" : "var(--ok)" } });
   }
 
-  /** The next request with an incident after the selected one (wraps). Skips ahead to a different cause when there is one. */
+  /** The next different problem, so nobody has to click through hundreds that look the same. */
   nextIncident(): number | null {
-    const list = this.result.requests;
-    const now = list[this.selected]?.incidents[0]?.cause;
-    let same: number | null = null;
-    for (let k = 1; k <= list.length; k++) {
-      const r = list[(this.selected + k) % list.length];
-      if (!r.incidents.length) continue;
-      if (r.incidents[0].cause !== now) return r.id;
-      same ??= r.id;
+    return nextProblem(this.problems(), this.selected);
+  }
+
+  /** Grouped once per replay: snapshots are taken many times a second. */
+  private problems(): Array<Problem<IncidentType, StageId>> {
+    if (this.grouped.of !== this.result) {
+      const hits = this.result.requests.flatMap(({ id, incidents: [i] }) => {
+        if (!i) return [];
+        const d = diagnose(i, this.cfg, this.challenge?.locked);
+        return [{ id, type: i.type, stage: d.stage, fixable: !!d.key }];
+      });
+      this.grouped = { of: this.result, list: groupProblems(hits) };
     }
-    return same;
+    return this.grouped.list;
   }
 
   nextClean(): number | null {

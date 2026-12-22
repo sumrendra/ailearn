@@ -5,6 +5,7 @@ import { AgentsLab as AgentModel, CHALLENGES, type AgentSnapshot } from "@/engin
 import { MODELS, TOOLS_ALL, TOOLS_SCOPED, type AgentConfig, type Diagnosis, type Faults, type IncidentType, type StageId, type Step, type TicketKind } from "@/engines/agents/sim";
 import { ActiveChallengeCard, ChallengeList, ChallengesButton, EventLog, LabFrame, LabSidebar, SegControl, type SideTab } from "./shell/LabChrome";
 import { Field, Range, Toggle } from "./shell/Controls";
+import { IncidentPicker } from "./shell/IncidentPicker";
 import { useLabMetrics, type AnchorMap, type LabEvent, type LabFlow, type LabModel, type LogEntry, type MetricsStore } from "./shell/store";
 import { useChallengeHash } from "./shell/labKeys";
 import { useLabDriver } from "./shell/useLabDriver";
@@ -227,29 +228,7 @@ function Board({
 
 function TicketBar({ snap, onPick }: { snap: AgentSnapshot; onPick: (id: Pick) => void }) {
   const tk = snap.ticket;
-  return (
-    <div className={styles.ask}>
-      <span className={styles.askLabel}>Ticket</span>
-      <select className={styles.select} aria-label="Ticket" value={tk.id} onChange={(e) => onPick(Number(e.target.value))}>
-        {!tk.incidents.length ? (
-          <option value={tk.id}>
-            #{tk.id + 1} · {KIND_LABEL[tk.kind]} · {tk.outcome === "handed-off" ? "handed to a human" : "no incidents"}
-          </option>
-        ) : null}
-        {snap.incidents.map((i) => (
-          <option key={i.id} value={i.id}>
-            #{i.id + 1} · {i.types.map((t) => TYPE_LABEL[t]).join(", ")}
-          </option>
-        ))}
-      </select>
-      <button type="button" className="btn primary" data-lab-next="" disabled={!snap.incidents.length} onClick={() => onPick("next")}>
-        Next incident ›
-      </button>
-      <button type="button" className={shell.iconBtn} onClick={() => onPick("clean")}>
-        A clean ticket
-      </button>
-    </div>
-  );
+  return <IncidentPicker noun="Ticket" plural="tickets" id={tk.id} problems={snap.problems} typeLabel={TYPE_LABEL} stageTitle={STAGE_TITLE} fine={`${KIND_LABEL[tk.kind]} · ${tk.outcome === "handed-off" ? "handed to a human" : "no incidents"}`} cleanLabel="A clean ticket" onPick={onPick} />;
 }
 
 function DiagnosisCard({ snap, onFix, onPick }: { snap: AgentSnapshot; onFix: (d: Diagnosis) => void; onPick: (id: Pick) => void }) {
