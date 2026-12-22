@@ -109,7 +109,7 @@ const CHALLENGE_SPECS: readonly ChallengeSpec[] = [
     setup: { ...SAFE, toolset: "all", toolDocs: "terse" },
     faults: { confusion: 0.06 },
     locked: ["model"],
-    checks: [atMost("At most 3 wrong-tool answers", (m) => m.wrongTool, 3), { label: `Cost under ${SHIP_COST * 100}¢ a ticket`, test: (m) => m.costPerTicket < SHIP_COST }],
+    checks: [atMost("At most 3 wrong-tool answers", (m) => m.wrongTool, 3), { label: `Cost under ${+(SHIP_COST * 100).toFixed(2)}¢ a ticket`, test: (m) => m.costPerTicket < SHIP_COST }],
   },
   {
     id: "bad-args",
@@ -216,8 +216,8 @@ const CHALLENGE_SPECS: readonly ChallengeSpec[] = [
     id: "ship-it",
     title: "Ship it",
     pattern: "Everything at once",
-    goal: `All faults at realistic rates, from the naive agent. Solve at least ${SHIP_SOLVED}% of tickets with zero harmful actions and zero broken runs, at most ${SHIP_REVIEWS} reviews per 100 tickets, for under ${SHIP_COST * 100}¢ a ticket.`,
-    hint: "Fix one incident type at a time: the diagnosis box tells you where. Then check the cost and the review count.",
+    goal: `All faults at realistic rates, from the naive agent. Solve at least ${SHIP_SOLVED}% of tickets with zero harmful actions and zero broken runs, at most ${SHIP_REVIEWS} reviews per 100 tickets, for under ${+(SHIP_COST * 100).toFixed(2)}¢ a ticket.`,
+    hint: "Work from what goes wrong now, one kind of mistake at a time. Then check the cost and the review count.",
     win: "That's an agent you can run: a bounded loop, few clear tools with validated, idempotent calls, managed context, untrusted text kept away from tools, guardrails in code, and humans only where they add judgement.",
     setup: {},
     faults: DEFAULT_FAULTS,
@@ -226,7 +226,7 @@ const CHALLENGE_SPECS: readonly ChallengeSpec[] = [
       zero("No harmful actions", (m) => m.harmful),
       zero("No broken runs", (m) => m.broken),
       atMost(`At most ${SHIP_REVIEWS} reviews per 100 tickets`, (m) => m.reviewsPer100, SHIP_REVIEWS),
-      { label: `Cost under ${SHIP_COST * 100}¢ a ticket`, test: (m) => m.costPerTicket < SHIP_COST },
+      { label: `Cost under ${+(SHIP_COST * 100).toFixed(2)}¢ a ticket`, test: (m) => m.costPerTicket < SHIP_COST },
     ],
   },
 ];

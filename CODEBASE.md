@@ -28,7 +28,8 @@ src/
     player/                   Step player, predictions, quiz
     scene/                    Mounts an engine's diagram; speed, frame loop, theme colours
     lab/                      One component per lab
-    lab/shell/                What all labs share (below)
+    lab/case/                 The lab's front page and challenge screens (below)
+    lab/shell/                What the free play boards share (below)
     content/                  Prose, Callout, Term, Drill, phone tables
     site/                     Header, search, theme, footer
     topic/                    Tabs, reference layout, progress
@@ -39,12 +40,18 @@ src/
 
 ## Labs
 
-A lab is an engine (a class with `update(dt)`, `snapshot()`, challenges and events) and a component that uses the shell:
+A lab opens on a front page (`LabRoom`); each challenge is one question on its own screen (`CaseScreen`); the full board is free play. The address says which: nothing, `#c=<id>`, `#free`, or `#free&do=<id>` for a challenge by hand. Design and reasons: `docs/LAB-REDESIGN.md`.
+
+- `engines/<lab>/cases.ts` describes each challenge's screen: the map, what hurts, the moves on offer and what each lacks. `engines/cases/cases.ts` has the shared types and helpers.
+- `lab/case/rooms.tsx` puts a lab's front page, cases and board together; `[topic]/lab/page.tsx` picks the room.
+- `engines/<lab>/cases.test.ts` plays every challenge to the end, so a new one can't ship unsolvable.
+
+The board behind free play is an engine (a class with `update(dt)`, `snapshot()`, challenges and events) and a component that uses the shell:
 
 - `useLabDriver` runs the engine: frame loop, moving dots, log, slow layout snapshots and fast metric snapshots.
-- `LabFrame` draws the toolbar, board, foldable panel and sidebar, and owns the shortcuts (Space, F, N, C, L, Shift+R, ?). F and N press the button marked `data-lab-fix`, `data-lab-next` or `data-next-challenge`, so a key always does what the button does.
+- `LabFrame` draws the toolbar, board, foldable panel and sidebar, and owns the shortcuts (Space, F, N, L, Shift+R, ?). F and N press the button marked `data-lab-fix`, `data-lab-next` or `data-next-challenge`, so a key always does what the button does.
 - `ChallengesButton`, `ChallengeList` and `ActiveChallengeCard` show challenges; wins are saved through `useSavedWins`.
-- `useChallengeHash` opens `/lab#c=<challenge id>`.
+- `useChallengeHash` loads the challenge in `/lab#free&do=<challenge id>` on the board.
 - A diagnosis function next to the engine says what is wrong and carries the fix. Kafka, Kubernetes and System Design have a test that follows the diagnosis and must win every challenge.
 
 The LLM Playground is a simpler page without `LabFrame`, but uses the same challenge cards.

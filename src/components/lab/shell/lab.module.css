@@ -7,6 +7,17 @@
   grid-template-rows: auto minmax(0, 1fr);
 }
 
+.back {
+  font-size: 14px;
+  color: var(--accent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.back:hover {
+  text-decoration: underline;
+}
+
 .labBar {
   display: flex;
   align-items: center;
@@ -212,32 +223,6 @@
   min-height: 0;
 }
 
-.sideTabs {
-  display: flex;
-  border-bottom: 1px solid var(--line);
-}
-
-.sideTabs button {
-  position: relative;
-  flex: 1;
-  border: 0;
-  background: none;
-  padding: 10px;
-  font-size: 14px;
-  color: var(--muted);
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-}
-
-.sideTabs button:hover {
-  color: var(--ink);
-}
-
-.sideTabs button[aria-selected="true"] {
-  color: var(--ink);
-  border-bottom-color: var(--accent);
-}
-
 .sidePanel {
   flex: 1;
   min-height: 0;
@@ -416,32 +401,6 @@
   color: var(--warn);
 }
 
-.chal {
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  padding: 12px 14px;
-  margin: 0 0 10px;
-  background: var(--surface);
-}
-
-.chal h5 {
-  margin: 0 0 4px;
-  font: 600 15px var(--sans);
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.chal h5 span {
-  color: var(--ok);
-  white-space: nowrap;
-}
-
-.chal p {
-  margin: 0 0 10px;
-  font-size: 14px;
-  color: var(--ink-2);
-}
 
 .activeChal {
   margin: 12px 12px 0;

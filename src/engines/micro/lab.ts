@@ -228,7 +228,7 @@ const CHALLENGE_SPECS: readonly ChallengeSpec[] = [
     title: "Ship it",
     pattern: "Everything at once",
     goal: "A bad day: the bank hangs, Loyalty is slow, Email is down, Payment renames a field, and messages get lost and repeated. Start from the naive system and make it hold.",
-    hint: "Press “Next incident” and fix what the red box says. Stop the pile-up first, then make every order finish.",
+    hint: "Work from what goes wrong now. Stop the pile-up first, then make every order finish.",
     win: "Every call has a limit, every step can be repeated or undone, and you can see what happened to any order. That’s what it takes to run one checkout across six services, and why you shouldn’t split an app before you need to.",
     setup: {},
     faults: { ...DEFAULT_FAULTS, loyaltySlowMs: 1600, emailDown: true, schemaDeploy: true },

@@ -1,14 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { KafkaClusterLab } from "@/components/lab/KafkaClusterLab";
-import { LlmPlayground } from "@/components/lab/LlmPlayground";
-import { ArchitectureLab } from "@/components/lab/ArchitectureLab";
-import { K8sClusterLab } from "@/components/lab/K8sClusterLab";
-import { RagLab } from "@/components/lab/RagLab";
-import { PaymentsLab } from "@/components/lab/PaymentsLab";
-import { ServicesLab } from "@/components/lab/ServicesLab";
-import { SpringLab } from "@/components/lab/SpringLab";
-import { AgentsLab } from "@/components/lab/AgentsLab";
+import { AgentsRoom, KafkaRoom, KubernetesRoom, LlmRoom, PaymentsRoom, RagRoom, ServicesRoom, SpringRoom, SystemRoom } from "@/components/lab/case/rooms";
 import { getTopic } from "@/topics/registry";
 
 type Props = PageProps<"/[topic]/lab">;
@@ -31,31 +23,26 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: meta.labName.startsWith(meta.short) ? meta.labName : `${meta.short} ${meta.labName}`, description: DESCRIPTIONS[meta.slug], alternates: { canonical: `/${meta.slug}/lab` } };
 }
 
+const ROOMS: Record<string, () => React.ReactNode> = {
+  kafka: KafkaRoom,
+  "llm-internals": LlmRoom,
+  "system-design": SystemRoom,
+  kubernetes: KubernetesRoom,
+  rag: RagRoom,
+  payments: PaymentsRoom,
+  microservices: ServicesRoom,
+  "spring-boot": SpringRoom,
+  agents: AgentsRoom,
+};
+
 export default async function LabPage({ params }: Props) {
   const meta = getTopic((await params).topic);
-  if (!meta) notFound();
+  const Room = meta ? ROOMS[meta.slug] : undefined;
+  if (!meta || !Room) notFound();
   return (
     <main>
       <h1 className="srOnlyTitle">{meta.title}: {meta.labName}</h1>
-      {meta.slug === "kafka" ? (
-        <KafkaClusterLab />
-      ) : meta.slug === "system-design" ? (
-        <ArchitectureLab />
-      ) : meta.slug === "kubernetes" ? (
-        <K8sClusterLab />
-      ) : meta.slug === "rag" ? (
-        <RagLab />
-      ) : meta.slug === "payments" ? (
-        <PaymentsLab />
-      ) : meta.slug === "microservices" ? (
-        <ServicesLab />
-      ) : meta.slug === "spring-boot" ? (
-        <SpringLab />
-      ) : meta.slug === "agents" ? (
-        <AgentsLab />
-      ) : (
-        <LlmPlayground />
-      )}
+      <Room />
     </main>
   );
 }

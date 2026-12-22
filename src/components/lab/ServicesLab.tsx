@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { CHALLENGES, ServicesLab as ServicesModel, type MicroSnapshot } from "@/engines/micro/lab";
+import { ServicesLab as ServicesModel, type MicroSnapshot } from "@/engines/micro/lab";
 import { BULKHEAD, DEP_NAME, KEY_STAGE, ORDERS_PER_S, THREADS, fmtMs, type Diagnosis, type Faults, type IncidentType, type Lane, type MicroConfig, type Order, type StageId } from "@/engines/micro/sim";
-import { ActiveChallengeCard, ChallengeList, ChallengesButton, EventLog, LabFrame, LabSidebar, SegControl, type SideTab } from "./shell/LabChrome";
+import { EventLog, LabFrame, LabSidebar, SegControl } from "./shell/LabChrome";
 import { Field, Range, Toggle } from "./shell/Controls";
 import { IncidentPicker } from "./shell/IncidentPicker";
 import { useLabMetrics, type AnchorMap, type LabEvent, type LabFlow, type LabModel, type LogEntry, type MetricsStore } from "./shell/store";
@@ -481,7 +481,7 @@ function FaultsPanel({ snap, onFaults }: { snap: MicroSnapshot; onFaults: (f: Pa
   const f = snap.faults;
   return (
     <div className={trace.faults}>
-      <p className={styles.legend}>Challenges set these for you. In free play, break things and see what holds.</p>
+      <p className={styles.legend}>Break things and see what holds.</p>
       <p className={own.subHead}>During the incident · 15 s to 35 s</p>
       <div className={trace.faultGrid}>
         {TIMED.map((x) => (
@@ -534,8 +534,6 @@ function BottomPanel({ store, logs, onPick, onFaults }: { store: Store; logs: Lo
 interface Actions {
   set: (patch: Partial<MicroConfig>) => void;
   preset: (p: "naive" | "safe") => void;
-  openChallenges: () => void;
-  startFirst: () => void;
 }
 
 const TIMEOUTS = [0, 300, 1000, 3000] as const;
@@ -661,14 +659,6 @@ function Inspector({ stage, focusKey, store, actions, error }: { stage: StageId 
                 <b>Check the scorecard.</b> One fix often uncovers the next problem.
               </li>
             </ol>
-            <div className="btn-row">
-              <button type="button" className="btn primary" onClick={actions.startFirst}>
-                Start the first challenge
-              </button>
-              <button type="button" className="btn" onClick={actions.openChallenges}>
-                All {CHALLENGES.length} challenges
-              </button>
-            </div>
             <h4>Shortcuts</h4>
             <div className="btn-row">
               <button type="button" className="btn" onClick={() => actions.preset("naive")}>
@@ -695,10 +685,7 @@ export function ServicesLab() {
   const { modelRef, rootRef, dotsSvgRef, structSnap, metricsStore, logs, paused, setPaused, sync, resetVisuals, onAnchorsMeasured } = useLabDriver<MicroSnapshot, Adapter>(() => new Adapter());
   const [stage, setStage] = useState<StageId | null>(null);
   const [focusKey, setFocusKey] = useState<keyof MicroConfig | null>(null);
-  const [sideTab, setSideTab] = useState<SideTab>("inspect");
-  const [showHint, setShowHint] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const live = useLabMetrics(metricsStore);
   const lab = () => modelRef.current?.lab ?? null;
 
   const pick = useCallback(
@@ -715,20 +702,10 @@ export function ServicesLab() {
   const open = useCallback((s: StageId | null, key: keyof MicroConfig | null = null) => {
     setStage(s);
     setFocusKey(key);
-    setSideTab("inspect");
     setError(null);
   }, []);
   const select = useCallback((s: StageId) => open(s), [open]);
   const fix = useCallback((d: Diagnosis) => open(d.key ? KEY_STAGE[d.key] : d.stage, d.key ?? null), [open]);
-  const startChallenge = useCallback(
-    (id: string) => {
-      modelRef.current?.lab.startChallenge(id);
-      setShowHint(false);
-      open(null);
-      resetVisuals();
-    },
-    [modelRef, open, resetVisuals],
-  );
   const actions: Actions = {
     set: (patch) => {
       setError(lab()?.configure(patch) ?? null);
@@ -739,42 +716,23 @@ export function ServicesLab() {
       setFocusKey(null);
       sync();
     },
-    openChallenges: () => setSideTab("challenges"),
-    startFirst: () => startChallenge(CHALLENGES[0].id),
   };
 
-  // Deep links from the explainer and the reference: /microservices/lab#c=cascade
-  useEffect(() => {
-    const fromHash = () => {
-      const id = new URLSearchParams(window.location.hash.slice(1)).get("c");
-      if (id && CHALLENGES.some((c) => c.id === id)) startChallenge(id);
-    };
-    fromHash();
-    window.addEventListener("hashchange", fromHash);
-    return () => window.removeEventListener("hashchange", fromHash);
-  }, [startChallenge]);
-
-  const ch = live.challenge;
   return (
     <LabFrame
       rootRef={rootRef}
       title="Services Lab"
-      addButtons={
-        <ChallengesButton topic="microservices" completed={live.completed} total={CHALLENGES.length} onOpen={() => setSideTab("challenges")} />
-      }
       paused={paused}
       onTogglePause={() => setPaused((p) => !p)}
       onReset={() => {
         const l = lab();
         if (!l) return;
-        if (l.snapshot().challenge) l.restartChallenge();
-        else l.loadPreset("naive");
+        l.loadPreset("naive");
         resetVisuals();
         open(null);
       }}
       board={<Board store={metricsStore} selected={stage} onSelect={select} onFix={fix} onPick={pick} dotsSvgRef={dotsSvgRef} onAnchorsMeasured={onAnchorsMeasured} layoutKey={structSnap} />}
       logs={logs}
-      onChallenges={() => setSideTab("challenges")}
       bottomName="trace"
       bottomHeight={225}
       bottom={
@@ -790,22 +748,6 @@ export function ServicesLab() {
       }
       sidebar={
         <LabSidebar
-          activeChallenge={
-            <ActiveChallengeCard
-              challenge={ch}
-              checks={ch?.checks}
-              showHint={showHint}
-              onToggleHint={() => setShowHint((h) => !h)}
-              onRestart={() => startChallenge(ch?.id ?? CHALLENGES[0].id)}
-              onClose={() => {
-                lab()?.stopChallenge();
-                setShowHint(false);
-                sync();
-              }}
-            />
-          }
-          sideTab={sideTab}
-          onChangeTab={setSideTab}
           inspector={
             <>
               {stage ? (
@@ -818,7 +760,6 @@ export function ServicesLab() {
               <Inspector stage={stage} focusKey={focusKey} store={metricsStore} actions={actions} error={error} />
             </>
           }
-          challenges={<ChallengeList topic="microservices" challenges={CHALLENGES.map((c) => ({ ...c, goal: `${c.pattern}. ${c.goal}` }))} completed={live.completed} currentId={ch?.id ?? null} onStart={startChallenge} />}
         />
       }
     />

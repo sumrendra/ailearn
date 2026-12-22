@@ -5,8 +5,8 @@ import { CHALLENGES, ClusterLab, type LabSnapshot, type ScenarioId } from "@/eng
 import { diagnoseKafka, type KafkaFix, type KafkaFocus } from "@/engines/kafka/lab-diagnosis";
 import { ClusterBoard } from "./ClusterBoard";
 import { KafkaSidebar, type LabActions } from "./LabInspector";
-import { useLabMetrics, type MetricsStore, type Selection, type SideTab } from "./lab-types";
-import { ChallengesButton, LabFrame } from "./shell/LabChrome";
+import { useLabMetrics, type MetricsStore, type Selection } from "./lab-types";
+import { LabFrame } from "./shell/LabChrome";
 import { BoardWithHead, DiagnosisBox } from "./shell/Diagnosis";
 import { useChallengeHash } from "./shell/labKeys";
 import { useLabDriver } from "./shell/useLabDriver";
@@ -16,10 +16,6 @@ function KafkaDiagnosis({ store, onFix }: { store: MetricsStore; onFix: (f: Kafk
   const d = diagnoseKafka(useLabMetrics(store));
   const f = d.fix;
   return <DiagnosisBox d={d} fixLabel={f?.label} direct={Boolean(f?.action)} onFix={f ? () => onFix(f) : undefined} />;
-}
-
-function KafkaChallenges({ store, onOpen }: { store: MetricsStore; onOpen: () => void }) {
-  return <ChallengesButton topic="kafka" completed={useLabMetrics(store).completed} total={CHALLENGES.length} onOpen={onOpen} />;
 }
 
 export function KafkaClusterLab() {
@@ -37,7 +33,6 @@ export function KafkaClusterLab() {
     onAnchorsMeasured,
   } = useLabDriver<LabSnapshot, ClusterLab>(() => new ClusterLab());
   const [selection, setSelection] = useState<Selection>(null);
-  const [sideTab, setSideTab] = useState<SideTab>("inspect");
   const [showHint, setShowHint] = useState(false);
   const [focus, setFocus] = useState<KafkaFocus | null>(null);
   const scenarioRef = useRef<ScenarioId>("starter");
@@ -52,12 +47,10 @@ export function KafkaClusterLab() {
   const handleSelect = useCallback((sel: Selection) => {
     setSelection(sel);
     setFocus(null);
-    setSideTab("inspect");
   }, []);
 
   const openNewForm = useCallback((kind: "topic" | "producer" | "group") => {
     const seq = nextFormSeqRef.current++;
-    setSideTab("inspect");
     if (kind === "topic") setSelection({ kind: "new-topic", seq });
     else if (kind === "producer") setSelection({ kind: "new-producer", seq });
     else setSelection({ kind: "new-group", seq });
@@ -72,7 +65,6 @@ export function KafkaClusterLab() {
       const last = lab.snapshot().brokers.at(-1);
       if (last) {
         setSelection({ kind: "broker", id: last.id });
-        setSideTab("inspect");
       }
     }
   }, [modelRef, sync]);
@@ -98,7 +90,6 @@ export function KafkaClusterLab() {
       }
       const t = f.target;
       if (!t) return;
-      setSideTab("inspect");
       if (t.kind === "new-group") setSelection({ kind: "new-group", seq: nextFormSeqRef.current++ });
       else setSelection(t);
       setFocus(f.focus ?? null);
@@ -130,7 +121,6 @@ export function KafkaClusterLab() {
         scenarioRef.current = "starter";
         lab.startChallenge(id);
         setShowHint(false);
-        setSideTab("inspect");
         resetBoard();
       },
       restartChallenge: () => {
@@ -256,7 +246,6 @@ export function KafkaClusterLab() {
       title="Cluster Lab"
       addButtons={
         <>
-          <KafkaChallenges store={metricsStore} onOpen={() => setSideTab("challenges")} />
           <button type="button" className="btn" onClick={handleAddBroker}>
             + Broker
           </button>
@@ -274,7 +263,6 @@ export function KafkaClusterLab() {
       paused={paused}
       onTogglePause={() => setPaused((p) => !p)}
       onReset={handleReset}
-      onChallenges={() => setSideTab("challenges")}
       hasNext={false}
       board={
         <BoardWithHead head={<KafkaDiagnosis store={metricsStore} onFix={handleFix} />}>
@@ -294,11 +282,9 @@ export function KafkaClusterLab() {
         <KafkaSidebar
           snapshot={structSnap}
           selection={selection}
-          sideTab={sideTab}
           showHint={showHint}
           metricsStore={metricsStore}
           actions={actions}
-          onChangeTab={setSideTab}
           onToggleHint={() => setShowHint((h) => !h)}
           focus={focus}
         />

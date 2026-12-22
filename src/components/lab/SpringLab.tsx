@@ -1,12 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { CHALLENGES, SpringLab as SpringModel, type SpringSnapshot } from "@/engines/spring/lab";
+import { SpringLab as SpringModel, type SpringSnapshot } from "@/engines/spring/lab";
 import { CONTAINER_MB, CORES, DB_CORES, KEY_STAGE, PAGE_SIZE, fmtMs, heapMb, type Counts, type Diagnosis, type Doing, type Faults, type IncidentType, type Kind, type Request, type SpringConfig, type StageId, type Who } from "@/engines/spring/sim";
-import { ActiveChallengeCard, ChallengeList, ChallengesButton, EventLog, LabFrame, LabSidebar, SegControl, type SideTab } from "./shell/LabChrome";
+import { EventLog, LabFrame, LabSidebar, SegControl } from "./shell/LabChrome";
 import { Field, Range, Toggle } from "./shell/Controls";
 import { IncidentPicker } from "./shell/IncidentPicker";
-import { useChallengeHash } from "./shell/labKeys";
 import { useLabMetrics, type AnchorMap, type LabEvent, type LabFlow, type LabModel, type LogEntry, type MetricsStore } from "./shell/store";
 import { useLabDriver } from "./shell/useLabDriver";
 import shell from "./shell/lab.module.css";
@@ -537,7 +536,7 @@ function FaultsPanel({ snap, onFaults }: { snap: SpringSnapshot; onFaults: (f: P
   const sliders = (list: readonly Slider[]) => list.map((x) => <Range key={x.k} label={x.label} value={f[x.k]} min={x.min} max={x.max} step={x.step} format={x.fmt} onChange={(v) => onFaults({ [x.k]: v })} />);
   return (
     <div className={trace.faults}>
-      <p className={styles.legend}>Challenges set these for you. In free play, change the load and see what gives first.</p>
+      <p className={styles.legend}>Change the load and see what gives first.</p>
       <p className={own.subHead}>Load · the rush is from 15 s to 35 s</p>
       <div className={trace.faultGrid}>{sliders(LOAD)}</div>
       <p className={own.subHead}>What customers do</p>
@@ -584,8 +583,6 @@ function BottomPanel({ store, logs, onPick, onFaults }: { store: Store; logs: Lo
 interface Actions {
   set: (patch: Partial<SpringConfig>) => void;
   preset: (p: "naive" | "safe") => void;
-  openChallenges: () => void;
-  startFirst: () => void;
 }
 
 function Inspector({ stage, focusKey, store, actions, error }: { stage: StageId | null; focusKey: keyof SpringConfig | null; store: Store; actions: Actions; error: string | null }) {
@@ -686,14 +683,6 @@ function Inspector({ stage, focusKey, store, actions, error }: { stage: StageId 
                 <b>Check the scorecard.</b> One fix often uncovers the next problem.
               </li>
             </ol>
-            <div className="btn-row">
-              <button type="button" className="btn primary" onClick={actions.startFirst}>
-                Start the first challenge
-              </button>
-              <button type="button" className="btn" onClick={actions.openChallenges}>
-                All {CHALLENGES.length} challenges
-              </button>
-            </div>
             <h4>Shortcuts</h4>
             <div className="btn-row">
               <button type="button" className="btn" onClick={() => actions.preset("naive")}>
@@ -720,10 +709,7 @@ export function SpringLab() {
   const { modelRef, rootRef, dotsSvgRef, structSnap, metricsStore, logs, paused, setPaused, sync, resetVisuals, onAnchorsMeasured } = useLabDriver<SpringSnapshot, Adapter>(() => new Adapter());
   const [stage, setStage] = useState<StageId | null>(null);
   const [focusKey, setFocusKey] = useState<keyof SpringConfig | null>(null);
-  const [sideTab, setSideTab] = useState<SideTab>("inspect");
-  const [showHint, setShowHint] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const live = useLabMetrics(metricsStore);
   const lab = () => modelRef.current?.lab ?? null;
 
   const pick = useCallback(
@@ -740,20 +726,10 @@ export function SpringLab() {
   const open = useCallback((s: StageId | null, key: keyof SpringConfig | null = null) => {
     setStage(s);
     setFocusKey(key);
-    setSideTab("inspect");
     setError(null);
   }, []);
   const select = useCallback((s: StageId) => open(s), [open]);
   const fix = useCallback((d: Diagnosis) => open(d.key ? KEY_STAGE[d.key] : d.stage, d.key ?? null), [open]);
-  const startChallenge = useCallback(
-    (id: string) => {
-      modelRef.current?.lab.startChallenge(id);
-      setShowHint(false);
-      open(null);
-      resetVisuals();
-    },
-    [modelRef, open, resetVisuals],
-  );
   const actions: Actions = {
     set: (patch) => {
       setError(lab()?.configure(patch) ?? null);
@@ -764,30 +740,23 @@ export function SpringLab() {
       setFocusKey(null);
       sync();
     },
-    openChallenges: () => setSideTab("challenges"),
-    startFirst: () => startChallenge(CHALLENGES[0].id),
   };
-  useChallengeHash(CHALLENGES, startChallenge);
 
-  const ch = live.challenge;
   return (
     <LabFrame
       rootRef={rootRef}
       title="Spring Lab"
-      addButtons={<ChallengesButton topic="spring-boot" completed={live.completed} total={CHALLENGES.length} onOpen={() => setSideTab("challenges")} />}
       paused={paused}
       onTogglePause={() => setPaused((p) => !p)}
       onReset={() => {
         const l = lab();
         if (!l) return;
-        if (l.snapshot().challenge) l.restartChallenge();
-        else l.loadPreset("naive");
+        l.loadPreset("naive");
         resetVisuals();
         open(null);
       }}
       board={<Board store={metricsStore} selected={stage} onSelect={select} onFix={fix} onPick={pick} dotsSvgRef={dotsSvgRef} onAnchorsMeasured={onAnchorsMeasured} layoutKey={structSnap} />}
       logs={logs}
-      onChallenges={() => setSideTab("challenges")}
       bottomName="trace"
       bottomHeight={225}
       bottom={
@@ -803,22 +772,6 @@ export function SpringLab() {
       }
       sidebar={
         <LabSidebar
-          activeChallenge={
-            <ActiveChallengeCard
-              challenge={ch}
-              checks={ch?.checks}
-              showHint={showHint}
-              onToggleHint={() => setShowHint((h) => !h)}
-              onRestart={() => startChallenge(ch?.id ?? CHALLENGES[0].id)}
-              onClose={() => {
-                lab()?.stopChallenge();
-                setShowHint(false);
-                sync();
-              }}
-            />
-          }
-          sideTab={sideTab}
-          onChangeTab={setSideTab}
           inspector={
             <>
               {stage ? (
@@ -831,7 +784,6 @@ export function SpringLab() {
               <Inspector stage={stage} focusKey={focusKey} store={metricsStore} actions={actions} error={error} />
             </>
           }
-          challenges={<ChallengeList topic="spring-boot" challenges={CHALLENGES.map((c) => ({ ...c, goal: `${c.pattern}. ${c.goal}` }))} completed={live.completed} currentId={ch?.id ?? null} onStart={startChallenge} />}
         />
       }
     />

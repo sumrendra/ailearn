@@ -6,7 +6,7 @@ import type { AnyEngine } from "@/components/scene/scenes";
 import { LlmEngine, PROMPTS, nextDist, sample, shape } from "@/engines/llm/generation";
 import { PLAYGROUND_CHALLENGES, challengeWon, type SampleRun } from "@/engines/llm/playground-challenges";
 import { useSavedWins } from "@/lib/progress";
-import { ActiveChallengeCard, ChallengeList } from "./shell/LabChrome";
+import { ActiveChallengeCard, BackLink } from "./shell/LabChrome";
 import { pressMarked, useChallengeHash, useLabKeys, type LabKey } from "./shell/labKeys";
 import styles from "./LlmPlayground.module.css";
 
@@ -36,7 +36,7 @@ export function LlmPlayground() {
   const [challengeId, setChallengeId] = useState<string | null>(null);
   const [showHint, setShowHint] = useState(false);
   const [completed, setCompleted] = useState<string[]>([]);
-  const wins = useSavedWins("llm-internals", completed);
+  useSavedWins("llm-internals", completed);
 
   const syncText = useCallback(() => {
     const e = engineRef.current;
@@ -105,12 +105,11 @@ export function LlmPlayground() {
 
   return (
     <div className={`wrap ${styles.page}`} ref={rootRef}>
-      <div className="eyebrow">Playground</div>
+      <BackLink />
       <h1 className={styles.h1}>Drive the model</h1>
       <p className="lede">
         Pick a prompt, set the dials, generate. Compare &ldquo;Capital&rdquo;, where the model is very sure, with &ldquo;Story&rdquo;, where it
-        isn&rsquo;t, and see how much temperature matters in each. The five challenges on the right cover what interviews ask about
-        sampling.
+        isn&rsquo;t, and see how much temperature matters in each.
       </p>
       <div className={styles.grid}>
         <div className={styles.stage}>
@@ -128,7 +127,7 @@ export function LlmPlayground() {
             onRestart={() => challenge && startChallenge(challenge.id)}
             onClose={() => setChallengeId(null)}
             checks={won ? undefined : checks}
-            onNext={next ? () => startChallenge(next.id) : undefined}
+            onNext={next ? () => window.location.assign(`#c=${next.id}`) : undefined}
           />
           <div>
             <div className={styles.lbl}>Prompt</div>
@@ -171,19 +170,6 @@ export function LlmPlayground() {
                 ))}
               </div>
             ) : null}
-          </div>
-          <div className={styles.panel}>
-            <div className="eyebrow">
-              Challenges {wins.length}/{PLAYGROUND_CHALLENGES.length}
-            </div>
-            {!challenge && !wins.length ? (
-              <div className="btn-row" style={{ margin: "10px 0 4px" }}>
-                <button type="button" className="btn primary" onClick={() => startChallenge(PLAYGROUND_CHALLENGES[0].id)}>
-                  Start the first challenge
-                </button>
-              </div>
-            ) : null}
-            <ChallengeList topic="llm-internals" challenges={PLAYGROUND_CHALLENGES} completed={completed} currentId={challengeId} onStart={startChallenge} />
           </div>
           <p className="note">This playground&rsquo;s probabilities are hand-written to illustrate the mechanics. They don&rsquo;t come from a real model.</p>
         </div>

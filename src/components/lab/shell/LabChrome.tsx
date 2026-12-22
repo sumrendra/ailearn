@@ -1,13 +1,22 @@
 "use client";
 
-import { memo, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { createContext, memo, useContext, useId, useMemo, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { SpeedButton } from "@/components/scene/SpeedButton";
-import { useSavedWins } from "@/lib/progress";
 import { pressMarked, togglePanel, useLabKeys, usePanelOpen, type LabKey } from "./labKeys";
 import type { LabChallengeStatus, LogEntry } from "./store";
 import shell from "./lab.module.css";
 
-export type SideTab = "inspect" | "challenges";
+/** The way back from a board to the lab's challenges, set by the room it opens in. */
+export const LabBack = createContext<{ href: string; label: string } | null>(null);
+
+export function BackLink() {
+  const back = useContext(LabBack);
+  return back ? (
+    <a className={shell.back} href={back.href}>
+      ‹ {back.label}
+    </a>
+  ) : null;
+}
 
 /**
  * The page frame every lab shares: a toolbar (title, add buttons, speed, pause, reset), the board
@@ -28,12 +37,11 @@ export function LabFrame({
   bottomHeight,
   bottomName = "log",
   sidebar,
-  onChallenges,
   hasNext = true,
 }: {
   rootRef: RefObject<HTMLDivElement | null>;
   title: string;
-  addButtons: ReactNode;
+  addButtons?: ReactNode;
   extraTools?: ReactNode;
   paused: boolean;
   onTogglePause: () => void;
@@ -48,8 +56,6 @@ export function LabFrame({
   /** What the area under the board is called on its show/hide button, e.g. "trace". */
   bottomName?: string;
   sidebar: ReactNode;
-  /** Opens the challenge list (the C key). */
-  onChallenges: () => void;
   /** The lab has a "Next incident" button, so N does something outside a won challenge too. */
   hasNext?: boolean;
 }) {
@@ -61,14 +67,13 @@ export function LabFrame({
     () => [
       { key: " ", label: paused ? "Resume" : "Pause", run: onTogglePause },
       { key: "f", label: "Do what the box above the board suggests", run: () => pressMarked(rootRef, "data-lab-fix") },
-      { key: "n", label: hasNext ? "Next incident, or next challenge once you win" : "Next challenge, once you win", run: () => pressMarked(rootRef, "data-next-challenge", "data-lab-next") },
-      { key: "c", label: "Open the challenge list", run: onChallenges },
+      { key: "n", label: hasNext ? "Next incident" : "Next challenge, once you win", run: () => pressMarked(rootRef, "data-next-challenge", "data-lab-next") },
       { key: "l", label: `Show or hide the ${bottomName}`, run: togglePanel },
       { key: "r", shift: true, label: "Reset, or restart the challenge", run: onReset },
       { key: "?", label: "Show these shortcuts", run: () => setHelp((h) => !h) },
       { key: "escape", label: "", run: () => setHelp(false) },
     ],
-    [paused, onTogglePause, rootRef, hasNext, onChallenges, bottomName, onReset],
+    [paused, onTogglePause, rootRef, hasNext, bottomName, onReset],
   );
   useLabKeys(keys);
   return (
@@ -78,6 +83,7 @@ export function LabFrame({
       style={bottomHeight ? ({ "--lab-bottom": `${bottomHeight}px` } as CSSProperties) : undefined}
     >
       <div className={shell.labBar}>
+        <BackLink />
         <span className={shell.title}>{title}</span>
         {addButtons}
         <span className={shell.sp} />
@@ -151,84 +157,13 @@ export const EventLog = memo(function EventLog({ logs, title }: { logs: LogEntry
   );
 });
 
-/** Sidebar with the active challenge card on top and two tabs: Inspector and Challenges. */
-export function LabSidebar({
-  activeChallenge,
-  sideTab,
-  onChangeTab,
-  inspector,
-  challenges,
-}: {
-  activeChallenge: ReactNode;
-  sideTab: SideTab;
-  onChangeTab: (tab: SideTab) => void;
-  inspector: ReactNode;
-  challenges: ReactNode;
-}) {
-  const inspectTabId = useId();
-  const challengesTabId = useId();
-  const inspectBtnRef = useRef<HTMLButtonElement>(null);
-  const challengesBtnRef = useRef<HTMLButtonElement>(null);
-
-  const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, current: SideTab) => {
-    let next: SideTab | null = null;
-    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-      next = current === "inspect" ? "challenges" : "inspect";
-    } else if (e.key === "Home") {
-      next = "inspect";
-    } else if (e.key === "End") {
-      next = "challenges";
-    }
-    if (!next) return;
-    e.preventDefault();
-    onChangeTab(next);
-    (next === "inspect" ? inspectBtnRef.current : challengesBtnRef.current)?.focus();
-  };
-
+/** Sidebar: the challenge you are solving by hand, if any, and the settings of what you clicked. */
+export function LabSidebar({ activeChallenge, inspector }: { activeChallenge?: ReactNode; inspector: ReactNode }) {
   return (
     <aside className={shell.labSide}>
       {activeChallenge}
-      <div className={shell.sideTabs} role="tablist" aria-label="Lab sidebar">
-        <button
-          ref={inspectBtnRef}
-          id={inspectTabId}
-          type="button"
-          role="tab"
-          aria-selected={sideTab === "inspect"}
-          tabIndex={sideTab === "inspect" ? 0 : -1}
-          onClick={() => onChangeTab("inspect")}
-          onKeyDown={(e) => handleTabKeyDown(e, "inspect")}
-        >
-          Inspector
-        </button>
-        <button
-          ref={challengesBtnRef}
-          id={challengesTabId}
-          type="button"
-          role="tab"
-          aria-selected={sideTab === "challenges"}
-          tabIndex={sideTab === "challenges" ? 0 : -1}
-          onClick={() => onChangeTab("challenges")}
-          onKeyDown={(e) => handleTabKeyDown(e, "challenges")}
-        >
-          Challenges
-        </button>
-      </div>
-      <div
-        className={shell.sidePanel}
-        role="tabpanel"
-        aria-labelledby={inspectTabId}
-        hidden={sideTab !== "inspect"}
-      >
+      <div className={shell.sidePanel}>
         <div className={shell.sideBody}>{inspector}</div>
-      </div>
-      <div
-        className={shell.sidePanel}
-        role="tabpanel"
-        aria-labelledby={challengesTabId}
-        hidden={sideTab !== "challenges"}
-      >
-        <div className={shell.sideBody}>{challenges}</div>
       </div>
     </aside>
   );
@@ -322,46 +257,6 @@ export function ActiveChallengeCard({
   );
 }
 
-/** The Challenges tab: every challenge with Start/Restart and a done mark. */
-export function ChallengeList({
-  topic,
-  challenges,
-  completed,
-  currentId,
-  onStart,
-}: {
-  /** Topic slug: wins saved on this device are ticked too. */
-  topic: string;
-  challenges: ReadonlyArray<{ id: string; title: string; goal: string; group?: string }>;
-  completed: ReadonlyArray<string>;
-  currentId: string | null;
-  onStart: (id: string) => void;
-}) {
-  const done = new Set(useSavedWins(topic, completed));
-  return (
-    <>
-      <p className="note" style={{ marginTop: 0 }}>
-        Each challenge loads a setup with a goal. The lab checks your solution as it runs.
-      </p>
-      {challenges.map((c, i) => (
-        <div key={c.id}>
-        {c.group && c.group !== challenges[i - 1]?.group ? <h4>{c.group}</h4> : null}
-        <div className={shell.chal}>
-          <h5>
-            {c.title}
-            <span>{done.has(c.id) ? "✓ done" : ""}</span>
-          </h5>
-          <p>{c.goal}</p>
-          <button type="button" className="btn" onClick={() => onStart(c.id)}>
-            {currentId === c.id ? "Restart" : "Start"}
-          </button>
-        </div>
-        </div>
-      ))}
-    </>
-  );
-}
-
 /** Segmented control (e.g. acks 0 | 1 | all). */
 export function SegControl<T extends string | number>({
   options,
@@ -389,15 +284,5 @@ export function SegControl<T extends string | number>({
         </button>
       ))}
     </div>
-  );
-}
-
-/** The header's challenge counter: how many are won, and a way into the list. */
-export function ChallengesButton({ topic, completed, total, onOpen }: { topic: string; completed: ReadonlyArray<string>; total: number; onOpen: () => void }) {
-  const done = useSavedWins(topic, completed).length;
-  return (
-    <button type="button" className="btn" onClick={onOpen}>
-      Challenges ({done}/{total})
-    </button>
   );
 }

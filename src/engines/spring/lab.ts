@@ -43,6 +43,8 @@ export interface SpringSnapshot {
   crashes: SpringResult["crashes"];
   window: SpringResult["window"];
   incidents: Array<{ id: number; kind: Request["kind"]; types: IncidentType[]; detail: string }>;
+  /** What each request asked for, by id. */
+  kinds: ReadonlyArray<Request["kind"]>;
   /** The different things that went wrong, most common first. */
   problems: Array<Problem<IncidentType, StageId>>;
   stageCounts: Partial<Record<StageId, number>>;
@@ -92,7 +94,7 @@ const CHALLENGE_SPECS: readonly ChallengeSpec[] = [
     title: "51 queries for one page",
     pattern: "N+1 queries",
     goal: "The order list is fast on a laptop and slow in production, where the database is 4 ms away. Get p99 under 200 ms.",
-    hint: "Open a slow request and look at its trace. How many queries does it run, and what does each one wait for?",
+    hint: "Open one of the failed requests and look at what it did. How many queries does it run, and what does each one wait for?",
     win: "One query for 50 orders, then one per order for its items: 51 round trips, and the connection is held the whole time. JOIN FETCH or @EntityGraph loads it in one. EAGER doesn’t fix it: with a JPQL query it still sends the extra queries. For several collections, or with paging, use @BatchSize instead.",
     setup: { fetch: "lazy" },
     faults: { lists: 46, dbRttMs: 4 },
@@ -183,7 +185,7 @@ const CHALLENGE_SPECS: readonly ChallengeSpec[] = [
     title: "The last ticket, sold twice",
     pattern: "Lost update",
     goal: "There are 250 tickets, and more than 250 people have one. The code checks the stock before it sells. The app runs in two pods. Stop it.",
-    hint: "Two requests read “1 left” in the same millisecond. Try synchronized if you like, and see what happens.",
+    hint: "Two requests read “1 left” in the same millisecond. Who could make sure that only one of them wins, in both pods?",
     win: "Check and change must be one step. A single UPDATE … WHERE qty > 0 lets the database do both under its row lock, for every pod. synchronized fails twice: it’s released before the commit, and other pods don’t have it. For bigger changes use @Version (optimistic, retry on conflict) or SELECT … FOR UPDATE.",
     setup: { stock: "read-write" },
     faults: { sale: 0.6, saleStock: 250, secondPod: true },
@@ -205,7 +207,7 @@ const CHALLENGE_SPECS: readonly ChallengeSpec[] = [
     title: "It dies every hour",
     pattern: "Memory leak",
     goal: "The pod runs out of memory again and again. The team doubled the heap, and now it takes twice as long to die. Stop it for good.",
-    hint: "Look at the memory that’s left after each collection, the dark part of the memory chart. Flat, or rising?",
+    hint: "Look at the memory chart. After each clean-up, is the line flat, or does it rise?",
     win: "Memory left after GC that keeps rising is a leak: something holds on to objects forever. Usually it’s a static map used as a cache, a ThreadLocal that’s never cleared, or listeners. Take a heap dump, open it in Eclipse MAT and look at the biggest retained set. A cache needs a maximum size and an expiry.",
     setup: { cache: "unbounded", heap: 50 },
     faults: { products: 50 },
@@ -216,7 +218,7 @@ const CHALLENGE_SPECS: readonly ChallengeSpec[] = [
     title: "Leak, or just too small?",
     pattern: "Heap sizing",
     goal: "The app is slow and burns CPU, and the profiler shows mostly GC. The pod has 1 GB. Someone says “memory leak”. Are they right? Get GC under 5%.",
-    hint: "Compare the memory left after each collection at the start and at the end. Then look at how much of the 1 GB Java uses.",
+    hint: "Look at the memory chart: does the line rise, or is it flat? Then look at how much of the 1 GB Java may use.",
     win: "Flat after GC means no leak: the app really needs that much, and the heap is too small. Without a setting, Java takes a quarter of the container, here 256 MB of the 1 GB you pay for. MaxRAMPercentage=75 is a common starting point.",
     setup: { heap: 25 },
     faults: { products: 90, catalogMb: 86 },
@@ -238,7 +240,7 @@ const CHALLENGE_SPECS: readonly ChallengeSpec[] = [
     title: "Ship it",
     pattern: "Everything at once",
     goal: "A sale, a slow Payment, sold-out items, declined cards, two pods. Start from the code as someone wrote it on a Friday, and make it hold.",
-    hint: "Press “Next incident” and fix what the red box says. Get it to stay up first, then make the data right.",
+    hint: "Work from what goes wrong now. Get it to stay up first, then make the data right.",
     win: "Borrow late, give back early: threads, connections, locks and memory. Let the database settle who was first. And know what each annotation really does. That’s most of what a senior Spring interview is about.",
     setup: { ...DEFAULT_CONFIG },
     faults: { ...DEFAULT_FAULTS, checkouts: 75, lists: 40, paymentSlowMs: 3000, sale: 0.3, saleStock: 600 },
@@ -268,6 +270,7 @@ export class SpringLab {
   private grouped: { of: unknown; list: Array<Problem<IncidentType, StageId>> } = { of: null, list: [] };
   /** Derived once per replay: snapshots are taken many times a second. */
   private incidents: SpringSnapshot["incidents"] = [];
+  private kinds: SpringSnapshot["kinds"] = [];
   private stageCounts: SpringSnapshot["stageCounts"] = {};
 
   constructor() {
@@ -314,6 +317,7 @@ export class SpringLab {
       crashes,
       window,
       incidents: this.incidents,
+      kinds: this.kinds,
       problems: this.problems(),
       stageCounts: this.stageCounts,
       request,
@@ -420,6 +424,7 @@ export class SpringLab {
     // open a typical incident, not whichever came first
     const counts = new Map<Cause, number>();
     const hit = this.result.requests.filter((r) => r.incidents.length);
+    this.kinds = this.result.requests.map((r) => r.kind);
     for (const r of hit) counts.set(r.incidents[0].cause, (counts.get(r.incidents[0].cause) ?? 0) + 1);
     const typical = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
     const first = hit.find((r) => r.incidents[0].cause === typical && !r.incidents[0].via) ?? hit.find((r) => r.incidents[0].cause === typical);
@@ -453,6 +458,7 @@ export class SpringLab {
 
   private derive(): void {
     const hit = this.result.requests.filter((r) => r.incidents.length);
+    this.kinds = this.result.requests.map((r) => r.kind);
     this.incidents = hit.map((r) => ({ id: r.id, kind: r.kind, types: r.incidents.map((i) => i.type), detail: r.incidents[0].detail }));
     const stageOf = new Map<Cause, StageId>();
     this.stageCounts = {};

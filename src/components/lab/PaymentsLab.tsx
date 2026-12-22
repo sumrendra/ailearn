@@ -1,13 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { CHALLENGES, PaymentsLab as PayModel, type PaySnapshot } from "@/engines/payments/lab";
+import { PaymentsLab as PayModel, type PaySnapshot } from "@/engines/payments/lab";
 import type { Diagnosis, Faults, IncidentType, PayConfig, StageId, Step } from "@/engines/payments/sim";
-import { ActiveChallengeCard, ChallengeList, ChallengesButton, EventLog, LabFrame, LabSidebar, SegControl, type SideTab } from "./shell/LabChrome";
+import { EventLog, LabFrame, LabSidebar, SegControl } from "./shell/LabChrome";
 import { Field, Range, Toggle } from "./shell/Controls";
 import { IncidentPicker } from "./shell/IncidentPicker";
 import { useLabMetrics, type AnchorMap, type LabEvent, type LabFlow, type LabModel, type LogEntry, type MetricsStore } from "./shell/store";
-import { useChallengeHash } from "./shell/labKeys";
 import { useLabDriver } from "./shell/useLabDriver";
 import shell from "./shell/lab.module.css";
 import styles from "./shell/pipeline-lab.module.css";
@@ -415,7 +414,7 @@ const FAULT_INFO: ReadonlyArray<{ k: keyof Faults; label: string; max: number }>
 function FaultsPanel({ snap, onFaults }: { snap: PaySnapshot; onFaults: (f: Partial<Faults>) => void }) {
   return (
     <div className={own.faults}>
-      <p className={styles.legend}>How often each thing goes wrong, per checkout. Challenges set these for you; in free play, crank them up and see what holds.</p>
+      <p className={styles.legend}>How often each thing goes wrong, per checkout. Crank them up and see what holds.</p>
       <div className={own.faultGrid}>
         {FAULT_INFO.map((f) => (
           <Range key={f.k} label={f.label} value={snap.faults[f.k]} min={0} max={f.max} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => onFaults({ [f.k]: v })} />
@@ -459,8 +458,6 @@ function BottomPanel({ store, logs, onPick, onFaults }: { store: Store; logs: Lo
 interface Actions {
   set: (patch: Partial<PayConfig>) => void;
   preset: (p: "naive" | "safe") => void;
-  openChallenges: () => void;
-  startFirst: () => void;
 }
 
 function Inspector({ stage, focusKey, store, actions, error }: { stage: StageId | null; focusKey: keyof PayConfig | null; store: Store; actions: Actions; error: string | null }) {
@@ -579,14 +576,6 @@ function Inspector({ stage, focusKey, store, actions, error }: { stage: StageId 
                 <b>Check the scorecard</b> for new problems, and the p95 for slowness.
               </li>
             </ol>
-            <div className="btn-row">
-              <button type="button" className="btn primary" onClick={actions.startFirst}>
-                Start the first challenge
-              </button>
-              <button type="button" className="btn" onClick={actions.openChallenges}>
-                All {CHALLENGES.length} challenges
-              </button>
-            </div>
             <p className="note">You start with a naive payment system and realistic faults: {snap.incidents.length} of {snap.metrics.attempts} checkouts go wrong.</p>
             <h4>Shortcuts</h4>
             <div className="btn-row">
@@ -614,10 +603,7 @@ export function PaymentsLab() {
   const { modelRef, rootRef, dotsSvgRef, structSnap, metricsStore, logs, paused, setPaused, sync, resetVisuals, onAnchorsMeasured } = useLabDriver<PaySnapshot, Adapter>(() => new Adapter());
   const [stage, setStage] = useState<StageId | null>(null);
   const [focusKey, setFocusKey] = useState<keyof PayConfig | null>(null);
-  const [sideTab, setSideTab] = useState<SideTab>("inspect");
-  const [showHint, setShowHint] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const live = useLabMetrics(metricsStore);
   const lab = () => modelRef.current?.lab ?? null;
 
   const pick = useCallback(
@@ -642,24 +628,13 @@ export function PaymentsLab() {
   const select = useCallback((s: StageId) => {
     setStage(s);
     setFocusKey(null);
-    setSideTab("inspect");
     setError(null);
   }, []);
   const fix = useCallback((d: Diagnosis) => {
     setStage(d.key ? KEY_STAGE[d.key] : d.stage);
     setFocusKey(d.key ?? null);
-    setSideTab("inspect");
     setError(null);
   }, []);
-  const startChallenge = (id: string) => {
-    lab()?.startChallenge(id);
-    setShowHint(false);
-    setSideTab("inspect");
-    setStage(null);
-    setFocusKey(null);
-    resetVisuals();
-  };
-  useChallengeHash(CHALLENGES, startChallenge);
   const actions: Actions = {
     set: (patch) => {
       setError(lab()?.configure(patch) ?? null);
@@ -670,32 +645,24 @@ export function PaymentsLab() {
       setFocusKey(null);
       sync();
     },
-    openChallenges: () => setSideTab("challenges"),
-    startFirst: () => startChallenge(CHALLENGES[0].id),
   };
 
-  const ch = live.challenge;
   return (
     <LabFrame
       rootRef={rootRef}
       title="Payments Lab"
-      addButtons={
-        <ChallengesButton topic="payments" completed={live.completed} total={CHALLENGES.length} onOpen={() => setSideTab("challenges")} />
-      }
       paused={paused}
       onTogglePause={() => setPaused((p) => !p)}
       onReset={() => {
         const l = lab();
         if (!l) return;
-        if (l.snapshot().challenge) l.restartChallenge();
-        else l.loadPreset("naive");
+        l.loadPreset("naive");
         resetVisuals();
         setStage(null);
         setFocusKey(null);
       }}
       board={<Board store={metricsStore} selected={stage} onSelect={select} onFix={fix} onPick={pick} dotsSvgRef={dotsSvgRef} onAnchorsMeasured={onAnchorsMeasured} layoutKey={structSnap} />}
       logs={logs}
-      onChallenges={() => setSideTab("challenges")}
       bottomName="trace"
       bottomHeight={225}
       bottom={
@@ -711,22 +678,6 @@ export function PaymentsLab() {
       }
       sidebar={
         <LabSidebar
-          activeChallenge={
-            <ActiveChallengeCard
-              challenge={ch}
-              checks={ch?.checks}
-              showHint={showHint}
-              onToggleHint={() => setShowHint((h) => !h)}
-              onRestart={() => startChallenge(ch?.id ?? CHALLENGES[0].id)}
-              onClose={() => {
-                lab()?.stopChallenge();
-                setShowHint(false);
-                sync();
-              }}
-            />
-          }
-          sideTab={sideTab}
-          onChangeTab={setSideTab}
           inspector={
             <>
               {stage ? (
@@ -746,7 +697,6 @@ export function PaymentsLab() {
               <Inspector stage={stage} focusKey={focusKey} store={metricsStore} actions={actions} error={error} />
             </>
           }
-          challenges={<ChallengeList topic="payments" challenges={CHALLENGES.map((c) => ({ ...c, goal: `${c.pattern}. ${c.goal}` }))} completed={live.completed} currentId={ch?.id ?? null} onStart={startChallenge} />}
         />
       }
     />

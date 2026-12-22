@@ -772,6 +772,8 @@ interface NodeRuntime {
 /* ------------------------------------------------------------------ engine */
 export interface ArchOptions {
   random?: () => number;
+  /** Told about every sampled request, as it finishes. */
+  onRequest?: (r: { t: number; ms: number; error: boolean; noisy: boolean; cls: RequestClass }) => void;
 }
 
 export class ArchitectureLab {
@@ -808,7 +810,10 @@ export class ArchitectureLab {
   /** When the current day started. */
   private dayFrom = 0;
 
+  private readonly onRequest: ArchOptions["onRequest"];
+
   constructor(options?: ArchOptions) {
+    this.onRequest = options?.onRequest;
     this.random = options?.random ?? mulberry32(11);
     this.loadTemplate("monolith");
   }
@@ -1346,7 +1351,9 @@ export class ArchitectureLab {
     this.sampleAcc += dt * 360;
     while (this.sampleAcc >= 1) {
       this.sampleAcc -= 1;
-      this.samples.push(this.sampleRequest());
+      const r = this.sampleRequest();
+      this.samples.push(r);
+      this.onRequest?.(r);
     }
     while (this.samples.length && this.samples[0].t < this.t - 3) this.samples.shift();
 

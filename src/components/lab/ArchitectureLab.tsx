@@ -27,7 +27,8 @@ import {
   type TemplateId,
 } from "@/engines/system/architecture";
 import type { DiagnosisFix } from "@/engines/system/architecture-diagnosis";
-import { ActiveChallengeCard, ChallengeList, ChallengesButton, LabFrame, LabSidebar, SegControl, type SideTab } from "./shell/LabChrome";
+import { useSavedWins } from "@/lib/progress";
+import { ActiveChallengeCard, LabFrame, LabSidebar, SegControl } from "./shell/LabChrome";
 import { Field, Range, Toggle } from "./shell/Controls";
 import { curve, useLabMetrics, type AnchorMap, type MetricsStore } from "./shell/store";
 import { useLabDriver } from "./shell/useLabDriver";
@@ -368,7 +369,6 @@ interface Actions {
   failPrimary: (id: string, shard: number) => void;
   toggleSlow: (id: string) => void;
   toggleSlowServer: (id: string, i: number) => void;
-  startFirst: () => void;
   flush: (id: string) => void;
   spike: () => void;
   remove: (id: string) => string | null;
@@ -378,7 +378,6 @@ interface Actions {
   options: (id: string) => Array<{ id: string; name: string; linked: boolean }>;
   loadTemplate: (id: TemplateId) => void;
   share: () => void;
-  openChallenges: () => void;
 }
 
 function NodeInspector({ node: n, snap, actions, focus }: { node: NodeView; snap: ArchSnapshot; actions: Actions; focus: keyof NodeSettings | null }) {
@@ -658,11 +657,6 @@ function Overview({ snap, actions, shareMsg }: { snap: ArchSnapshot; actions: Ac
               <b>Watch the numbers.</b> One fix often uncovers the next bottleneck.
             </li>
           </ol>
-          <div className="btn-row">
-            <button type="button" className="btn primary" onClick={actions.startFirst}>
-              Start the first challenge
-            </button>
-          </div>
         </>
       )}
       <div className={shell.stat}>
@@ -732,11 +726,6 @@ function Overview({ snap, actions, shareMsg }: { snap: ArchSnapshot; actions: Ac
         <li>Lose zone A before and after spreading everything over zones.</li>
         <li>Let one noisy client send 2,000 a second, then limit it.</li>
       </ul>
-      <div className="btn-row">
-        <button type="button" className="btn" onClick={actions.openChallenges}>
-          Open challenges →
-        </button>
-      </div>
     </>
   );
 }
@@ -793,11 +782,11 @@ function AddMenu({ store, open, setOpen, onAdd }: { store: Store; open: boolean;
 }
 
 /* ------------------------------------------------------------------ lab */
-/** Opens a template, challenge or shared design from the URL hash: #t=media, #c=no-spof, #d=<design>. */
+/** Opens a template, challenge or shared design from the URL hash: #free&t=media, #free&do=no-spof, #free&d=<design>. */
 function openFromHash(lab: ArchModel): boolean {
   const params = new URLSearchParams(window.location.hash.slice(1));
   const t = params.get("t");
-  const c = params.get("c");
+  const c = params.get("do");
   const d = params.get("d");
   if (d) {
     const design = decodeDesign(d);
@@ -824,7 +813,6 @@ export function ArchitectureLab() {
   >(() => new ArchModel(), openFromHash);
   const [selection, setSelection] = useState<string | null>(null);
   const [focus, setFocus] = useState<keyof NodeSettings | null>(null);
-  const [sideTab, setSideTab] = useState<SideTab>("inspect");
   const [showHint, setShowHint] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [shareMsg, setShareMsg] = useState<string | null>(null);
@@ -844,7 +832,6 @@ export function ArchitectureLab() {
   const select = useCallback((id: string) => {
     setSelection(id);
     setFocus(null);
-    setSideTab("inspect");
   }, []);
 
   const add = useCallback(
@@ -860,16 +847,6 @@ export function ArchitectureLab() {
       } else setToolbarErr(r.error);
     },
     [modelRef, sync, select],
-  );
-
-  const startChallenge = useCallback(
-    (id: string) => {
-      modelRef.current?.startChallenge(id);
-      setShowHint(false);
-      setSideTab("inspect");
-      resetBoard();
-    },
-    [modelRef, resetBoard],
   );
 
   const toggleZone = useCallback(() => {
@@ -891,7 +868,6 @@ export function ArchitectureLab() {
       }
       if (f.action === null) {
         setSelection(f.node);
-        setSideTab("inspect");
         // clear first, so pressing the button twice scrolls to the control again
         setFocus(null);
         requestAnimationFrame(() => setFocus(f.field));
@@ -914,13 +890,12 @@ export function ArchitectureLab() {
     [modelRef, add, resetBoard, sync],
   );
 
-  // a link such as #c=lose-zone also works while the lab is already open
+  // a link such as #free&do=lose-zone also works while the lab is already open
   useEffect(() => {
     const onHash = () => {
       const lab = modelRef.current;
       if (!lab || !openFromHash(lab)) return;
       setShowHint(false);
-      setSideTab("inspect");
       resetBoard();
     };
     window.addEventListener("hashchange", onHash);
@@ -961,7 +936,6 @@ export function ArchitectureLab() {
       modelRef.current?.toggleSlowInstance(id, i);
       sync();
     },
-    startFirst: () => startChallenge(CHALLENGES[0].id),
     flush: (id) => {
       modelRef.current?.flushCache(id);
       sync();
@@ -998,16 +972,16 @@ export function ArchitectureLab() {
     share: () => {
       const lab = modelRef.current;
       if (!lab) return;
-      const url = `${window.location.origin}${window.location.pathname}#d=${encodeDesign(lab.exportDesign())}`;
+      const url = `${window.location.origin}${window.location.pathname}#free&d=${encodeDesign(lab.exportDesign())}`;
       window.history.replaceState(null, "", url);
       navigator.clipboard?.writeText(url).then(
         () => setShareMsg("Link copied. Anyone who opens it gets this design."),
         () => setShareMsg("Couldn't copy automatically: the link is now in the address bar."),
       );
     },
-    openChallenges: () => setSideTab("challenges"),
   };
 
+  useSavedWins("system-design", live.completed);
   const at = CHALLENGES.findIndex((c) => c.id === live.challenge?.id);
   const nextId = at >= 0 ? CHALLENGES[at + 1]?.id : undefined;
 
@@ -1017,7 +991,6 @@ export function ArchitectureLab() {
       title="Architecture Lab"
       addButtons={
         <>
-          <ChallengesButton topic="system-design" completed={live.completed} total={CHALLENGES.length} onOpen={() => setSideTab("challenges")} />
           <AddMenu store={metricsStore} open={addOpen} setOpen={setAddOpen} onAdd={add} />
           {toolbarErr ? <span className={shell.errMsg}>{toolbarErr}</span> : null}
         </>
@@ -1035,7 +1008,6 @@ export function ArchitectureLab() {
       paused={paused}
       onTogglePause={() => setPaused((p) => !p)}
       onReset={handleReset}
-      onChallenges={() => setSideTab("challenges")}
       hasNext={false}
       board={
         <ArchBoard
@@ -1056,7 +1028,7 @@ export function ArchitectureLab() {
             <ActiveChallengeCard
               challenge={live.challenge}
               checks={live.challenge?.goals}
-              onNext={nextId ? () => startChallenge(nextId) : undefined}
+              onNext={nextId ? () => window.location.assign(`#c=${nextId}`) : undefined}
               showHint={showHint}
               onToggleHint={() => setShowHint((h) => !h)}
               onRestart={() => {
@@ -1070,8 +1042,6 @@ export function ArchitectureLab() {
               }}
             />
           }
-          sideTab={sideTab}
-          onChangeTab={setSideTab}
           inspector={
             <>
               {selection ? (
@@ -1083,15 +1053,6 @@ export function ArchitectureLab() {
               ) : null}
               <Inspector store={metricsStore} selection={selection} focus={focus} actions={actions} shareMsg={shareMsg} />
             </>
-          }
-          challenges={
-            <ChallengeList
-              topic="system-design"
-              challenges={CHALLENGES}
-              completed={live.completed}
-              currentId={live.challenge?.id ?? null}
-              onStart={startChallenge}
-            />
           }
         />
       }

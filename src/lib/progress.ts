@@ -100,6 +100,12 @@ export function useTopicProgress(slug: string): TopicProgress {
   return useProgress()[slug] ?? NONE;
 }
 
+const NO_WINS: ReadonlyArray<string> = [];
+/** The lab challenges solved on this device. */
+export function useWins(slug: string): ReadonlyArray<string> {
+  return useTopicProgress(slug).wins ?? NO_WINS;
+}
+
 /** The challenges won in this visit plus those saved on this device; saves new wins as they happen. */
 export function useSavedWins(slug: string, completed: ReadonlyArray<string>): ReadonlyArray<string> {
   const saved = useTopicProgress(slug).wins;

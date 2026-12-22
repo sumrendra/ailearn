@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { CATEGORY_LABEL, DOCS, QUESTIONS, type QuestionKind } from "@/engines/rag/corpus";
-import { CHALLENGES, RagLab as RagModel, type RagSnapshot, type StageId } from "@/engines/rag/lab";
+import { RagLab as RagModel, type RagSnapshot, type StageId } from "@/engines/rag/lab";
+import { diagnose, type Diagnosis } from "@/engines/rag/diagnose";
 import { DEFAULT_CONFIG, OPTIONS, chunkDoc, type RagConfig, type Trace, type Verdict } from "@/engines/rag/pipeline";
-import { ActiveChallengeCard, ChallengeList, ChallengesButton, EventLog, LabFrame, LabSidebar, SegControl, type SideTab } from "./shell/LabChrome";
+import { EventLog, LabFrame, LabSidebar, SegControl } from "./shell/LabChrome";
 import { Field, Range, Toggle } from "./shell/Controls";
 import { useLabMetrics, type AnchorMap, type LabEvent, type LabFlow, type LabModel, type LogEntry, type MetricsStore } from "./shell/store";
-import { useChallengeHash } from "./shell/labKeys";
 import { useLabDriver } from "./shell/useLabDriver";
 import shell from "./shell/lab.module.css";
 import styles from "./shell/pipeline-lab.module.css";
@@ -51,46 +51,6 @@ const STAGE_TITLE: Record<StageId, string> = {
   llm: "LLM",
   answer: "Answer",
 };
-
-/* ------------------------------------------------------------------ diagnosis */
-interface Diagnosis {
-  stage: StageId;
-  /** What went wrong, in one plain sentence. */
-  problem: string;
-  /** What to try, phrased as an action. */
-  fix: string;
-  /** The setting the fix points at (highlighted when you click "Fix it here"). */
-  key?: keyof RagConfig;
-}
-
-/** Turns a trace into the stage-by-stage diagnosis interviewers ask for: where it broke, and what to change. */
-function diagnose(t: Trace, c: RagConfig): Diagnosis | null {
-  if (!t.verdict || t.verdict === "correct") return null;
-  const why = t.why;
-  if (t.verdict === "cache-wrong") return { stage: "cache", problem: "The cache returned the answer to a different question.", fix: "Raise the similarity threshold, and never cache questions that contain IDs or numbers.", key: "cacheThreshold" };
-  if (t.route === "sql") return { stage: "router", problem: "The keyword router sent a documentation question to the SQL tool.", fix: "Switch the router to the LLM classifier: it reads intent, not keywords.", key: "route" };
-  if (/SQL/.test(why)) return { stage: "router", problem: "This question needs a number from the database. No document contains it.", fix: "Turn on the router (LLM classifier) so counts and averages go to the SQL tool.", key: "route" };
-  if (t.verdict === "leak" && /deleted/.test(why)) return { stage: "sources", problem: "Deleted customer data is still in the index.", fix: "Switch index sync to streaming, so the deletion reaches the index now.", key: "sync" };
-  if (t.verdict === "leak") return { stage: "retriever", problem: "A document this user may not read reached the prompt.", fix: c.aclFilter ? "Access control is on: now let the LLM decline when nothing relevant is left." : "Turn on access control in the Retriever, so restricted chunks are filtered before search.", key: c.aclFilter ? "abstain" : "aclFilter" };
-  if (t.verdict === "injected") return { stage: "llm", problem: "The model obeyed an instruction hidden in a community forum post.", fix: "Tell the LLM to treat retrieved text as data (or index official sources only).", key: "guard" };
-  if (t.verdict === "stale") return { stage: "retriever", problem: "An outdated version of the policy won over the current one.", fix: "Exclude superseded documents in the Retriever, or tell the LLM to prefer the newest source.", key: "currentOnly" };
-  if (t.verdict === "missed") return { stage: "llm", problem: "The model declined a question the documents do answer.", fix: "Lower the LLM's relevance threshold a little.", key: "abstainThreshold" };
-  if (/chunking split/.test(why)) return { stage: "chunker", problem: "No chunk holds the whole answer: chunking cut it apart.", fix: "Use structure-aware chunking (and look at the Chunks tab to see the cuts).", key: "chunker" };
-  if (/lost in the middle/.test(why)) return { stage: "context", problem: "The answer was in the prompt, but buried in the middle of a long one.", fix: c.rerank ? "Put fewer chunks in the prompt (k ≤ 4)." : "Turn on the reranker so the best chunk comes first, or use fewer chunks.", key: c.rerank ? "k" : "rerank" };
-  if (/below the top/.test(why)) return { stage: "reranker", problem: "Search found the answer, but ranked it too low to reach the prompt.", fix: "Turn on the reranker: it re-scores candidates by how well they answer the question.", key: "rerank" };
-  if (/wasn't retrieved/.test(why)) {
-    if (t.kind === "multihop") return { stage: "retriever", problem: "One search only finds half of a two-part question.", fix: "Turn on query decomposition in the Retriever.", key: "decompose" };
-    if (c.retrieval === "dense") return { stage: "retriever", problem: "Vector search never found the passage. Exact codes all look alike to embeddings.", fix: "Switch the Retriever to hybrid search (vectors + BM25).", key: "retrieval" };
-    if (c.retrieval === "keyword") return { stage: "retriever", problem: "Keyword search never found the passage: the question uses different words.", fix: "Switch the Retriever to hybrid search (vectors + BM25).", key: "retrieval" };
-    return { stage: "retriever", problem: "Search never found the passage.", fix: "Try contextual headers in the Chunker, or query rewriting in the Retriever.", key: "contextualHeaders" };
-  }
-  if (t.verdict === "hallucinated") {
-    return c.abstain
-      ? { stage: "llm", problem: "The documents don’t answer this, but the evidence scored above the decline threshold.", fix: "Raise the LLM’s relevance threshold slightly (watch that real questions still pass).", key: "abstainThreshold" }
-      : { stage: "llm", problem: "Nothing relevant was found, so the model made something up.", fix: "Let the LLM decline when the evidence is weak.", key: "abstain" };
-  }
-  return { stage: "llm", problem: why, fix: "" };
-}
 
 const KEY_STAGE: Partial<Record<keyof RagConfig, StageId>> = {
   trustedOnly: "sources", sync: "sources", chunker: "chunker", chunkSize: "chunker", overlap: "chunker", contextualHeaders: "chunker",
@@ -647,8 +607,6 @@ interface Actions {
   remove: () => void;
   rebuild: () => void;
   preset: (p: "naive" | "solid") => void;
-  openChallenges: () => void;
-  startFirst: () => void;
 }
 
 function Inspector({ stage, focusKey, store, actions, error }: { stage: StageId | null; focusKey: keyof RagConfig | null; store: Store; actions: Actions; error: string | null }) {
@@ -810,14 +768,6 @@ function Inspector({ stage, focusKey, store, actions, error }: { stage: StageId 
                 <b>Check nothing else broke,</b> and keep an eye on latency and cost.
               </li>
             </ol>
-            <div className="btn-row">
-              <button type="button" className="btn primary" onClick={actions.startFirst}>
-                Start the first challenge
-              </button>
-              <button type="button" className="btn" onClick={actions.openChallenges}>
-                All 13 challenges
-              </button>
-            </div>
             <p className="note">You start with a naive pipeline: {snap.rows.filter((r) => r.ok).length} of {snap.rows.length} right. Click any stage on the board to see its settings.</p>
             <h4>Shortcuts</h4>
             <div className="btn-row">
@@ -845,10 +795,7 @@ export function RagLab() {
   const { modelRef, rootRef, dotsSvgRef, structSnap, metricsStore, logs, paused, setPaused, sync, resetVisuals, onAnchorsMeasured } = useLabDriver<RagSnapshot, Adapter>(() => new Adapter());
   const [stage, setStage] = useState<StageId | null>(null);
   const [focusKey, setFocusKey] = useState<keyof RagConfig | null>(null);
-  const [sideTab, setSideTab] = useState<SideTab>("inspect");
-  const [showHint, setShowHint] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const live = useLabMetrics(metricsStore);
   const lab = () => modelRef.current?.lab ?? null;
 
   const ask = useCallback(
@@ -862,26 +809,15 @@ export function RagLab() {
   const select = useCallback((s: StageId) => {
     setStage(s);
     setFocusKey(null);
-    setSideTab("inspect");
     setError(null);
   }, []);
   const fix = useCallback((d: Diagnosis) => {
     const target = d.key ? (KEY_STAGE[d.key] ?? d.stage) : d.stage;
     setStage(target);
     setFocusKey(d.key ?? null);
-    setSideTab("inspect");
     setError(null);
   }, []);
 
-  const startChallenge = (id: string) => {
-    lab()?.startChallenge(id);
-    setShowHint(false);
-    setSideTab("inspect");
-    setStage(null);
-    setFocusKey(null);
-    resetVisuals();
-  };
-  useChallengeHash(CHALLENGES, startChallenge);
 
   const actions: Actions = {
     set: (patch) => {
@@ -905,53 +841,29 @@ export function RagLab() {
       setFocusKey(null);
       sync();
     },
-    openChallenges: () => setSideTab("challenges"),
-    startFirst: () => startChallenge(CHALLENGES[0].id),
   };
 
-  const ch = live.challenge;
   return (
     <LabFrame
       rootRef={rootRef}
       title="RAG Lab"
-      addButtons={
-        <ChallengesButton topic="rag" completed={live.completed} total={CHALLENGES.length} onOpen={() => setSideTab("challenges")} />
-      }
       paused={paused}
       onTogglePause={() => setPaused((p) => !p)}
       onReset={() => {
         const l = lab();
         if (!l) return;
-        if (l.snapshot().challenge) l.restartChallenge();
-        else l.reset();
+        l.reset();
         resetVisuals();
         setStage(null);
         setFocusKey(null);
       }}
       board={<Board store={metricsStore} selected={stage} onSelect={select} onFix={fix} onAsk={ask} dotsSvgRef={dotsSvgRef} onAnchorsMeasured={onAnchorsMeasured} layoutKey={structSnap} />}
       logs={logs}
-      onChallenges={() => setSideTab("challenges")}
       bottomName="trace"
       bottomHeight={260}
       bottom={<BottomPanel store={metricsStore} logs={logs} onAsk={ask} />}
       sidebar={
         <LabSidebar
-          activeChallenge={
-            <ActiveChallengeCard
-              challenge={ch}
-              checks={ch?.checks}
-              showHint={showHint}
-              onToggleHint={() => setShowHint((h) => !h)}
-              onRestart={() => startChallenge(ch?.id ?? CHALLENGES[0].id)}
-              onClose={() => {
-                lab()?.stopChallenge();
-                setShowHint(false);
-                sync();
-              }}
-            />
-          }
-          sideTab={sideTab}
-          onChangeTab={setSideTab}
           inspector={
             <>
               {stage ? (
@@ -970,15 +882,6 @@ export function RagLab() {
               ) : null}
               <Inspector stage={stage} focusKey={focusKey} store={metricsStore} actions={actions} error={error} />
             </>
-          }
-          challenges={
-            <ChallengeList
-              topic="rag"
-              challenges={CHALLENGES.map((c) => ({ ...c, goal: `${c.pattern}. ${c.goal}` }))}
-              completed={live.completed}
-              currentId={ch?.id ?? null}
-              onStart={startChallenge}
-            />
           }
         />
       }

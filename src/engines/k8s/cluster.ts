@@ -1468,7 +1468,8 @@ export class K8sCluster {
       }
 
       // 3. Scale up newRS within maxTotal = R + S
-      const projectedTotal = allDeployPods.length;
+      // a deleted pod still belongs to its ReplicaSet, which will replace it: its place isn't free
+      const projectedTotal = Math.max(allDeployPods.length, newRS.desired + oldRSs.reduce((sum, r) => sum + r.desired, 0));
       if (newRS.desired < R && projectedTotal < maxTotal) {
         const up = Math.min(R - newRS.desired, maxTotal - projectedTotal);
         if (up > 0) {

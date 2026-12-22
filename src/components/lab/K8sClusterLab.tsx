@@ -25,7 +25,8 @@ import type {
   ServiceType,
   ServiceView,
 } from "@/engines/k8s/types";
-import { ActiveChallengeCard, ChallengeList, ChallengesButton, EventLog, LabFrame, LabSidebar, SegControl, type SideTab } from "./shell/LabChrome";
+import { useSavedWins } from "@/lib/progress";
+import { ActiveChallengeCard, EventLog, LabFrame, LabSidebar, SegControl } from "./shell/LabChrome";
 import { Spot } from "./shell/Controls";
 import { BoardWithHead, DiagnosisBox, HowToUse } from "./shell/Diagnosis";
 import { useLabMetrics, type AnchorMap, type LabEvent, type LabFlow, type LabModel, type LogEntry, type MetricsStore } from "./shell/store";
@@ -801,7 +802,7 @@ function NewServiceForm({ snap, actions }: { snap: ClusterSnapshot; actions: Act
   );
 }
 
-function Overview({ snap, actions, onLoad, onStartFirst, focus }: { snap: ClusterSnapshot; actions: Actions; onLoad: (id: ScenarioId) => void; onStartFirst: () => void; focus: K8sFocus | null }) {
+function Overview({ snap, actions, onLoad, focus }: { snap: ClusterSnapshot; actions: Actions; onLoad: (id: ScenarioId) => void; focus: K8sFocus | null }) {
   const pods = snap.nodes.flatMap((n) => n.pods);
   const running = pods.filter((p) => p.status === "Running" && p.ready).length;
   const a = snap.autoscaler;
@@ -827,7 +828,6 @@ function Overview({ snap, actions, onLoad, onStartFirst, focus }: { snap: Cluste
               <b>Check with kubectl.</b> The tab under the board runs real commands: <code>get pods</code>, <code>describe pod</code>, <code>get events</code>.
             </>,
           ]}
-          onStart={onStartFirst}
         />
       )}
       <div className={shell.stat}>
@@ -872,7 +872,7 @@ function Overview({ snap, actions, onLoad, onStartFirst, focus }: { snap: Cluste
   );
 }
 
-function Inspector({ store, selection, actions, onLoad, onStartFirst, focus }: { store: Store; selection: Selection; actions: Actions; onLoad: (id: ScenarioId) => void; onStartFirst: () => void; focus: K8sFocus | null }) {
+function Inspector({ store, selection, actions, onLoad, focus }: { store: Store; selection: Selection; actions: Actions; onLoad: (id: ScenarioId) => void; focus: K8sFocus | null }) {
   const snap = useLabMetrics(store);
   if (selection?.kind === "deploy") {
     const d = snap.deployments.find((x) => x.name === selection.name);
@@ -893,7 +893,7 @@ function Inspector({ store, selection, actions, onLoad, onStartFirst, focus }: {
   }
   if (selection?.kind === "new-deploy") return <NewDeployForm key={selection.seq} snap={snap} actions={actions} />;
   if (selection?.kind === "new-svc") return <NewServiceForm key={selection.seq} snap={snap} actions={actions} />;
-  return <Overview snap={snap} actions={actions} onLoad={onLoad} onStartFirst={onStartFirst} focus={focus} />;
+  return <Overview snap={snap} actions={actions} onLoad={onLoad} focus={focus} />;
 }
 
 /* ------------------------------------------------------------------ bottom panel: events + kubectl */
@@ -1069,7 +1069,7 @@ function K8sDiagnosisBox({ store, onFix }: { store: Store; onFix: (f: K8sFix) =>
 /* ------------------------------------------------------------------ lab */
 function openFromHash(m: K8sLabModel): boolean {
   const params = new URLSearchParams(window.location.hash.slice(1));
-  const c = params.get("c");
+  const c = params.get("do");
   const s = params.get("s") as ScenarioId | null;
   if (c && CHALLENGES.some((x) => x.id === c)) {
     m.cluster.startChallenge(c);
@@ -1088,7 +1088,6 @@ export function K8sClusterLab() {
     K8sLabModel
   >(() => new K8sLabModel(), openFromHash);
   const [selection, setSelection] = useState<Selection>(null);
-  const [sideTab, setSideTab] = useState<SideTab>("inspect");
   const [showHint, setShowHint] = useState(false);
   const [focus, setFocus] = useState<K8sFocus | null>(null);
   const scenarioRef = useRef<ScenarioId>("starter");
@@ -1097,7 +1096,6 @@ export function K8sClusterLab() {
   const select = useCallback((s: Selection) => {
     setSelection(s);
     setFocus(null);
-    setSideTab("inspect");
   }, []);
 
   const reset = useCallback(() => {
@@ -1130,11 +1128,11 @@ export function K8sClusterLab() {
   const startChallenge = (id: string) => {
     modelRef.current?.cluster.startChallenge(id);
     setShowHint(false);
-    setSideTab("inspect");
     reset();
   };
-  // openFromHash handles the first load; this handles a new #c= while the lab is open
+  // openFromHash handles the first load; this handles a new one while the lab is open
   useChallengeHash(CHALLENGES, startChallenge, false);
+  useSavedWins("kubernetes", live.completed);
   const at = CHALLENGES.findIndex((c) => c.id === live.challenge?.id);
   const next = at >= 0 ? CHALLENGES[at + 1] : undefined;
 
@@ -1149,7 +1147,6 @@ export function K8sClusterLab() {
       return;
     }
     const t = f.target;
-    setSideTab("inspect");
     setSelection(t && t.kind !== "overview" ? t : null);
     setFocus(f.focus ?? null);
   };
@@ -1160,7 +1157,6 @@ export function K8sClusterLab() {
       title="Cluster Lab"
       addButtons={
         <>
-        <ChallengesButton topic="kubernetes" completed={live.completed} total={CHALLENGES.length} onOpen={() => setSideTab("challenges")} />
         <AddMenu
           onAddNode={(size) => {
             actions.run((c) => c.addNode(size));
@@ -1184,7 +1180,6 @@ export function K8sClusterLab() {
         </BoardWithHead>
       }
       logs={logs}
-      onChallenges={() => setSideTab("challenges")}
       hasNext={false}
       bottomName="kubectl"
       bottomHeight={250}
@@ -1205,11 +1200,9 @@ export function K8sClusterLab() {
                 setShowHint(false);
                 sync();
               }}
-              onNext={next ? () => startChallenge(next.id) : undefined}
+              onNext={next ? () => window.location.assign(`#c=${next.id}`) : undefined}
             />
           }
-          sideTab={sideTab}
-          onChangeTab={setSideTab}
           inspector={
             <>
               {selection ? (
@@ -1219,17 +1212,8 @@ export function K8sClusterLab() {
                   </button>
                 </div>
               ) : null}
-              <Inspector store={metricsStore} selection={selection} actions={actions} onLoad={load} onStartFirst={() => startChallenge(CHALLENGES[0].id)} focus={focus} />
+              <Inspector store={metricsStore} selection={selection} actions={actions} onLoad={load} focus={focus} />
             </>
-          }
-          challenges={
-            <ChallengeList
-              topic="kubernetes"
-              challenges={CHALLENGES}
-              completed={live.completed}
-              currentId={live.challenge?.id ?? null}
-              onStart={startChallenge}
-            />
           }
         />
       }

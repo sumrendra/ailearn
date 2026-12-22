@@ -49,8 +49,8 @@ export function BoardWithHead({ head, children }: { head: ReactNode; children: R
   );
 }
 
-/** "How to use this lab": the same three steps in every lab, plus the first challenge. */
-export function HowToUse({ steps, onStart }: { steps: ReadonlyArray<ReactNode>; onStart: () => void }) {
+/** "How to use this lab": the same three steps on every board. */
+export function HowToUse({ steps }: { steps: ReadonlyArray<ReactNode> }) {
   return (
     <>
       <h3>How to use this lab</h3>
@@ -59,11 +59,6 @@ export function HowToUse({ steps, onStart }: { steps: ReadonlyArray<ReactNode>; 
           <li key={i}>{s}</li>
         ))}
       </ol>
-      <div className="btn-row">
-        <button type="button" className="btn primary" onClick={onStart}>
-          Start the first challenge
-        </button>
-      </div>
     </>
   );
 }

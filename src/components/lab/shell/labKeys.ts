@@ -84,7 +84,7 @@ export function usePanelOpen(): boolean {
   );
 }
 
-/** Opens the challenge named in the URL (`#c=<id>`): on load when `onMount`, and when the hash changes. */
+/** Sets the board up for the challenge named in the URL (`#free&do=<id>`): on load when `onMount`, and when the hash changes. */
 export function useChallengeHash(challenges: ReadonlyArray<{ id: string }>, start: (id: string) => void, onMount = true): void {
   const startRef = useRef(start);
   useEffect(() => {
@@ -92,7 +92,7 @@ export function useChallengeHash(challenges: ReadonlyArray<{ id: string }>, star
   });
   useEffect(() => {
     const fromHash = () => {
-      const id = new URLSearchParams(window.location.hash.slice(1)).get("c");
+      const id = new URLSearchParams(window.location.hash.slice(1)).get("do");
       if (id && challenges.some((c) => c.id === id)) startRef.current(id);
     };
     if (onMount) fromHash();

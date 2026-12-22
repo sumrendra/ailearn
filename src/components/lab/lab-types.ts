@@ -3,7 +3,6 @@ import type { MetricsStore as GenericMetricsStore } from "./shell/store";
 
 export { createMetricsStore, curve, useLabMetrics } from "./shell/store";
 export type { AnchorBox, AnchorMap, LiveDot, LogEntry } from "./shell/store";
-export type { SideTab } from "./shell/LabChrome";
 
 export type MetricsStore = GenericMetricsStore<LabSnapshot>;
 

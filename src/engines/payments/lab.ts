@@ -40,7 +40,7 @@ export interface PaySnapshot {
   faults: Faults;
   metrics: PayMetrics;
   /** Attempts with at least one incident, in order. */
-  incidents: Array<{ id: number; types: IncidentType[] }>;
+  incidents: Array<{ id: number; types: IncidentType[]; /** Put right later by the reconciler. */ resolved: boolean }>;
   /** The different things that went wrong, most common first. */
   problems: Array<Problem<IncidentType, StageId>>;
   /** Incidents per stage (where each went wrong, per the diagnosis), for the board's badges. */
@@ -77,6 +77,9 @@ const SAFE: Partial<PayConfig> = {
   reconciler: true,
 };
 
+/** Stuck payments that the reconciler settled: nothing is wrong with them any more. */
+const resolved = (a: Attempt): boolean => a.resolvedByRecon && a.incidents.every((i) => i.type === "stuck");
+
 const zero = (label: string, pick: (m: PayMetrics) => number): Check => ({ label, test: (m) => pick(m) === 0 });
 
 const CHALLENGE_SPECS: readonly ChallengeSpec[] = [
@@ -96,7 +99,7 @@ const CHALLENGE_SPECS: readonly ChallengeSpec[] = [
     title: "Timeout after success",
     pattern: "Unknown outcomes",
     goal: "The PSP sometimes charges the card but its response never arrives. The mobile app can’t retry, so customers are told “failed” and pay again. Stop the double charges.",
-    hint: "A timeout means “I don’t know”, not “it failed”. Look at the API’s setting for timed-out PSP calls.",
+    hint: "A timeout means “I don’t know”, not “it failed”. Who does know whether the card was charged?",
     win: "Never turn a timeout into a failure. Retry with the same idempotency key (the PSP returns the original result) or ask the PSP for the payment’s status, and only then answer the customer.",
     setup: { ...SAFE, clientRetry: "off", unknown: "fail" },
     faults: { lostResponse: 0.06 },
@@ -174,7 +177,7 @@ const CHALLENGE_SPECS: readonly ChallengeSpec[] = [
     title: "Where did the cent go?",
     pattern: "Money as integers",
     goal: "Finance says the fees don’t add up: cents are missing. Find and fix it.",
-    hint: "Open an attempt with a money error and read the fee line. What is $15.00 × 1.5% in floating point?",
+    hint: "Open a failed payment and read the fee line. What is $15.00 × 1.5% in floating point?",
     win: "Never store or compute money in floating point. Use integer minor units (cents) with explicit rounding rules, and keep a double-entry ledger so every transaction balances to zero.",
     setup: { ...SAFE, money: "float" },
     faults: {},
@@ -209,7 +212,7 @@ const CHALLENGE_SPECS: readonly ChallengeSpec[] = [
     title: "Ship it",
     pattern: "Everything at once",
     goal: "All faults at once, at realistic rates. Zero double charges, money in limbo, broken orders, duplicates and money errors, with a p95 checkout under 2 seconds.",
-    hint: "Start from the naive system and fix one incident type at a time; the diagnosis box tells you where. Check the p95 at the end.",
+    hint: "Work from what goes wrong now, one kind of mistake at a time. Check the p95 at the end.",
     win: "That’s a payment system you can trust: idempotent at every hop, no dual writes, compensations, a double-entry ledger in integer cents, atomic balance updates, and a reconciler as the backstop.",
     setup: {},
     faults: DEFAULT_FAULTS,
@@ -284,7 +287,7 @@ export class PaymentsLab {
       config: { ...this.cfg },
       faults: { ...this.faults },
       metrics,
-      incidents: attempts.filter((a) => a.incidents.length).map((a) => ({ id: a.id, types: [...new Set(a.incidents.map((i) => i.type))] })),
+      incidents: attempts.filter((a) => a.incidents.length).map((a) => ({ id: a.id, types: [...new Set(a.incidents.map((i) => i.type))], resolved: resolved(a) })),
       problems: this.problems(),
       stageCounts,
       attempt,
@@ -349,8 +352,9 @@ export class PaymentsLab {
   /** Grouped once per replay: snapshots are taken many times a second. */
   private problems(): Array<Problem<IncidentType, StageId>> {
     if (this.grouped.of !== this.result) {
-      const hits = this.result.attempts.flatMap(({ id, incidents: [i] }) => {
-        if (!i) return [];
+      const hits = this.result.attempts.flatMap((a) => {
+        const { id, incidents: [i] } = a;
+        if (!i || resolved(a)) return [];
         const d = diagnose(i, this.cfg);
         return [{ id, type: i.type, stage: d.stage, fixable: !!d.key }];
       });

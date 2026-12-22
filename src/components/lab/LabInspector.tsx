@@ -18,10 +18,10 @@ import {
   useLabMetrics,
   type MetricsStore,
   type Selection,
-  type SideTab,
 } from "./lab-types";
 import type { KafkaFocus } from "@/engines/kafka/lab-diagnosis";
-import { ActiveChallengeCard, ChallengeList, LabSidebar, SegControl } from "./shell/LabChrome";
+import { useSavedWins } from "@/lib/progress";
+import { ActiveChallengeCard, LabSidebar, SegControl } from "./shell/LabChrome";
 import { Spot } from "./shell/Controls";
 import { HowToUse } from "./shell/Diagnosis";
 import shell from "./shell/lab.module.css";
@@ -866,7 +866,6 @@ function ClusterOverview({
               <b>Watch the event log.</b> Kafka explains each election, rebalance and rejected write there.
             </>,
           ]}
-          onStart={() => actions.startChallenge(CHALLENGES[0].id)}
         />
       )}
       <div className={shell.stat}>
@@ -1004,25 +1003,22 @@ const InspectorBody = memo(function InspectorBody({
 export function KafkaSidebar({
   snapshot,
   selection,
-  sideTab,
   showHint,
   metricsStore,
   actions,
-  onChangeTab,
   onToggleHint,
   focus,
 }: {
   snapshot: LabSnapshot;
   selection: Selection;
-  sideTab: SideTab;
   showHint: boolean;
   metricsStore: MetricsStore;
   actions: LabActions;
-  onChangeTab: (tab: SideTab) => void;
   onToggleHint: () => void;
   focus: KafkaFocus | null;
 }) {
   const live = useLabMetrics(metricsStore);
+  useSavedWins("kafka", live.completed);
   const at = CHALLENGES.findIndex((c) => c.id === live.challenge?.id);
   const next = at >= 0 ? CHALLENGES[at + 1] : undefined;
   return (
@@ -1034,11 +1030,9 @@ export function KafkaSidebar({
           onToggleHint={onToggleHint}
           onRestart={actions.restartChallenge}
           onClose={actions.stopChallenge}
-          onNext={next ? () => actions.startChallenge(next.id) : undefined}
+          onNext={next ? () => window.location.assign(`#c=${next.id}`) : undefined}
         />
       }
-      sideTab={sideTab}
-      onChangeTab={onChangeTab}
       inspector={
         <InspectorBody
           snapshot={snapshot}
@@ -1046,15 +1040,6 @@ export function KafkaSidebar({
           metricsStore={metricsStore}
           actions={actions}
           focus={focus}
-        />
-      }
-      challenges={
-        <ChallengeList
-          topic="kafka"
-          challenges={CHALLENGES}
-          completed={live.completed}
-          currentId={live.challenge?.id ?? null}
-          onStart={actions.startChallenge}
         />
       }
     />
