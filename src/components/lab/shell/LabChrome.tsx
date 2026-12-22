@@ -1,7 +1,9 @@
 "use client";
 
-import { memo, useId, useRef, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { memo, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { SpeedButton } from "@/components/scene/SpeedButton";
+import { useSavedWins } from "@/lib/progress";
+import { pressMarked, togglePanel, useLabKeys, usePanelOpen, type LabKey } from "./labKeys";
 import type { LabChallengeStatus, LogEntry } from "./store";
 import shell from "./lab.module.css";
 
@@ -24,7 +26,10 @@ export function LabFrame({
   logTitle = "Event log · newest first",
   bottom,
   bottomHeight,
+  bottomName = "log",
   sidebar,
+  onChallenges,
+  hasNext = true,
 }: {
   rootRef: RefObject<HTMLDivElement | null>;
   title: string;
@@ -40,11 +45,35 @@ export function LabFrame({
   bottom?: ReactNode;
   /** Height of the area under the board, px (default 168). */
   bottomHeight?: number;
+  /** What the area under the board is called on its show/hide button, e.g. "trace". */
+  bottomName?: string;
   sidebar: ReactNode;
+  /** Opens the challenge list (the C key). */
+  onChallenges: () => void;
+  /** The lab has a "Next incident" button, so N does something outside a won challenge too. */
+  hasNext?: boolean;
 }) {
+  const open = usePanelOpen();
+  const panelId = useId();
+  const [help, setHelp] = useState(false);
+  // The handlers change on every render; the key list only needs the current ones when a key is pressed.
+  const keys = useMemo<LabKey[]>(
+    () => [
+      { key: " ", label: paused ? "Resume" : "Pause", run: onTogglePause },
+      { key: "f", label: "Do what the box above the board suggests", run: () => pressMarked(rootRef, "data-lab-fix") },
+      { key: "n", label: hasNext ? "Next incident, or next challenge once you win" : "Next challenge, once you win", run: () => pressMarked(rootRef, "data-next-challenge", "data-lab-next") },
+      { key: "c", label: "Open the challenge list", run: onChallenges },
+      { key: "l", label: `Show or hide the ${bottomName}`, run: togglePanel },
+      { key: "r", shift: true, label: "Reset, or restart the challenge", run: onReset },
+      { key: "?", label: "Show these shortcuts", run: () => setHelp((h) => !h) },
+      { key: "escape", label: "", run: () => setHelp(false) },
+    ],
+    [paused, onTogglePause, rootRef, hasNext, onChallenges, bottomName, onReset],
+  );
+  useLabKeys(keys);
   return (
     <div
-      className={shell.lab}
+      className={`${shell.lab}${open ? "" : ` ${shell.panelClosed}`}`}
       ref={rootRef}
       style={bottomHeight ? ({ "--lab-bottom": `${bottomHeight}px` } as CSSProperties) : undefined}
     >
@@ -60,14 +89,46 @@ export function LabFrame({
         <button type="button" className="btn" onClick={onReset}>
           Reset
         </button>
+        <span className={shell.keysWrap}>
+          <button type="button" className={shell.iconBtn} aria-expanded={help} aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" onClick={() => setHelp((h) => !h)}>
+            ?
+          </button>
+          {help ? <KeyHelp keys={keys} /> : null}
+        </span>
       </div>
       <div className={shell.labMain}>
         <div className={shell.labStage}>
           {board}
-          {bottom ?? <EventLog logs={logs} title={logTitle} />}
+          <div className={shell.panel}>
+            <button type="button" className={shell.panelToggle} aria-expanded={open} aria-controls={panelId} onClick={togglePanel}>
+              {open ? "Hide" : "Show"} {bottomName} <span aria-hidden="true">{open ? "▾" : "▴"}</span>
+            </button>
+            <div id={panelId} className={shell.panelBody} hidden={!open}>
+              {bottom ?? <EventLog logs={logs} title={logTitle} />}
+            </div>
+          </div>
         </div>
         {sidebar}
       </div>
+    </div>
+  );
+}
+
+function KeyHelp({ keys }: { keys: ReadonlyArray<LabKey> }) {
+  return (
+    <div className={shell.keysPop} role="region" aria-label="Keyboard shortcuts">
+      <dl>
+        {keys.map((k) =>
+          k.label ? (
+            <div key={k.key}>
+              <dt>
+                <kbd>{k.key === " " ? "Space" : `${k.shift ? "Shift " : ""}${k.key.toUpperCase()}`}</kbd>
+              </dt>
+              <dd>{k.label}</dd>
+            </div>
+          ) : null,
+        )}
+      </dl>
     </div>
   );
 }
@@ -236,7 +297,7 @@ export function ActiveChallengeCard({
       ) : null}
       <div className="btn-row" style={{ marginTop: 8 }}>
         {c.won && onNext ? (
-          <button type="button" className="btn primary" onClick={onNext}>
+          <button type="button" className="btn primary" data-next-challenge="" onClick={onNext}>
             Next challenge ›
           </button>
         ) : null}
@@ -263,17 +324,20 @@ export function ActiveChallengeCard({
 
 /** The Challenges tab: every challenge with Start/Restart and a done mark. */
 export function ChallengeList({
+  topic,
   challenges,
   completed,
   currentId,
   onStart,
 }: {
+  /** Topic slug: wins saved on this device are ticked too. */
+  topic: string;
   challenges: ReadonlyArray<{ id: string; title: string; goal: string; group?: string }>;
   completed: ReadonlyArray<string>;
   currentId: string | null;
   onStart: (id: string) => void;
 }) {
-  const done = new Set(completed);
+  const done = new Set(useSavedWins(topic, completed));
   return (
     <>
       <p className="note" style={{ marginTop: 0 }}>
@@ -325,5 +389,15 @@ export function SegControl<T extends string | number>({
         </button>
       ))}
     </div>
+  );
+}
+
+/** The header's challenge counter: how many are won, and a way into the list. */
+export function ChallengesButton({ topic, completed, total, onOpen }: { topic: string; completed: ReadonlyArray<string>; total: number; onOpen: () => void }) {
+  const done = useSavedWins(topic, completed).length;
+  return (
+    <button type="button" className="btn" onClick={onOpen}>
+      Challenges ({done}/{total})
+    </button>
   );
 }

@@ -1,27 +1,6 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { Callout, Prose } from "@/components/content";
+import { Callout, Drill, Prose } from "@/components/content";
 import type { RefSection } from "../types";
-
-/** One drill question: what it tests, an answer to say out loud, and where to see it happen. */
-function Drill({ q, tests, children, follow, href, where }: { q: string; tests: string; children: ReactNode; follow?: string; href: string; where: string }) {
-  return (
-    <>
-      <h4>{q}</h4>
-      <p>
-        <em>What they’re testing:</em> {tests}
-      </p>
-      <details>
-        <summary>A 30-second answer</summary>
-        <p>{children}</p>
-        {follow ? <p>Follow-up: {follow}</p> : null}
-      </details>
-      <p>
-        Practise: <Link href={href}>{where}</Link>
-      </p>
-    </>
-  );
-}
 
 export const drill: RefSection = {
   id: "interview-drill",

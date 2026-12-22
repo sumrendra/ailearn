@@ -16,7 +16,7 @@
   padding: 3px 8px;
   border-radius: 6px;
   font-size: 12.5px;
-  border-left: 3px solid var(--line);
+  border: 1px solid var(--line);
   background: var(--surface);
 }
 
@@ -39,7 +39,7 @@
 }
 
 .tFail {
-  border-left-color: var(--bad) !important;
+  border-color: color-mix(in srgb, var(--bad) 45%, var(--line)) !important;
   background: var(--bad-soft) !important;
 }
 
@@ -48,7 +48,7 @@
 }
 
 .tFix {
-  border-left-color: var(--ok) !important;
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--line)) !important;
   background: var(--ok-soft) !important;
 }
 
@@ -57,7 +57,7 @@
 }
 
 .tEvent {
-  border-left-color: var(--accent) !important;
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line)) !important;
 }
 
 .tNote .tWhat {
@@ -77,7 +77,7 @@
 }
 
 .tThink {
-  border-left-color: var(--accent) !important;
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line)) !important;
   background: var(--accent-soft) !important;
 }
 
@@ -86,7 +86,7 @@
 }
 
 .tAnswer {
-  border-left-color: var(--ok) !important;
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--line)) !important;
 }
 
 .tAnswer .tWhat {

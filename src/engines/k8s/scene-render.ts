@@ -600,7 +600,7 @@ function renderBanner(banner: string, c: Theme): string {
 
   const bw = clamp(Math.round(banner.length * 6.3 + 28), 200, 680);
   const bx = r((W - bw) / 2);
-  return `<rect x="${bx}" y="2" width="${bw}" height="19" rx="9.5" fill="${fill}"/><text x="${W / 2}" y="14.8" text-anchor="middle" font-size="10.8" font-weight="600" fill="#fff">${esc(banner)}</text>`;
+  return `<rect x="${bx}" y="2" width="${bw}" height="19" rx="9.5" fill="${fill}"/><text x="${W / 2}" y="14.8" text-anchor="middle" font-size="10.8" font-weight="600" fill="${c.surface}">${esc(banner)}</text>`;
 }
 
 /** Pure SVG renderer for `K8sSceneView` within `viewBox="0 0 720 420"`. */

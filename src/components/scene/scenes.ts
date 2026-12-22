@@ -216,6 +216,6 @@ export const SCENES: Record<SceneId, SceneDef> = {
 
 /** Light-theme colours, used for the server-rendered first frame (the browser repaints with the real theme). */
 export const LIGHT_THEME: Theme = {
-  ink: "#1a1c20", muted: "#767b84", line: "#e2e0d8", lane: "#efede6", surface: "#ffffff",
+  ink: "#1a1c20", muted: "#676c75", line: "#e2e0d8", lane: "#efede6", surface: "#ffffff",
   accent: "#3451d1", accent2: "#c2410c", accentSoft: "#e9edfb", warn: "#c2410c", bad: "#b42318", ok: "#15803d",
 };

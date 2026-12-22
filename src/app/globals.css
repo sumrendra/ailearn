@@ -6,7 +6,8 @@
   --sunken: #efede6;
   --ink: #1a1c20;
   --ink-2: #454a53;
-  --muted: #767b84;
+  --muted: #676c75;
+  --on-accent: #ffffff;
   --line: #e2e0d8;
   --lane: #efede6;
   --accent: #3451d1;
@@ -32,6 +33,7 @@
   --ink: #ececec;
   --ink-2: #b8bcc4;
   --muted: #878c95;
+  --on-accent: #0f1220;
   --line: #2a2c32;
   --lane: #212227;
   --accent: #8299ff;
@@ -88,7 +90,7 @@ pre code { background: none; border: 0; padding: 0; font-size: inherit; }
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
 }
 .btn:hover:not(:disabled) { border-color: var(--accent); }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn.big { padding: 10px 18px; font-size: 15px; }
 .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
 

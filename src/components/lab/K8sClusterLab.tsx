@@ -14,6 +14,7 @@ import {
 } from "react";
 import { CHALLENGES, IMAGES, K8sCluster, NODE_SIZES, SCENARIOS } from "@/engines/k8s/cluster";
 import { runCommand } from "@/engines/k8s/commands";
+import { applyK8sOp, defaultHpa, defaultPdb, diagnoseK8s, type K8sFix, type K8sFocus } from "@/engines/k8s/lab-diagnosis";
 import type {
   ClusterSnapshot,
   DeploymentView,
@@ -24,8 +25,11 @@ import type {
   ServiceType,
   ServiceView,
 } from "@/engines/k8s/types";
-import { ActiveChallengeCard, ChallengeList, EventLog, LabFrame, LabSidebar, SegControl, type SideTab } from "./shell/LabChrome";
+import { ActiveChallengeCard, ChallengeList, ChallengesButton, EventLog, LabFrame, LabSidebar, SegControl, type SideTab } from "./shell/LabChrome";
+import { Spot } from "./shell/Controls";
+import { BoardWithHead, DiagnosisBox, HowToUse } from "./shell/Diagnosis";
 import { useLabMetrics, type AnchorMap, type LabEvent, type LabFlow, type LabModel, type LogEntry, type MetricsStore } from "./shell/store";
+import { useChallengeHash } from "./shell/labKeys";
 import { useLabDriver } from "./shell/useLabDriver";
 import shell from "./shell/lab.module.css";
 import styles from "./K8sClusterLab.module.css";
@@ -173,7 +177,7 @@ const Board = memo(function Board({
 
       {snapshot.unscheduledPods.length ? (
         <div className={styles.pending}>
-          <div className="eyebrow">Pending · no node has room</div>
+          <div className="eyebrow">Pending · waiting for a node</div>
           <div className={styles.pods}>
             {snapshot.unscheduledPods.map((p) => (
               <PodChip key={p.name} pod={p} rev={revs.get(p.replicaSet)} selected={key === `pod:${p.name}`} onSelect={onSelect} />
@@ -328,9 +332,9 @@ function PodChip({ pod: p, rev, selected, onSelect }: { pod: PodView; rev?: { re
 }
 
 /* ------------------------------------------------------------------ controls */
-function Stepper({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
+function Stepper({ label, value, min, max, onChange, hl }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void; hl?: boolean }) {
   return (
-    <div className={shell.ctl}>
+    <Spot on={hl}>
       <div className={styles.stepper}>
         <span>{label}</span>
         <button type="button" className={shell.iconBtn} disabled={value <= min} onClick={() => onChange(value - 1)} aria-label={`Fewer: ${label}`}>
@@ -341,19 +345,19 @@ function Stepper({ label, value, min, max, onChange }: { label: string; value: n
           +
         </button>
       </div>
-    </div>
+    </Spot>
   );
 }
 
-function Toggle({ label, on, onChange, note }: { label: string; on: boolean; onChange: (v: boolean) => void; note?: ReactNode }) {
+function Toggle({ label, on, onChange, note, hl }: { label: string; on: boolean; onChange: (v: boolean) => void; note?: ReactNode; hl?: boolean }) {
   return (
-    <div className={shell.ctl}>
+    <Spot on={hl}>
       <button type="button" className={styles.toggle} aria-pressed={on} onClick={() => onChange(!on)}>
         <i aria-hidden="true" />
         {label}
       </button>
       {note ? <p className="note" style={{ marginTop: 6 }}>{note}</p> : null}
-    </div>
+    </Spot>
   );
 }
 
@@ -377,7 +381,7 @@ interface Actions {
 }
 
 /* ------------------------------------------------------------------ inspectors */
-function DeployInspector({ d, snap, actions }: { d: DeploymentView; snap: ClusterSnapshot; actions: Actions }) {
+function DeployInspector({ d, snap, actions, focus }: { d: DeploymentView; snap: ClusterSnapshot; actions: Actions; focus: K8sFocus | null }) {
   const [err, setErr] = useState<string | null>(null);
   const imageId = useId();
   const run = (fn: (c: K8sCluster) => string | null) => setErr(actions.run(fn));
@@ -405,7 +409,7 @@ function DeployInspector({ d, snap, actions }: { d: DeploymentView; snap: Cluste
         </div>
       </div>
 
-      <div className={shell.ctl}>
+      <Spot on={focus === "image"}>
         <label htmlFor={imageId}>Image (changing it starts a rolling update)</label>
         <select id={imageId} className={styles.select} value={d.image} onChange={(e) => run((c) => c.setImage(d.name, e.target.value))}>
           {IMAGE_TAGS.map((t) => (
@@ -414,21 +418,25 @@ function DeployInspector({ d, snap, actions }: { d: DeploymentView; snap: Cluste
             </option>
           ))}
         </select>
-      </div>
-      <div className="btn-row" style={{ marginBottom: 10 }}>
-        <button type="button" className="btn" disabled={d.history.length < 2} onClick={() => run((c) => c.rollback(d.name))}>
-          Roll back (rollout undo)
-        </button>
-      </div>
-      <Stepper label="Replicas" value={d.replicas} min={0} max={20} onChange={(n) => run((c) => c.scale(d.name, n))} />
+      </Spot>
+      <Spot on={focus === "rollback"}>
+        <div className="btn-row">
+          <button type="button" className="btn" disabled={d.history.length < 1} onClick={() => run((c) => c.rollback(d.name))}>
+            Roll back (rollout undo)
+          </button>
+        </div>
+        {d.history.length ? <p className="note" style={{ marginTop: 6 }}>Goes back to {d.history[d.history.length - 1].template.image}.</p> : null}
+      </Spot>
+      <Stepper label="Replicas" value={d.replicas} min={0} max={20} onChange={(n) => run((c) => c.scale(d.name, n))} hl={focus === "replicas"} />
       <div className={shell.ctl}>
         <div className={shell.lbl}>CPU request per pod</div>
         <SegControl label="CPU request" options={CPU_OPTIONS} value={d.requests.cpu as (typeof CPU_OPTIONS)[number]} format={cpu} onChange={(v) => run((c) => c.setResources(d.name, { ...d.requests, cpu: v }, d.limits ? { cpu: Math.max(d.limits.cpu, v), memory: d.limits.memory } : null))} />
       </div>
-      <div className={shell.ctl}>
+      <Spot on={focus === "memory"}>
         <div className={shell.lbl}>Memory request per pod</div>
         <SegControl label="Memory request" options={MEM_OPTIONS} value={d.requests.memory as (typeof MEM_OPTIONS)[number]} format={mem} onChange={(v) => run((c) => c.setResources(d.name, { ...d.requests, memory: v }, d.limits ? { cpu: d.limits.cpu, memory: Math.max(d.limits.memory, v) } : null))} />
-      </div>
+        <p className="note" style={{ marginTop: 6 }}>Raising it also raises the limit to match. Pods use {mem(Math.round(Math.max(0, ...podsUsing(snap, d.name))))} now.</p>
+      </Spot>
       <Toggle
         label={d.limits ? `Limits on: ${cpu(d.limits.cpu)} CPU, ${mem(d.limits.memory)}` : "Limits off"}
         on={Boolean(d.limits)}
@@ -439,6 +447,7 @@ function DeployInspector({ d, snap, actions }: { d: DeploymentView; snap: Cluste
         label="Readiness probe"
         on={d.readinessProbe}
         onChange={(on) => run((c) => c.setProbe(d.name, on))}
+        hl={focus === "readiness"}
         note="Without it, a pod gets traffic the moment it starts, before it can serve."
       />
       <Toggle
@@ -451,24 +460,27 @@ function DeployInspector({ d, snap, actions }: { d: DeploymentView; snap: Cluste
         label="Startup probe"
         on={d.startupProbe}
         onChange={(on) => run((c) => c.setStartupProbe(d.name, on))}
+        hl={focus === "startup"}
         note="Holds liveness off until the app has started once, for slow starters."
       />
       <Toggle
         label={d.preStopS > 0 ? `preStop hook: sleep ${d.preStopS} s` : "preStop hook: none"}
         on={d.preStopS > 0}
         onChange={(on) => run((c) => c.setPreStop(d.name, on ? 2 : 0))}
+        hl={focus === "prestop"}
         note="Keeps a stopping pod serving while the endpoint change reaches kube-proxy (1.5 s here), before SIGTERM."
       />
       <div className={shell.ctl}>
         <div className={shell.lbl}>Rolling update: extra pods allowed (maxSurge)</div>
         <SegControl label="maxSurge" options={[0, 1, 2] as const} value={Math.min(2, d.strategy.maxSurge) as 0 | 1 | 2} onChange={(v) => run((c) => c.setStrategy(d.name, { ...d.strategy, maxSurge: v }))} />
       </div>
-      <div className={shell.ctl}>
+      <Spot on={focus === "maxUnavailable"}>
         <div className={shell.lbl}>Pods allowed to be down (maxUnavailable)</div>
-        <SegControl label="maxUnavailable" options={[0, 1, 2] as const} value={Math.min(2, d.strategy.maxUnavailable) as 0 | 1 | 2} onChange={(v) => run((c) => c.setStrategy(d.name, { ...d.strategy, maxUnavailable: v }))} />
-      </div>
+        <SegControl label="maxUnavailable" options={[0, 1, 2] as const} value={Math.min(2, d.strategy.maxUnavailable) as 0 | 1 | 2} onChange={(v) => run((c) => c.setStrategy(d.name, { ...d.strategy, maxSurge: v === 0 ? Math.max(1, d.strategy.maxSurge) : d.strategy.maxSurge, maxUnavailable: v }))} />
+      </Spot>
 
       <h4>Autoscaling (HPA)</h4>
+      <Spot on={focus === "hpa"}>
       {hpa ? (
         <>
           <p className="note">
@@ -482,13 +494,15 @@ function DeployInspector({ d, snap, actions }: { d: DeploymentView; snap: Cluste
         </>
       ) : (
         <div className="btn-row">
-          <button type="button" className="btn" onClick={() => run((c) => c.createHpa({ deployment: d.name, min: Math.max(1, d.replicas), max: Math.max(6, d.replicas * 2), targetCpu: 70 }))}>
-            Add HPA ({Math.max(1, d.replicas)}–{Math.max(6, d.replicas * 2)} pods, 70% CPU)
+          <button type="button" className="btn" onClick={() => run((c) => c.createHpa({ deployment: d.name, ...defaultHpa(d.replicas) }))}>
+            Add HPA ({defaultHpa(d.replicas).min}–{defaultHpa(d.replicas).max} pods, 70% CPU)
           </button>
         </div>
       )}
+      </Spot>
 
       <h4>Disruption budget (PDB)</h4>
+      <Spot on={focus === "pdb"}>
       {pdb ? (
         <>
           <p className="note">
@@ -502,11 +516,12 @@ function DeployInspector({ d, snap, actions }: { d: DeploymentView; snap: Cluste
         </>
       ) : (
         <div className="btn-row">
-          <button type="button" className="btn" onClick={() => run((c) => c.createPdb({ deployment: d.name, minAvailable: Math.max(1, d.replicas - 1) }))}>
-            Add PDB (min {Math.max(1, d.replicas - 1)} available)
+          <button type="button" className="btn" onClick={() => run((c) => c.createPdb({ deployment: d.name, ...defaultPdb(d.replicas) }))}>
+            Add PDB (min {defaultPdb(d.replicas).minAvailable} available)
           </button>
         </div>
       )}
+      </Spot>
 
       <Yaml text={yaml} />
       <div className="btn-row">
@@ -527,7 +542,7 @@ function DeployInspector({ d, snap, actions }: { d: DeploymentView; snap: Cluste
   );
 }
 
-function ServiceInspector({ s, actions }: { s: ServiceView; actions: Actions }) {
+function ServiceInspector({ s, actions, focus }: { s: ServiceView; actions: Actions; focus: K8sFocus | null }) {
   const [err, setErr] = useState<string | null>(null);
   const rpsId = useId();
   const selId = useId();
@@ -557,7 +572,7 @@ function ServiceInspector({ s, actions }: { s: ServiceView; actions: Actions }) 
         </label>
         <input id={rpsId} type="range" min={0} max={400} step={10} value={s.rps} onChange={(e) => setErr(actions.run((c) => c.setTraffic(s.name, Number(e.target.value))))} />
       </div>
-      <div className={shell.ctl}>
+      <Spot on={focus === "selector"}>
         <label htmlFor={selId}>Selector (which pod label it sends traffic to)</label>
         <select id={selId} className={styles.select} value={s.selector} onChange={(e) => setErr(actions.run((c) => c.setSelector(s.name, e.target.value)))}>
           {selOptions.map((l) => (
@@ -566,7 +581,7 @@ function ServiceInspector({ s, actions }: { s: ServiceView; actions: Actions }) 
             </option>
           ))}
         </select>
-      </div>
+      </Spot>
       <Yaml text={actions.cluster()?.toYaml("Service", s.name) ?? ""} />
       <div className="btn-row">
         <button
@@ -786,16 +801,35 @@ function NewServiceForm({ snap, actions }: { snap: ClusterSnapshot; actions: Act
   );
 }
 
-function Overview({ snap, actions, onLoad, onChallenges }: { snap: ClusterSnapshot; actions: Actions; onLoad: (id: ScenarioId) => void; onChallenges: () => void }) {
+function Overview({ snap, actions, onLoad, onStartFirst, focus }: { snap: ClusterSnapshot; actions: Actions; onLoad: (id: ScenarioId) => void; onStartFirst: () => void; focus: K8sFocus | null }) {
   const pods = snap.nodes.flatMap((n) => n.pods);
   const running = pods.filter((p) => p.status === "Running" && p.ready).length;
   const a = snap.autoscaler;
   return (
     <>
-      <h3>Your cluster</h3>
-      <p className="note" style={{ marginTop: 0 }}>
-        Click a deployment, service, node or pod to change it or break it. The kubectl tab under the board runs real commands against this cluster.
-      </p>
+      {snap.challenge ? (
+        <>
+          <h3>Your cluster</h3>
+          <p className="note" style={{ marginTop: 0 }}>
+            Click a deployment, service, node or pod to change it or break it. The kubectl tab under the board runs real commands against this cluster.
+          </p>
+        </>
+      ) : (
+        <HowToUse
+          steps={[
+            <>
+              <b>Read the box above the cluster.</b> It names what is wrong and why, in plain words.
+            </>,
+            <>
+              <b>Press its button.</b> It kills or drains a node for you, or opens the deployment or Service with the one setting lit up.
+            </>,
+            <>
+              <b>Check with kubectl.</b> The tab under the board runs real commands: <code>get pods</code>, <code>describe pod</code>, <code>get events</code>.
+            </>,
+          ]}
+          onStart={onStartFirst}
+        />
+      )}
       <div className={shell.stat}>
         <div>
           nodes ready<b>
@@ -821,6 +855,7 @@ function Overview({ snap, actions, onLoad, onChallenges }: { snap: ClusterSnapsh
         on={a.enabled}
         onChange={(enabled) => actions.run((c) => c.setAutoscaler({ enabled }))}
         note="Adds a node when pods are Pending for lack of room."
+        hl={focus === "autoscaler"}
       />
       {a.enabled ? <Stepper label="Max nodes" value={a.maxNodes} min={snap.nodes.length} max={8} onChange={(maxNodes) => actions.run((c) => c.setAutoscaler({ maxNodes }))} /> : null}
 
@@ -833,32 +868,19 @@ function Overview({ snap, actions, onLoad, onChallenges }: { snap: ClusterSnapsh
         ))}
       </div>
 
-      <h4>Things to try</h4>
-      <ul>
-        <li>Delete a pod and watch its ReplicaSet replace it.</li>
-        <li>Scale web to 20 and read why some pods stay Pending.</li>
-        <li>Set the image to web:2.0-bad, watch the rollout stall, then roll back.</li>
-        <li>Kill a node and watch its pods move after it goes NotReady.</li>
-        <li>Turn the readiness probe off, then roll out web:1.1 and watch the success rate.</li>
-      </ul>
-      <div className="btn-row">
-        <button type="button" className="btn" onClick={onChallenges}>
-          Open challenges →
-        </button>
-      </div>
     </>
   );
 }
 
-function Inspector({ store, selection, actions, onLoad, onChallenges }: { store: Store; selection: Selection; actions: Actions; onLoad: (id: ScenarioId) => void; onChallenges: () => void }) {
+function Inspector({ store, selection, actions, onLoad, onStartFirst, focus }: { store: Store; selection: Selection; actions: Actions; onLoad: (id: ScenarioId) => void; onStartFirst: () => void; focus: K8sFocus | null }) {
   const snap = useLabMetrics(store);
   if (selection?.kind === "deploy") {
     const d = snap.deployments.find((x) => x.name === selection.name);
-    if (d) return <DeployInspector key={d.name} d={d} snap={snap} actions={actions} />;
+    if (d) return <DeployInspector key={d.name} d={d} snap={snap} actions={actions} focus={focus} />;
   }
   if (selection?.kind === "svc") {
     const s = snap.services.find((x) => x.name === selection.name);
-    if (s) return <ServiceInspector key={s.name} s={s} actions={actions} />;
+    if (s) return <ServiceInspector key={s.name} s={s} actions={actions} focus={focus} />;
   }
   if (selection?.kind === "node") {
     const n = snap.nodes.find((x) => x.name === selection.name);
@@ -871,7 +893,7 @@ function Inspector({ store, selection, actions, onLoad, onChallenges }: { store:
   }
   if (selection?.kind === "new-deploy") return <NewDeployForm key={selection.seq} snap={snap} actions={actions} />;
   if (selection?.kind === "new-svc") return <NewServiceForm key={selection.seq} snap={snap} actions={actions} />;
-  return <Overview snap={snap} actions={actions} onLoad={onLoad} onChallenges={onChallenges} />;
+  return <Overview snap={snap} actions={actions} onLoad={onLoad} onStartFirst={onStartFirst} focus={focus} />;
 }
 
 /* ------------------------------------------------------------------ bottom panel: events + kubectl */
@@ -1037,6 +1059,13 @@ function AddMenu({ onAddNode, onNew }: { onAddNode: (s: NodeSize) => void; onNew
   );
 }
 
+/* ------------------------------------------------------------------ diagnosis */
+function K8sDiagnosisBox({ store, onFix }: { store: Store; onFix: (f: K8sFix) => void }) {
+  const d = diagnoseK8s(useLabMetrics(store));
+  const f = d.fix;
+  return <DiagnosisBox d={d} fixLabel={f?.label} direct={f?.direct} onFix={f ? () => onFix(f) : undefined} />;
+}
+
 /* ------------------------------------------------------------------ lab */
 function openFromHash(m: K8sLabModel): boolean {
   const params = new URLSearchParams(window.location.hash.slice(1));
@@ -1061,17 +1090,20 @@ export function K8sClusterLab() {
   const [selection, setSelection] = useState<Selection>(null);
   const [sideTab, setSideTab] = useState<SideTab>("inspect");
   const [showHint, setShowHint] = useState(false);
+  const [focus, setFocus] = useState<K8sFocus | null>(null);
   const scenarioRef = useRef<ScenarioId>("starter");
   const live = useLabMetrics(metricsStore);
 
   const select = useCallback((s: Selection) => {
     setSelection(s);
+    setFocus(null);
     setSideTab("inspect");
   }, []);
 
   const reset = useCallback(() => {
     resetVisuals();
     setSelection(null);
+    setFocus(null);
   }, [resetVisuals]);
 
   const actions: Actions = {
@@ -1095,17 +1127,47 @@ export function K8sClusterLab() {
 
   const challenge = live.challenge ? { ...live.challenge, holdS: live.challenge.holdSeconds } : null;
 
+  const startChallenge = (id: string) => {
+    modelRef.current?.cluster.startChallenge(id);
+    setShowHint(false);
+    setSideTab("inspect");
+    reset();
+  };
+  // openFromHash handles the first load; this handles a new #c= while the lab is open
+  useChallengeHash(CHALLENGES, startChallenge, false);
+  const at = CHALLENGES.findIndex((c) => c.id === live.challenge?.id);
+  const next = at >= 0 ? CHALLENGES[at + 1] : undefined;
+
+  /** "Fix it here": do it at once, or open the object with the one setting lit up. */
+  const onFix = (f: K8sFix) => {
+    const c = modelRef.current?.cluster;
+    if (!c) return;
+    if (f.direct) {
+      applyK8sOp(c, f.op);
+      if (f.op.kind === "restart-challenge") reset();
+      else sync();
+      return;
+    }
+    const t = f.target;
+    setSideTab("inspect");
+    setSelection(t && t.kind !== "overview" ? t : null);
+    setFocus(f.focus ?? null);
+  };
+
   return (
     <LabFrame
       rootRef={rootRef}
       title="Cluster Lab"
       addButtons={
+        <>
+        <ChallengesButton topic="kubernetes" completed={live.completed} total={CHALLENGES.length} onOpen={() => setSideTab("challenges")} />
         <AddMenu
           onAddNode={(size) => {
             actions.run((c) => c.addNode(size));
           }}
           onNew={(k) => select({ kind: k, seq: Date.now() })}
         />
+        </>
       }
       paused={paused}
       onTogglePause={() => setPaused((p) => !p)}
@@ -1117,9 +1179,14 @@ export function K8sClusterLab() {
         reset();
       }}
       board={
-        <Board snapshot={structSnap} store={metricsStore} selection={selection} dotsSvgRef={dotsSvgRef} onSelect={select} onAnchorsMeasured={onAnchorsMeasured} />
+        <BoardWithHead head={<K8sDiagnosisBox store={metricsStore} onFix={onFix} />}>
+          <Board snapshot={structSnap} store={metricsStore} selection={selection} dotsSvgRef={dotsSvgRef} onSelect={select} onAnchorsMeasured={onAnchorsMeasured} />
+        </BoardWithHead>
       }
       logs={logs}
+      onChallenges={() => setSideTab("challenges")}
+      hasNext={false}
+      bottomName="kubectl"
       bottomHeight={250}
       bottom={<BottomPanel logs={logs} store={metricsStore} actions={actions} onChanged={sync} />}
       sidebar={
@@ -1138,6 +1205,7 @@ export function K8sClusterLab() {
                 setShowHint(false);
                 sync();
               }}
+              onNext={next ? () => startChallenge(next.id) : undefined}
             />
           }
           sideTab={sideTab}
@@ -1151,24 +1219,25 @@ export function K8sClusterLab() {
                   </button>
                 </div>
               ) : null}
-              <Inspector store={metricsStore} selection={selection} actions={actions} onLoad={load} onChallenges={() => setSideTab("challenges")} />
+              <Inspector store={metricsStore} selection={selection} actions={actions} onLoad={load} onStartFirst={() => startChallenge(CHALLENGES[0].id)} focus={focus} />
             </>
           }
           challenges={
             <ChallengeList
+              topic="kubernetes"
               challenges={CHALLENGES}
               completed={live.completed}
               currentId={live.challenge?.id ?? null}
-              onStart={(id) => {
-                modelRef.current?.cluster.startChallenge(id);
-                setShowHint(false);
-                setSideTab("inspect");
-                reset();
-              }}
+              onStart={startChallenge}
             />
           }
         />
       }
     />
   );
+}
+
+/** Memory each live pod of a deployment uses now, in Mi. */
+function podsUsing(snap: ClusterSnapshot, name: string): number[] {
+  return snap.nodes.flatMap((n) => n.pods).filter((p) => p.deployment === name && !p.terminating).map((p) => p.memory);
 }

@@ -119,7 +119,7 @@ export class SagaScene implements Engine<SagaSceneState> {
     return (
       `<text x="20" y="11.2" font-size="8.6" ${MONO} fill="${c.muted}">${esc(left)}</text>` +
       `<rect x="${r(700 - w)}" y="2" width="${w}" height="13" rx="6.5" fill="${!on ? c.lane : bad ? c.bad : c.warn}"/>` +
-      `<text x="${r(700 - w / 2)}" y="11" text-anchor="middle" font-size="8.4" font-weight="600" fill="${on ? "#fff" : c.muted}">${esc(text)}</text>`
+      `<text x="${r(700 - w / 2)}" y="11" text-anchor="middle" font-size="8.4" font-weight="600" fill="${on ? c.surface : c.muted}">${esc(text)}</text>`
     );
   }
 
@@ -131,7 +131,7 @@ export class SagaScene implements Engine<SagaSceneState> {
     if (!done) return out + `<text x="360" y="395" text-anchor="middle" font-size="12" ${MONO} fill="${c.muted}">…</text>`;
     const label = inc ? VERDICT[inc.type] : o.status === "CANCELLED" ? "Cleanly undone" : "All services agree";
     const w = Math.round(label.length * 5.4 + 20);
-    out += `<rect x="30" y="374" width="${w}" height="18" rx="9" fill="${inc ? c.bad : c.ok}"/><text x="${r(30 + w / 2)}" y="386.3" text-anchor="middle" font-size="9.5" font-weight="600" fill="#fff">${esc(label)}</text>`;
+    out += `<rect x="30" y="374" width="${w}" height="18" rx="9" fill="${inc ? c.bad : c.ok}"/><text x="${r(30 + w / 2)}" y="386.3" text-anchor="middle" font-size="9.5" font-weight="600" fill="${c.surface}">${esc(label)}</text>`;
     const facts = [`order ${o.status}`, o.charges ? `charged ${o.charges}×${o.refunds ? `, refunded ${o.refunds}×` : ""}` : "not charged", o.shipments > 0 ? `${o.shipments} parcel${o.shipments > 1 ? "s" : ""}` : "no parcel"].join(" · ");
     out += `<text x="30" y="406" font-size="9" ${MONO} fill="${c.muted}">${esc(facts)}</text>`;
     const lines = wrapText(inc ? inc.detail : o.manual ? "Handed to a person." : "Every service’s database tells the same story.", 62, 2);

@@ -67,7 +67,7 @@ function renderTopStrip(view: PaymentsSceneView, hiddenEarlier: number, c: Theme
   const isMuted = view.banner.tone === "muted";
   const fill = bannerColor(view.banner.tone, c);
   const strokeAttr = isMuted ? ` stroke="${c.line}" stroke-width="0.9"` : "";
-  const textCol = isMuted ? c.muted : "#fff";
+  const textCol = isMuted ? c.muted : c.surface;
 
   out += `<g data-banner="${esc(bannerText)}">`;
   out += `<rect x="${pillX}" y="2" width="${pillW}" height="13" rx="6.5" fill="${fill}"${strokeAttr}/>`;
@@ -107,7 +107,7 @@ function renderOutcomeCard(view: PaymentsSceneView, c: Theme): string {
   const pillW = Math.max(46, Math.round(style.label.length * 5.6 + 18));
   out += `<g data-outcome="${esc(a.outcome)}">`;
   out += `<rect x="30" y="374" width="${pillW}" height="18" rx="9" fill="${style.color}"/>`;
-  out += `<text x="${r(30 + pillW / 2)}" y="386" text-anchor="middle" font-size="9.5" font-weight="600" fill="#fff">${esc(style.label)}</text>`;
+  out += `<text x="${r(30 + pillW / 2)}" y="386" text-anchor="middle" font-size="9.5" font-weight="600" fill="${c.surface}">${esc(style.label)}</text>`;
   out += "</g>";
 
   const chargesLabel = `${view.cardCharges} card charge${view.cardCharges === 1 ? "" : "s"}`;

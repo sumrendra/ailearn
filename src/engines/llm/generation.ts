@@ -439,7 +439,7 @@ export class LlmEngine implements Engine<LlmState> {
       rowsSvg.tokens += `<g data-row="${i}" style="cursor:${F === "attn" ? "pointer" : "default"}" opacity="${op}">
         <rect x="${120 - w}" y="${y}" width="${w}" height="20" rx="5" fill="${gen ? accentSoft : surface}" stroke="${isQ ? accent : gen ? accent : line}" stroke-width="${isQ ? 2 : 1}"/>
         ${tint ? `<rect x="${120 - w}" y="${y}" width="${w}" height="20" rx="5" fill="${accent}" fill-opacity="${Math.min(0.85, tint * 1.5)}"/>` : ""}
-        <text x="${120 - w / 2}" y="${y + 14.5}" text-anchor="middle" font-size="12.5" ${MONO} fill="${tint > 0.3 ? "#fff" : ink}">${esc(txt)}</text>
+        <text x="${120 - w / 2}" y="${y + 14.5}" text-anchor="middle" font-size="12.5" ${MONO} fill="${tint > 0.3 ? surface : ink}">${esc(txt)}</text>
         ${ctxOk ? "" : `<line x1="${120 - w}" x2="120" y1="${y + 10}" y2="${y + 10}" stroke="${warn}" stroke-width="1.5"/>`}
         <text x="128" y="${y + 14}" font-size="10" ${MONO} fill="${muted}">${tokenId(t)}</text></g>`;
       const ev = vec(`e${t}`, 8);

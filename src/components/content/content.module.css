@@ -31,7 +31,22 @@
 .prose details[open] summary { margin-bottom: 6px; }
 .prose details p { margin: 6px 0; }
 @media (max-width: 720px) {
-  .prose table { display: block; overflow-x: auto; }
+  .prose table:not([data-stack]) { display: block; overflow-x: auto; }
   .prose dl { grid-template-columns: 1fr; }
   .prose dd { border-top: 0; padding-top: 0; }
 }
+
+/* phones: wide tables become one small block per row, each cell under its column heading */
+@media (max-width: 560px) {
+  .prose table[data-stack], .prose table[data-stack] tbody, .prose table[data-stack] tr, .prose table[data-stack] td { display: block; }
+  .prose table[data-stack] thead { display: none; }
+  .prose table[data-stack] tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .prose table[data-stack] td { border: 0; padding: 2px 0; }
+  .prose table[data-stack] td::before { content: attr(data-label); display: block; font: 500 11px var(--mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+  .prose table[data-stack] td:first-child { font-weight: 600; }
+  .prose table[data-stack] td:first-child::before { display: none; }
+  .prose table[data-stack] td:empty { display: none; }
+}
+
+/* the heading or term a search result pointed to */
+.prose [data-found] { background: var(--accent-soft); box-shadow: 0 0 0 6px var(--accent-soft); border-radius: 3px; }

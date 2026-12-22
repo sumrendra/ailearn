@@ -2,10 +2,17 @@ import Link from "next/link";
 import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
 import { TOPIC_ART } from "@/components/home/topic-art";
+import { CardProgress, ProgressNote } from "@/components/topic/Progress";
+import { getContent, stepCount } from "@/topics";
+import { LAB_CHALLENGES } from "@/topics/challenges";
 import { TOPICS } from "@/topics/registry";
 import styles from "./page.module.css";
 
-export default function Home() {
+export default async function Home() {
+  const steps = Object.fromEntries(await Promise.all(TOPICS.map(async (t) => {
+    const c = await getContent(t.slug);
+    return [t.slug, c ? stepCount(c) : 0] as const;
+  })));
   return (
     <>
       <Header
@@ -36,11 +43,13 @@ export default function Home() {
                 </div>
                 <h2>{t.title}</h2>
                 <p>{t.summary}</p>
-                <span className="note">≈ {t.minutes} min · explainer · {t.labName.toLowerCase()} · reference · quiz</span>
+                <span className="note">≈ {t.minutes} min · {steps[t.slug]} steps · {LAB_CHALLENGES[t.slug]?.length ?? 0} lab challenges</span>
+                <CardProgress slug={t.slug} steps={steps[t.slug]} challenges={LAB_CHALLENGES[t.slug]?.length ?? 0} />
               </div>
             </Link>
           ))}
         </div>
+        <ProgressNote />
       </main>
       <Footer />
     </>

@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { Footer } from "@/components/site/Footer";
 import { getContent, stepCount } from "@/topics";
 import { SITE_URL } from "@/lib/site";
+import { LabCount, StartButton } from "@/components/topic/Progress";
+import { LAB_CHALLENGES } from "@/topics/challenges";
 import styles from "@/components/topic/topic.module.css";
 
 type Props = PageProps<"/[topic]">;
@@ -52,7 +54,7 @@ export default async function OverviewPage({ params }: Props) {
             <p className={styles.promise}>{c.promise}</p>
             <div className={styles.facts}>{c.facts.map((f) => <span key={f}>{f}</span>)}</div>
             <div className="btn-row">
-              <Link className="btn primary big" href={`${base}/explain`}>Start the explainer →</Link>
+              <StartButton slug={meta.slug} steps={steps} />
               <Link className="btn big" href={`${base}/lab`}>Open the {meta.labName}</Link>
             </div>
           </div>
@@ -84,7 +86,7 @@ export default async function OverviewPage({ params }: Props) {
           <div className={styles.card}>
             <Link className={styles.cardHead} href={`${base}/lab`}>
               <b>{meta.labName}</b>
-              <span>free play</span>
+              <LabCount slug={meta.slug} total={LAB_CHALLENGES[meta.slug]?.length ?? 0} />
             </Link>
             <p>{c.lab.blurb}</p>
             <ul>{c.lab.items.map((i) => <li key={i}>{i}</li>)}</ul>

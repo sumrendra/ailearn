@@ -700,3 +700,25 @@
   font-size: 13.5px;
   line-height: 1.45;
 }
+
+/* phones: stage cards two to a row instead of a squeezed sideways strip */
+@media (max-width: 600px) {
+  .row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    overflow: visible;
+  }
+
+  .cell {
+    min-width: 0;
+  }
+
+  .arrow {
+    display: none;
+  }
+
+  .line {
+    overflow-wrap: break-word;
+  }
+}

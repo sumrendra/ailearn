@@ -10,7 +10,7 @@
 .seg { display: flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--surface); }
 .seg button { flex: 1; border: 0; background: none; padding: 7px 4px; font: 13px var(--mono); color: var(--ink-2); }
 .seg button + button { border-left: 1px solid var(--line); }
-.seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .outbox { font: 15px/1.6 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-height: 70px; white-space: pre-wrap; }
 .gen { color: var(--accent); background: var(--accent-soft); border-radius: 4px; }
 .panel { border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: var(--surface); font-size: 15px; }

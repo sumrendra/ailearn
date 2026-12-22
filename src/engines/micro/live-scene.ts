@@ -167,7 +167,7 @@ export class LiveScene implements Engine<LiveSceneState> {
     return (
       `<text x="14" y="19" font-size="9.5" ${MONO} fill="${c.muted}">${(this.now / 1000).toFixed(0)} s</text>` +
       `<rect x="${704 - w}" y="5" width="${w}" height="18" rx="9" fill="${on ? c.bad : c.lane}"/>` +
-      `<text x="${r(704 - w / 2)}" y="17.2" text-anchor="middle" font-size="9.6" font-weight="600" fill="${on ? "#fff" : c.muted}">${esc(text)}</text>`
+      `<text x="${r(704 - w / 2)}" y="17.2" text-anchor="middle" font-size="9.6" font-weight="600" fill="${on ? c.surface : c.muted}">${esc(text)}</text>`
     );
   }
 
@@ -281,7 +281,7 @@ export class LiveScene implements Engine<LiveSceneState> {
       if (!mono && !this.table && st) {
         const open = st !== "closed";
         out += `<circle cx="456" cy="${depY(i)}" r="8" fill="${open ? c.bad : c.surface}" stroke="${open ? c.bad : c.ok}" stroke-width="1.4"/>`;
-        out += `<text x="456" y="${depY(i) + 3.4}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${open ? "#fff" : c.ok}">${st === "open" ? "✕" : st === "half-open" ? "?" : "✓"}</text>`;
+        out += `<text x="456" y="${depY(i) + 3.4}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${open ? c.surface : c.ok}">${st === "open" ? "✕" : st === "half-open" ? "?" : "✓"}</text>`;
       }
       if (d === "email" && this.cfg.email === "event" && !mono && !this.table) {
         const waiting = this.emailBacklog();

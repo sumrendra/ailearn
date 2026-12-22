@@ -4,9 +4,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { CATEGORY_LABEL, DOCS, QUESTIONS, type QuestionKind } from "@/engines/rag/corpus";
 import { CHALLENGES, RagLab as RagModel, type RagSnapshot, type StageId } from "@/engines/rag/lab";
 import { DEFAULT_CONFIG, OPTIONS, chunkDoc, type RagConfig, type Trace, type Verdict } from "@/engines/rag/pipeline";
-import { ActiveChallengeCard, ChallengeList, EventLog, LabFrame, LabSidebar, SegControl, type SideTab } from "./shell/LabChrome";
+import { ActiveChallengeCard, ChallengeList, ChallengesButton, EventLog, LabFrame, LabSidebar, SegControl, type SideTab } from "./shell/LabChrome";
 import { Field, Range, Toggle } from "./shell/Controls";
 import { useLabMetrics, type AnchorMap, type LabEvent, type LabFlow, type LabModel, type LogEntry, type MetricsStore } from "./shell/store";
+import { useChallengeHash } from "./shell/labKeys";
 import { useLabDriver } from "./shell/useLabDriver";
 import shell from "./shell/lab.module.css";
 import styles from "./shell/pipeline-lab.module.css";
@@ -264,7 +265,7 @@ function AskBar({ snap, onAsk }: { snap: RagSnapshot; onAsk: (q: string) => void
           ))}
         </select>
       )}
-      <button type="button" className="btn primary" disabled={!next} onClick={() => next && onAsk(next)}>
+      <button type="button" className="btn primary" data-lab-next="" disabled={!next} onClick={() => next && onAsk(next)}>
         Next failing ›
       </button>
       <button type="button" className={shell.iconBtn} onClick={() => setOwn((o) => !o)}>
@@ -320,7 +321,7 @@ function DiagnosisCard({ snap, diagnosis: d, onFix, onAsk }: { snap: RagSnapshot
         ) : null}
       </div>
       {d.key ? (
-        <button type="button" className="btn primary" onClick={() => onFix(d)}>
+        <button type="button" className="btn primary" data-lab-fix="" onClick={() => onFix(d)}>
           Fix it here ›
         </button>
       ) : null}
@@ -880,6 +881,7 @@ export function RagLab() {
     setFocusKey(null);
     resetVisuals();
   };
+  useChallengeHash(CHALLENGES, startChallenge);
 
   const actions: Actions = {
     set: (patch) => {
@@ -913,9 +915,7 @@ export function RagLab() {
       rootRef={rootRef}
       title="RAG Lab"
       addButtons={
-        <button type="button" className="btn" onClick={() => setSideTab("challenges")}>
-          Challenges ({live.completed.length}/{CHALLENGES.length})
-        </button>
+        <ChallengesButton topic="rag" completed={live.completed} total={CHALLENGES.length} onOpen={() => setSideTab("challenges")} />
       }
       paused={paused}
       onTogglePause={() => setPaused((p) => !p)}
@@ -930,6 +930,8 @@ export function RagLab() {
       }}
       board={<Board store={metricsStore} selected={stage} onSelect={select} onFix={fix} onAsk={ask} dotsSvgRef={dotsSvgRef} onAnchorsMeasured={onAnchorsMeasured} layoutKey={structSnap} />}
       logs={logs}
+      onChallenges={() => setSideTab("challenges")}
+      bottomName="trace"
       bottomHeight={260}
       bottom={<BottomPanel store={metricsStore} logs={logs} onAsk={ask} />}
       sidebar={
@@ -971,6 +973,7 @@ export function RagLab() {
           }
           challenges={
             <ChallengeList
+              topic="rag"
               challenges={CHALLENGES.map((c) => ({ ...c, goal: `${c.pattern}. ${c.goal}` }))}
               completed={live.completed}
               currentId={ch?.id ?? null}

@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AgentsLab as AgentModel, CHALLENGES, type AgentSnapshot } from "@/engines/agents/lab";
 import { MODELS, TOOLS_ALL, TOOLS_SCOPED, type AgentConfig, type Diagnosis, type Faults, type IncidentType, type StageId, type Step, type TicketKind } from "@/engines/agents/sim";
-import { ActiveChallengeCard, ChallengeList, EventLog, LabFrame, LabSidebar, SegControl, type SideTab } from "./shell/LabChrome";
+import { ActiveChallengeCard, ChallengeList, ChallengesButton, EventLog, LabFrame, LabSidebar, SegControl, type SideTab } from "./shell/LabChrome";
 import { Field, Range, Toggle } from "./shell/Controls";
 import { useLabMetrics, type AnchorMap, type LabEvent, type LabFlow, type LabModel, type LogEntry, type MetricsStore } from "./shell/store";
+import { useChallengeHash } from "./shell/labKeys";
 import { useLabDriver } from "./shell/useLabDriver";
 import shell from "./shell/lab.module.css";
 import styles from "./shell/pipeline-lab.module.css";
@@ -241,7 +242,7 @@ function TicketBar({ snap, onPick }: { snap: AgentSnapshot; onPick: (id: Pick) =
           </option>
         ))}
       </select>
-      <button type="button" className="btn primary" disabled={!snap.incidents.length} onClick={() => onPick("next")}>
+      <button type="button" className="btn primary" data-lab-next="" disabled={!snap.incidents.length} onClick={() => onPick("next")}>
         Next incident ›
       </button>
       <button type="button" className={shell.iconBtn} onClick={() => onPick("clean")}>
@@ -287,7 +288,7 @@ function DiagnosisCard({ snap, onFix, onPick }: { snap: AgentSnapshot; onFix: (d
         </span>
       </div>
       {d.key ? (
-        <button type="button" className="btn primary" onClick={() => onFix(d)}>
+        <button type="button" className="btn primary" data-lab-fix="" onClick={() => onFix(d)}>
           Fix it here ›
         </button>
       ) : null}
@@ -734,6 +735,7 @@ export function AgentsLab() {
     setFocusKey(null);
     resetVisuals();
   };
+  useChallengeHash(CHALLENGES, startChallenge);
   const actions: Actions = {
     set: (patch) => {
       setError(lab()?.configure(patch) ?? null);
@@ -754,9 +756,7 @@ export function AgentsLab() {
       rootRef={rootRef}
       title="Agents Lab"
       addButtons={
-        <button type="button" className="btn" onClick={() => setSideTab("challenges")}>
-          Challenges ({live.completed.length}/{CHALLENGES.length})
-        </button>
+        <ChallengesButton topic="agents" completed={live.completed} total={CHALLENGES.length} onOpen={() => setSideTab("challenges")} />
       }
       paused={paused}
       onTogglePause={() => setPaused((p) => !p)}
@@ -771,6 +771,8 @@ export function AgentsLab() {
       }}
       board={<Board store={metricsStore} selected={stage} onSelect={select} onFix={fix} onPick={pick} dotsSvgRef={dotsSvgRef} onAnchorsMeasured={onAnchorsMeasured} layoutKey={structSnap} />}
       logs={logs}
+      onChallenges={() => setSideTab("challenges")}
+      bottomName="trace"
       bottomHeight={225}
       bottom={
         <BottomPanel
@@ -820,7 +822,7 @@ export function AgentsLab() {
               <Inspector stage={stage} focusKey={focusKey} store={metricsStore} actions={actions} error={error} />
             </>
           }
-          challenges={<ChallengeList challenges={CHALLENGES.map((c) => ({ ...c, goal: `${c.pattern}. ${c.goal}` }))} completed={live.completed} currentId={ch?.id ?? null} onStart={startChallenge} />}
+          challenges={<ChallengeList topic="agents" challenges={CHALLENGES.map((c) => ({ ...c, goal: `${c.pattern}. ${c.goal}` }))} completed={live.completed} currentId={ch?.id ?? null} onStart={startChallenge} />}
         />
       }
     />

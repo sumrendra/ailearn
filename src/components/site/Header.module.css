@@ -1,7 +1,6 @@
 .top {
   position: sticky; top: 0; z-index: 30;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
 .inner {
@@ -21,6 +20,6 @@
   .crumb { display: none; }
   .inner { padding: 0 14px; gap: 10px; }
   /* long tab lists scroll inside the header instead of widening the page */
-  .nav { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .nav { min-width: 0; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, transparent 0, #000 12px, #000 calc(100% - 18px), transparent 100%); }
   .nav a { padding: 5px 7px; }
 }

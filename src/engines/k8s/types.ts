@@ -130,6 +130,8 @@ export interface NodeView {
   cordoned: boolean;
   draining: boolean;
   cachedImages: string[];
+  /** False from the moment the node dies; status turns NotReady only once the node controller notices. */
+  reachable: boolean;
   allocatable: ResourceSpec;
   requested: ResourceSpec;
   used: ResourceSpec;

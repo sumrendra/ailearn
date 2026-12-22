@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Search } from "./Search";
 import { ThemeToggle } from "./ThemeToggle";
 import styles from "./Header.module.css";
 
@@ -14,6 +15,7 @@ export function Header({ crumb, nav }: { crumb?: ReactNode; nav?: ReactNode }) {
         <Link href="/" className={styles.brand}>AILearn</Link>
         {crumb ? <span className={styles.crumb}>{crumb}</span> : null}
         <div className={styles.nav}>{nav}</div>
+        <Search />
         <ThemeToggle />
       </div>
     </header>

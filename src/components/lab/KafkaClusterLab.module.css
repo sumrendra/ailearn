@@ -84,6 +84,7 @@
 
 .rep.leader {
   background: var(--c);
+  /* the topic's own colour, the same in both themes, so white in both */
   color: #fff;
 }
 

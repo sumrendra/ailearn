@@ -3,11 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { PartDef, SceneId, SceneState } from "@/topics/types";
+import { saveStep } from "@/lib/progress";
 import { SceneCard } from "@/components/scene/SceneCard";
 import { Predict } from "./Predict";
 import styles from "./StepPlayer.module.css";
 
 interface Props {
+  /** Topic slug, to remember the step on this device. */
+  topic: string;
   parts: PartDef[];
   /** Where "Finish" goes after the last step, e.g. "/kafka/lab". */
   finishHref: string;
@@ -28,7 +31,7 @@ interface FlatStep {
  * The Explain tab: one short step at a time beside a large live diagram.
  * All steps are in the HTML (hidden except the current one) so the text is indexable.
  */
-export function StepPlayer({ parts, finishHref, finishLabel }: Props) {
+export function StepPlayer({ topic, parts, finishHref, finishLabel }: Props) {
   const steps = useMemo<FlatStep[]>(() => parts.flatMap((p, partIndex) => p.steps.map((s) => ({ partIndex, ...s }))), [parts]);
   const [n, setN] = useState(0);
   const [revealed, setRevealed] = useState<Record<number, boolean>>({});
@@ -50,7 +53,9 @@ export function StepPlayer({ parts, finishHref, finishLabel }: Props) {
   useEffect(() => {
     history.replaceState(null, "", `#${n + 1}`);
     scrollRef.current?.scrollTo({ top: 0 });
-  }, [n]);
+    // Step 1 isn't saved: opening the tab again must not lose the place you had reached.
+    if (n > 0) saveStep(topic, n + 1);
+  }, [n, topic]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

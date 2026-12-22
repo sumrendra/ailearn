@@ -1,12 +1,26 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { ClusterLab, type LabSnapshot, type ScenarioId } from "@/engines/kafka/cluster-lab";
+import { CHALLENGES, ClusterLab, type LabSnapshot, type ScenarioId } from "@/engines/kafka/cluster-lab";
+import { diagnoseKafka, type KafkaFix, type KafkaFocus } from "@/engines/kafka/lab-diagnosis";
 import { ClusterBoard } from "./ClusterBoard";
 import { KafkaSidebar, type LabActions } from "./LabInspector";
-import type { Selection, SideTab } from "./lab-types";
-import { LabFrame } from "./shell/LabChrome";
+import { useLabMetrics, type MetricsStore, type Selection, type SideTab } from "./lab-types";
+import { ChallengesButton, LabFrame } from "./shell/LabChrome";
+import { BoardWithHead, DiagnosisBox } from "./shell/Diagnosis";
+import { useChallengeHash } from "./shell/labKeys";
 import { useLabDriver } from "./shell/useLabDriver";
+
+/** What is wrong right now, from the live snapshot. */
+function KafkaDiagnosis({ store, onFix }: { store: MetricsStore; onFix: (f: KafkaFix) => void }) {
+  const d = diagnoseKafka(useLabMetrics(store));
+  const f = d.fix;
+  return <DiagnosisBox d={d} fixLabel={f?.label} direct={Boolean(f?.action)} onFix={f ? () => onFix(f) : undefined} />;
+}
+
+function KafkaChallenges({ store, onOpen }: { store: MetricsStore; onOpen: () => void }) {
+  return <ChallengesButton topic="kafka" completed={useLabMetrics(store).completed} total={CHALLENGES.length} onOpen={onOpen} />;
+}
 
 export function KafkaClusterLab() {
   const {
@@ -25,16 +39,19 @@ export function KafkaClusterLab() {
   const [selection, setSelection] = useState<Selection>(null);
   const [sideTab, setSideTab] = useState<SideTab>("inspect");
   const [showHint, setShowHint] = useState(false);
+  const [focus, setFocus] = useState<KafkaFocus | null>(null);
   const scenarioRef = useRef<ScenarioId>("starter");
   const nextFormSeqRef = useRef<number>(1);
 
   const resetBoard = useCallback(() => {
     resetVisuals();
     setSelection(null);
+    setFocus(null);
   }, [resetVisuals]);
 
   const handleSelect = useCallback((sel: Selection) => {
     setSelection(sel);
+    setFocus(null);
     setSideTab("inspect");
   }, []);
 
@@ -59,6 +76,35 @@ export function KafkaClusterLab() {
       }
     }
   }, [modelRef, sync]);
+
+  /** "Fix it here": act at once, or open the component with the one setting lit up. */
+  const handleFix = useCallback(
+    (f: KafkaFix) => {
+      const lab = modelRef.current;
+      if (!lab) return;
+      const a = f.action;
+      if (a) {
+        if (a.kind === "kill-broker") lab.killBroker(a.id);
+        else if (a.kind === "restart-broker") lab.restartBroker(a.id);
+        else if (a.kind === "add-consumer") lab.addConsumer(a.group);
+        else if (a.kind === "add-partition") lab.addPartition(a.topic);
+        else {
+          lab.restartChallenge();
+          resetBoard();
+          return;
+        }
+        sync();
+        return;
+      }
+      const t = f.target;
+      if (!t) return;
+      setSideTab("inspect");
+      if (t.kind === "new-group") setSelection({ kind: "new-group", seq: nextFormSeqRef.current++ });
+      else setSelection(t);
+      setFocus(f.focus ?? null);
+    },
+    [modelRef, resetBoard, sync],
+  );
 
   const handleReset = useCallback(() => {
     const lab = modelRef.current;
@@ -202,6 +248,7 @@ export function KafkaClusterLab() {
     }),
     [modelRef, resetBoard, sync],
   );
+  useChallengeHash(CHALLENGES, actions.startChallenge);
 
   return (
     <LabFrame
@@ -209,6 +256,7 @@ export function KafkaClusterLab() {
       title="Cluster Lab"
       addButtons={
         <>
+          <KafkaChallenges store={metricsStore} onOpen={() => setSideTab("challenges")} />
           <button type="button" className="btn" onClick={handleAddBroker}>
             + Broker
           </button>
@@ -226,7 +274,10 @@ export function KafkaClusterLab() {
       paused={paused}
       onTogglePause={() => setPaused((p) => !p)}
       onReset={handleReset}
+      onChallenges={() => setSideTab("challenges")}
+      hasNext={false}
       board={
+        <BoardWithHead head={<KafkaDiagnosis store={metricsStore} onFix={handleFix} />}>
         <ClusterBoard
           snapshot={structSnap}
           selection={selection}
@@ -236,6 +287,7 @@ export function KafkaClusterLab() {
           onOpenNew={openNewForm}
           onAnchorsMeasured={onAnchorsMeasured}
         />
+        </BoardWithHead>
       }
       logs={logs}
       sidebar={
@@ -248,6 +300,7 @@ export function KafkaClusterLab() {
           actions={actions}
           onChangeTab={setSideTab}
           onToggleHint={() => setShowHint((h) => !h)}
+          focus={focus}
         />
       }
     />

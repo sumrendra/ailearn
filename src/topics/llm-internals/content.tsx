@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Callout, Prose, Term } from "../../components/content";
 import { getTopic } from "../registry";
 import type { TopicContent } from "../types";
+import { drill } from "./interview";
 
 export const content: TopicContent = {
   meta: getTopic("llm-internals")!,
@@ -279,13 +280,16 @@ export const content: TopicContent = {
   lab: {
     blurb: "Drive the model yourself: pick a prompt, turn temperature and top-p, generate token by token.",
     items: [
-      "Confident vs uncertain prompts",
-      "Greedy decoding at temperature 0",
-      "Roll the dice 100 times",
+      "Same answer every time",
+      "When temperature barely matters",
+      "Cut the long tail",
+      "One top-p, two prompts",
+      "One unlikely word",
     ],
   },
 
   reference: [
+    drill,
     {
       id: "phases",
       title: "Prefill vs decode",

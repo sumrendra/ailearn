@@ -65,7 +65,7 @@ describe("ClusterLab", () => {
     );
     assert.deepEqual(
       CHALLENGES.map(c => c.id),
-      ["blackfriday", "lose", "failsafe", "twodown", "hotkey"],
+      ["blackfriday", "lose", "failsafe", "twodown", "hotkey", "idle", "replay"],
     );
 
     const lab = new ClusterLab({ random: makeRandom(2) });

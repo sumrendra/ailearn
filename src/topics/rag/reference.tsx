@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { Callout, Prose } from "@/components/content";
 import type { QuizQuestion, RefSection } from "../types";
+import { drill } from "./interview";
 
 export const reference: RefSection[] = [
+  drill,
   {
     id: "pipeline",
     title: "The RAG pipeline, stage by stage",

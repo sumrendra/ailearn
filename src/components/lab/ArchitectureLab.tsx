@@ -27,7 +27,7 @@ import {
   type TemplateId,
 } from "@/engines/system/architecture";
 import type { DiagnosisFix } from "@/engines/system/architecture-diagnosis";
-import { ActiveChallengeCard, ChallengeList, LabFrame, LabSidebar, SegControl, type SideTab } from "./shell/LabChrome";
+import { ActiveChallengeCard, ChallengeList, ChallengesButton, LabFrame, LabSidebar, SegControl, type SideTab } from "./shell/LabChrome";
 import { Field, Range, Toggle } from "./shell/Controls";
 import { curve, useLabMetrics, type AnchorMap, type MetricsStore } from "./shell/store";
 import { useLabDriver } from "./shell/useLabDriver";
@@ -295,7 +295,7 @@ function DiagnosisCard({ store, onFix }: { store: Store; onFix: (f: DiagnosisFix
         ) : null}
       </div>
       {f ? (
-        <button type="button" className="btn primary" onClick={() => onFix(f)}>
+        <button type="button" className="btn primary" data-lab-fix="" onClick={() => onFix(f)}>
           {direct ? `${f.label} ›` : "Fix it here ›"}
         </button>
       ) : null}
@@ -1017,6 +1017,7 @@ export function ArchitectureLab() {
       title="Architecture Lab"
       addButtons={
         <>
+          <ChallengesButton topic="system-design" completed={live.completed} total={CHALLENGES.length} onOpen={() => setSideTab("challenges")} />
           <AddMenu store={metricsStore} open={addOpen} setOpen={setAddOpen} onAdd={add} />
           {toolbarErr ? <span className={shell.errMsg}>{toolbarErr}</span> : null}
         </>
@@ -1034,6 +1035,8 @@ export function ArchitectureLab() {
       paused={paused}
       onTogglePause={() => setPaused((p) => !p)}
       onReset={handleReset}
+      onChallenges={() => setSideTab("challenges")}
+      hasNext={false}
       board={
         <ArchBoard
           snapshot={structSnap}
@@ -1083,6 +1086,7 @@ export function ArchitectureLab() {
           }
           challenges={
             <ChallengeList
+              topic="system-design"
               challenges={CHALLENGES}
               completed={live.completed}
               currentId={live.challenge?.id ?? null}

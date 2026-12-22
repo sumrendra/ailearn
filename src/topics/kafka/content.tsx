@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Callout, Prose, Term } from "@/components/content";
 import { getTopic } from "../registry";
 import type { TopicContent } from "../types";
+import { drill } from "./interview";
 
 export const content: TopicContent = {
   meta: getTopic("kafka")!,
@@ -472,9 +473,12 @@ export const content: TopicContent = {
       "Survive a broker failure",
       "Fail safe, not silent",
       "Cool down a hot partition",
+      "More consumers than partitions",
+      "Replay the history",
     ],
   },
   reference: [
+    drill,
     {
       id: "guarantees",
       title: "Delivery guarantees",

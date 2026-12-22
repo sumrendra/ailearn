@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 import styles from "./content.module.css";
+import { FindHeading } from "./FindHeading";
+import { StackTables } from "./StackTables";
 
 /**
  * Building blocks for topic content (src/topics/<slug>/content.tsx).
@@ -29,5 +32,31 @@ export function Callout({ kind = "note", title, children }: { kind?: "insight" |
 
 /** Wrapper that styles tables, glossaries, code and figures in reference sections. */
 export function Prose({ children }: { children: ReactNode }) {
-  return <div className={styles.prose}>{children}</div>;
+  return (
+    <div className={styles.prose}>
+      {children}
+      <StackTables />
+      <FindHeading />
+    </div>
+  );
+}
+
+/** One interview question: what it tests, an answer to say out loud, a follow-up, and where to see it happen. */
+export function Drill({ q, tests, children, follow, href, where }: { q: string; tests: string; children: ReactNode; follow?: string; href: string; where: string }) {
+  return (
+    <>
+      <h4>{q}</h4>
+      <p>
+        <em>What they’re testing:</em> {tests}
+      </p>
+      <details>
+        <summary>A 30-second answer</summary>
+        <p>{children}</p>
+        {follow ? <p>Follow-up: {follow}</p> : null}
+      </details>
+      <p>
+        Practise: <Link href={href}>{where}</Link>
+      </p>
+    </>
+  );
 }

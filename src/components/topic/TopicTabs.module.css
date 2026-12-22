@@ -6,4 +6,10 @@
 .tabs a:hover { color: var(--ink); }
 .tabs a.on { color: var(--ink); border-bottom-color: var(--accent); }
 @media (max-width: 920px) { .tabs a { padding: 0 7px !important; font-size: 13px; } }
-@media (max-width: 480px) { .tabs a:first-child { display: none; } }
+.short { display: none; }
+@media (max-width: 480px) {
+  .tabs a:first-child { display: none; }
+  /* "Cluster Lab" becomes "Lab" so all four tabs fit */
+  .long { display: none; }
+  .short { display: inline; }
+}

@@ -20,7 +20,10 @@ import {
   type Selection,
   type SideTab,
 } from "./lab-types";
+import type { KafkaFocus } from "@/engines/kafka/lab-diagnosis";
 import { ActiveChallengeCard, ChallengeList, LabSidebar, SegControl } from "./shell/LabChrome";
+import { Spot } from "./shell/Controls";
+import { HowToUse } from "./shell/Diagnosis";
 import shell from "./shell/lab.module.css";
 
 export interface LabActions {
@@ -214,10 +217,12 @@ function TopicInspector({
   topic,
   metricsStore,
   actions,
+  focus,
 }: {
   topic: TopicView;
   metricsStore: MetricsStore;
   actions: LabActions;
+  focus?: KafkaFocus | null;
 }) {
   const [partErr, setPartErr] = useState<string | null>(null);
   const minIsrOptions = Array.from({ length: topic.rf }, (_, i) => i + 1);
@@ -231,7 +236,7 @@ function TopicInspector({
       <p className="note">
         {topic.partitions.length} partitions · replication factor {topic.rf}
       </p>
-      <div className={shell.ctl}>
+      <Spot on={focus === "partitions"}>
         <div className={shell.lbl}>
           Partitions <b>{topic.partitions.length}</b>
         </div>
@@ -255,9 +260,9 @@ function TopicInspector({
         <p className="note" style={{ marginTop: 6 }}>
           Kafka can add partitions but never remove them. Adding one remaps keys.
         </p>
-      </div>
+      </Spot>
 
-      <div className={shell.ctl}>
+      <Spot on={focus === "minIsr"}>
         <div className={shell.lbl}>min.insync.replicas</div>
         <SegControl
           label="min.insync.replicas"
@@ -268,7 +273,7 @@ function TopicInspector({
         <p className="note" style={{ marginTop: 6 }}>
           With acks=all, writes are rejected when fewer replicas than this are in sync.
         </p>
-      </div>
+      </Spot>
 
       <h4>Partitions</h4>
       <TopicPartitionsTable topicName={topic.name} metricsStore={metricsStore} />
@@ -321,10 +326,14 @@ function ProducerInspector({
   producer,
   metricsStore,
   actions,
+  focus,
+  locked,
 }: {
   producer: ProducerView;
   metricsStore: MetricsStore;
   actions: LabActions;
+  focus?: KafkaFocus | null;
+  locked?: boolean;
 }) {
   const rateId = useId();
 
@@ -342,11 +351,13 @@ function ProducerInspector({
           max={20}
           step={1}
           value={producer.rate}
+          disabled={locked}
           onChange={(e) => actions.setProducer(producer.id, { rate: Number(e.target.value) })}
         />
+        {locked ? <p className="note" style={{ marginTop: 4 }}>Fixed in this challenge: the traffic is part of the puzzle.</p> : null}
       </div>
 
-      <div className={shell.ctl}>
+      <Spot on={focus === "acks"}>
         <div className={shell.lbl}>acks</div>
         <SegControl<Acks>
           label="acks"
@@ -357,9 +368,9 @@ function ProducerInspector({
         <p className="note" style={{ marginTop: 6 }}>
           0: don&apos;t wait. 1: leader has it. all: every in-sync replica has it.
         </p>
-      </div>
+      </Spot>
 
-      <div className={shell.ctl}>
+      <Spot on={focus === "keys"}>
         <div className={shell.lbl}>Keys</div>
         <SegControl<KeyMode>
           label="Keys"
@@ -371,7 +382,7 @@ function ProducerInspector({
           spread: 12 customer IDs. hot: one key sends half the traffic. none: no key, batches
           rotate across partitions.
         </p>
-      </div>
+      </Spot>
 
       <ProducerStats producerId={producer.id} metricsStore={metricsStore} />
 
@@ -405,10 +416,14 @@ function GroupInspector({
   group,
   metricsStore,
   actions,
+  focus,
+  locked,
 }: {
   group: GroupView;
   metricsStore: MetricsStore;
   actions: LabActions;
+  focus?: KafkaFocus | null;
+  locked?: boolean;
 }) {
   const rateId = useId();
 
@@ -419,7 +434,7 @@ function GroupInspector({
         Reads {group.topic} · started from the {group.reset} offset
       </p>
 
-      <div className={shell.ctl}>
+      <Spot on={focus === "consumers"}>
         <div className={shell.lbl}>
           Consumers <b>{group.members.length}</b>
         </div>
@@ -441,7 +456,12 @@ function GroupInspector({
             − Consumer
           </button>
         </div>
-      </div>
+        {group.idle > 0 ? (
+          <p className="note" style={{ marginTop: 6 }}>
+            {group.idle} idle: a partition is read by one consumer of a group at a time.
+          </p>
+        ) : null}
+      </Spot>
 
       <div className={shell.ctl}>
         <label htmlFor={rateId}>
@@ -454,8 +474,10 @@ function GroupInspector({
           max={10}
           step={1}
           value={group.rate}
+          disabled={locked}
           onChange={(e) => actions.setGroupRate(group.name, Number(e.target.value))}
         />
+        {locked ? <p className="note" style={{ marginTop: 4 }}>Fixed in this challenge.</p> : null}
       </div>
 
       <h4>Members</h4>
@@ -705,9 +727,11 @@ function NewProducerForm({
 function NewGroupForm({
   snapshot,
   actions,
+  focus,
 }: {
   snapshot: LabSnapshot;
   actions: LabActions;
+  focus?: KafkaFocus | null;
 }) {
   const [name, setName] = useState(() => `group-${snapshot.groups.length + 1}`);
   const [topic, setTopic] = useState(() => snapshot.topics[0]?.name ?? "");
@@ -788,7 +812,7 @@ function NewGroupForm({
               onChange={(e) => setRate(Number(e.target.value))}
             />
           </div>
-          <div className={shell.ctl}>
+          <Spot on={focus === "reset"}>
             <div className={shell.lbl}>Start from (auto.offset.reset)</div>
             <SegControl<OffsetReset>
               label="Start from (auto.offset.reset)"
@@ -796,7 +820,10 @@ function NewGroupForm({
               value={reset}
               onChange={setReset}
             />
-          </div>
+            <p className="note" style={{ marginTop: 6 }}>
+              Only used by a group with no committed offsets. earliest: everything the topic still keeps. latest: only new events.
+            </p>
+          </Spot>
           {err ? <p className={shell.errMsg}>{err}</p> : null}
           <div className="btn-row">
             <button type="submit" className="btn primary">
@@ -812,21 +839,36 @@ function NewGroupForm({
 function ClusterOverview({
   snapshot,
   actions,
-  onOpenChallenges,
 }: {
   snapshot: LabSnapshot;
   actions: LabActions;
-  onOpenChallenges: () => void;
 }) {
   const brokersUp = snapshot.brokers.filter((b) => b.up).length;
   const parts = snapshot.topics.reduce((a, t) => a + t.partitions.length, 0);
 
   return (
     <>
-      <h3>Cluster</h3>
-      <p className="note">
-        Click any broker, topic, producer or consumer group to inspect and change it.
-      </p>
+      {snapshot.challenge ? (
+        <>
+          <h3>Your cluster</h3>
+          <p className="note">Click any broker, topic, producer or consumer group to inspect and change it.</p>
+        </>
+      ) : (
+        <HowToUse
+          steps={[
+            <>
+              <b>Read the box above the cluster.</b> It names the biggest problem and why it happens.
+            </>,
+            <>
+              <b>Press its button.</b> It acts (kills or restarts a broker, adds a partition) or opens the right component with the setting lit up.
+            </>,
+            <>
+              <b>Watch the event log.</b> Kafka explains each election, rebalance and rejected write there.
+            </>,
+          ]}
+          onStart={() => actions.startChallenge(CHALLENGES[0].id)}
+        />
+      )}
       <div className={shell.stat}>
         <div>
           brokers up<b>{brokersUp} / {snapshot.brokers.length}</b>
@@ -856,24 +898,6 @@ function ClusterOverview({
         ))}
       </div>
 
-      <h4>Things to try</h4>
-      <ul>
-        <li>Kill the broker that leads the most partitions and read the event log.</li>
-        <li>
-          Set the producer to <code>acks=1</code>, then kill a leader.
-        </li>
-        <li>Make a broker slow and watch it fall out of the ISR.</li>
-        <li>
-          Add a consumer group starting from <em>earliest</em> to replay history.
-        </li>
-        <li>Add more consumers than partitions.</li>
-      </ul>
-
-      <div className="btn-row" style={{ marginTop: 12 }}>
-        <button type="button" className="btn" onClick={onOpenChallenges}>
-          Open challenges →
-        </button>
-      </div>
     </>
   );
 }
@@ -883,14 +907,15 @@ const InspectorBody = memo(function InspectorBody({
   selection,
   metricsStore,
   actions,
-  onOpenChallenges,
+  focus,
 }: {
   snapshot: LabSnapshot;
   selection: Selection;
   metricsStore: MetricsStore;
   actions: LabActions;
-  onOpenChallenges: () => void;
+  focus: KafkaFocus | null;
 }) {
+  const locked = snapshot.challenge !== null;
   if (selection?.kind === "broker") {
     const b = snapshot.brokers.find((x) => x.id === selection.id);
     if (b) {
@@ -912,6 +937,7 @@ const InspectorBody = memo(function InspectorBody({
           topic={t}
           metricsStore={metricsStore}
           actions={actions}
+          focus={focus}
         />
       );
     }
@@ -924,6 +950,8 @@ const InspectorBody = memo(function InspectorBody({
           producer={p}
           metricsStore={metricsStore}
           actions={actions}
+          focus={focus}
+          locked={locked}
         />
       );
     }
@@ -936,6 +964,8 @@ const InspectorBody = memo(function InspectorBody({
           group={g}
           metricsStore={metricsStore}
           actions={actions}
+          focus={focus}
+          locked={locked}
         />
       );
     }
@@ -961,16 +991,13 @@ const InspectorBody = memo(function InspectorBody({
         key={`new-group-${selection.seq}`}
         snapshot={snapshot}
         actions={actions}
+        focus={focus}
       />
     );
   }
 
   return (
-    <ClusterOverview
-      snapshot={snapshot}
-      actions={actions}
-      onOpenChallenges={onOpenChallenges}
-    />
+    <ClusterOverview snapshot={snapshot} actions={actions} />
   );
 });
 
@@ -983,6 +1010,7 @@ export function KafkaSidebar({
   actions,
   onChangeTab,
   onToggleHint,
+  focus,
 }: {
   snapshot: LabSnapshot;
   selection: Selection;
@@ -992,8 +1020,11 @@ export function KafkaSidebar({
   actions: LabActions;
   onChangeTab: (tab: SideTab) => void;
   onToggleHint: () => void;
+  focus: KafkaFocus | null;
 }) {
   const live = useLabMetrics(metricsStore);
+  const at = CHALLENGES.findIndex((c) => c.id === live.challenge?.id);
+  const next = at >= 0 ? CHALLENGES[at + 1] : undefined;
   return (
     <LabSidebar
       activeChallenge={
@@ -1003,6 +1034,7 @@ export function KafkaSidebar({
           onToggleHint={onToggleHint}
           onRestart={actions.restartChallenge}
           onClose={actions.stopChallenge}
+          onNext={next ? () => actions.startChallenge(next.id) : undefined}
         />
       }
       sideTab={sideTab}
@@ -1013,11 +1045,12 @@ export function KafkaSidebar({
           selection={selection}
           metricsStore={metricsStore}
           actions={actions}
-          onOpenChallenges={() => onChangeTab("challenges")}
+          focus={focus}
         />
       }
       challenges={
         <ChallengeList
+          topic="kafka"
           challenges={CHALLENGES}
           completed={live.completed}
           currentId={live.challenge?.id ?? null}

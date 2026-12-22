@@ -21,7 +21,7 @@ export default async function ExplainPage({ params }: Props) {
   return (
     <main>
       <h1 className="srOnlyTitle">{c.meta.title}: explained step by step</h1>
-      <StepPlayer parts={c.parts} finishHref={`/${c.meta.slug}/lab`} finishLabel={`Open the ${c.meta.labName}`} />
+      <StepPlayer topic={c.meta.slug} parts={c.parts} finishHref={`/${c.meta.slug}/lab`} finishLabel={`Open the ${c.meta.labName}`} />
     </main>
   );
 }

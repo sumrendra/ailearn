@@ -88,6 +88,14 @@ export interface GroupView {
   members: MemberView[];
   lag: number;
   lagByPartition: Record<number, number>;
+  /** Partitions that receive more per second than their consumer can process. */
+  overloaded: number[];
+  /** Partitions no live consumer of the group reads. */
+  unowned: number[];
+  /** Live consumers with no partition: a partition is read by one consumer of a group at a time. */
+  idle: number;
+  /** Events this group has read so far (committed offsets, summed). */
+  read: number;
 }
 
 export interface ChallengeStatus extends ChallengeDef {
@@ -263,6 +271,22 @@ export const CHALLENGES: ReadonlyArray<ChallengeDef> = Object.freeze([
     hint: "Look at the producer's key strategy. Which partition does one key always go to?",
     win: "Spreading the keys spreads the load. In real systems, use a better key (e.g. orderId instead of a single merchantId), or add a suffix to hot keys.",
     instant: false,
+  }),
+  Object.freeze({
+    id: "idle",
+    title: "More consumers than partitions",
+    goal: "The producer sends 9 events/s over 3 partitions. The group has 6 consumers at 2/s each, yet lag grows. Make it keep up without adding consumers.",
+    hint: "Look at the group's members: how many have a partition? A partition is read by one consumer of a group at a time.",
+    win: "Consumers beyond the partition count sit idle, so partitions set the ceiling on parallelism. With 6 partitions each consumer gets one and 1.5 events/s.",
+    instant: false,
+  }),
+  Object.freeze({
+    id: "replay",
+    title: "Replay the history",
+    goal: "The topic already holds about 60 orders. A new analytics team needs all of them, not just new ones. Add a consumer group that reads the orders from the start.",
+    hint: "When you add a consumer group, look at 'Start from'. It only matters for a group with no committed offsets yet.",
+    win: "A new group with auto.offset.reset=earliest starts at the oldest offset the topic still keeps. With latest it would only see orders from now on.",
+    instant: true,
   }),
 ]);
 
@@ -541,6 +565,7 @@ export class ClusterLab {
         })),
         lag,
         lagByPartition,
+        ...this.groupFacts(g),
       };
     });
 
@@ -733,7 +758,7 @@ export class ClusterLab {
   setProducer(id: number, c: { rate?: number; acks?: Acks; keys?: KeyMode }): void {
     const p = this.producers.find(x => x.id === id);
     if (!p) return;
-    if (c.rate !== undefined && Number.isFinite(c.rate)) {
+    if (c.rate !== undefined && Number.isFinite(c.rate) && !this.challenge) {
       p.rate = Math.max(0, +c.rate);
     }
     if (c.acks !== undefined) {
@@ -785,7 +810,7 @@ export class ClusterLab {
 
   setGroupRate(group: string, rate: number): void {
     const g = this.groups.find(x => x.name === group);
-    if (!g || !Number.isFinite(rate)) return;
+    if (!g || !Number.isFinite(rate) || this.challenge) return;
     g.rate = Math.max(0, +rate);
   }
 
@@ -815,6 +840,28 @@ export class ClusterLab {
       },
       true,
     );
+  }
+
+  private groupFacts(g: GroupRecord): Pick<GroupView, "overloaded" | "unowned" | "idle" | "read"> {
+    const t = this.topic(g.topic);
+    const pr = t ? this.producerFor(t) : undefined;
+    const live = g.members.filter(m => !m.dead);
+    const overloaded: number[] = [];
+    const unowned: number[] = [];
+    let read = 0;
+    if (t) {
+      for (const p of t.parts) {
+        read += g.committed[p.i] || 0;
+        const owner = live.find(m => m.assigned.includes(p.i));
+        if (!owner) {
+          if (g.rebalanceUntil === null) unowned.push(p.i);
+          continue;
+        }
+        if (pr && pr.rate * this.share(pr, t, p.i) >= (0.98 * g.rate) / owner.assigned.length) overloaded.push(p.i);
+      }
+    }
+    const idle = g.rebalanceUntil === null ? live.filter(m => m.assigned.length === 0).length : 0;
+    return { overloaded, unowned, idle, read };
   }
 
   private totalLost(): number {
@@ -855,6 +902,17 @@ export class ClusterLab {
       case "hotkey":
         this.applyStarter({ partitions: 4, consumers: 4, rate: 6, keys: "hot" });
         break;
+      case "idle":
+        this.applyStarter({ partitions: 3, consumers: 6, rate: 9 });
+        break;
+      case "replay": {
+        // fifteen seconds of orders already in the topic before the challenge starts
+        this.applyStarter();
+        for (let i = 0; i < 150; i++) this.update(0.1);
+        this.events = [];
+        this.flows = [];
+        break;
+      }
     }
   }
 
@@ -879,6 +937,10 @@ export class ClusterLab {
         );
       case "hotkey":
         return this.keepsUp("fulfilment", 4);
+      case "idle":
+        return this.keepsUp("fulfilment", 6);
+      case "replay":
+        return this.groups.some(g => g.name !== "fulfilment" && g.reset === "earliest" && this.groupFacts(g).read >= 30);
       default:
         return false;
     }

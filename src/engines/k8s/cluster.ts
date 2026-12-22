@@ -639,6 +639,7 @@ export class K8sCluster {
         size: n.size,
         cost: n.cost,
         status: n.status,
+        reachable: n.alive,
         cordoned: n.cordoned,
         draining: n.draining,
         cachedImages: [...n.cachedImages],

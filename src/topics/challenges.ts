@@ -1,0 +1,20 @@
+import { CHALLENGES as AGENTS } from "@/engines/agents/lab";
+import { CHALLENGES as K8S } from "@/engines/k8s/cluster";
+import { CHALLENGES as KAFKA } from "@/engines/kafka/cluster-lab";
+import { PLAYGROUND_CHALLENGES as LLM } from "@/engines/llm/playground-challenges";
+import { CHALLENGES as MICRO } from "@/engines/micro/lab";
+import { CHALLENGES as PAYMENTS } from "@/engines/payments/lab";
+import { CHALLENGES as RAG } from "@/engines/rag/lab";
+import { CHALLENGES as SYSTEM } from "@/engines/system/architecture";
+
+/** Every topic's lab challenges. Server-side only: it pulls in all the engines. */
+export const LAB_CHALLENGES: Record<string, ReadonlyArray<{ id: string; title: string; goal: string }>> = {
+  kafka: KAFKA,
+  "llm-internals": LLM,
+  "system-design": SYSTEM,
+  kubernetes: K8S,
+  rag: RAG,
+  payments: PAYMENTS,
+  microservices: MICRO,
+  agents: AGENTS,
+};

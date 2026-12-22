@@ -59,3 +59,13 @@ export function Range({ label, value, min, max, step, format, onChange, note, lo
     </div>
   );
 }
+
+/** An inspector control block that a "Fix it here" can light up and scroll to. */
+export function Spot({ on, children }: { on?: boolean; children: ReactNode }) {
+  const ref = useHighlight(on);
+  return (
+    <div className={`${shell.ctl}${on ? ` ${styles.hl}` : ""}`} ref={ref}>
+      {children}
+    </div>
+  );
+}
