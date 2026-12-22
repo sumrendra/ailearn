@@ -52,12 +52,12 @@ export const TOPICS: readonly TopicMeta[] = [
     short: "System design",
     area: "System design",
     summary:
-      "Load balancers, caches, replicas, shards and queues: which bottleneck each one removes, and what breaks when traffic grows or a server dies.",
+      "Load balancers, caches, replicas, shards, zones and regions: which problem each one solves, and what breaks when traffic grows or a whole zone goes dark.",
     model:
       "Every request passes through a chain of components, and the most loaded one sets your limit. Scaling means finding that bottleneck and moving work away from it: spread it across more machines, skip it with a cache, split the data across databases, or defer it onto a queue.",
-    minutes: 25,
+    minutes: 40,
     labName: "Architecture Lab",
-    diagrams: 1,
+    diagrams: 4,
   },
   {
     slug: "kubernetes",

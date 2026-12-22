@@ -15,8 +15,8 @@ const base = { cache: true, hitRatio: 0.8 } as const;
 export const content: TopicContent = {
   meta: getTopic("system-design")!,
   promise:
-    "Why load balancers, caches, replicas, shards and queues exist, which bottleneck each one removes, and what breaks when traffic grows or a server dies. One live diagram, built up step by step.",
-  facts: ["20 steps", "Architecture lab", "For backend engineers"],
+    "Why load balancers, caches, replicas, shards and queues exist, which bottleneck each one removes, and what breaks when traffic grows, a server dies or a whole zone goes dark. Then you use it all to design real systems.",
+  facts: ["32 steps", "Architecture Lab with 16 challenges", "For backend engineers"],
   parts: [
     {
       title: "Find the bottleneck",
@@ -252,6 +252,130 @@ export const content: TopicContent = {
       ],
     },
     {
+      title: "The front door",
+      scene: "system-edge",
+      steps: [
+        {
+          label: "Load balancers",
+          title: "One address, many servers",
+          state: {
+            rps: 60,
+            table: {
+              head: ["", "Layer 4 (TCP)", "Layer 7 (HTTP)"],
+              rows: [
+                ["It sees", "addresses and ports", "the URL, headers and cookies"],
+                ["It can", "pass on any kind of traffic, fast", "route /api and /images differently, end TLS"],
+                ["Pick it for", "databases, games, huge volumes", "web pages and APIs (the usual choice)"],
+              ],
+            },
+          },
+          body: (
+            <>
+              <p>
+                DNS turns your domain name into the load balancer’s address. Servers can then come and go without any user noticing,
+                because nobody outside knows their addresses.
+              </p>
+              <p>
+                Load balancers come in two kinds. <strong>Layer 4</strong> forwards connections without looking inside.{" "}
+                <strong>Layer 7</strong> reads each HTTP request, so it can route by path, retry and check a health page.
+              </p>
+            </>
+          ),
+        },
+        {
+          label: "Load balancers",
+          title: "Who gets the next request?",
+          state: { rps: 80 },
+          predict: {
+            question:
+              "Four servers, 80 requests a second, and the load balancer takes turns (round robin). One server becomes ten times slower, but still answers its health check. What happens?",
+            options: [
+              "The load balancer sends it fewer requests",
+              "About a quarter of all requests fail",
+              "Only p99 gets worse",
+              "The other three servers get overloaded",
+            ],
+            answer: 1,
+            whyTitle: "A quarter fail, while three servers sit almost idle.",
+            why: (
+              <>
+                Round robin counts turns, not work. The slow server still gets 20 requests a second and finishes 5, so its queue grows
+                past the timeout.
+              </>
+            ),
+            reveal: { rps: 80, slow: 2 },
+          },
+          fix: (
+            <>
+              <p>
+                <strong>Switch to least connections</strong> (AWS calls it “least outstanding requests”): the next request goes to the
+                server with the fewest in flight. The slow server stays full, so it gets 5% of the requests instead of 25%, and 98%
+                succeed.
+              </p>
+              <p>
+                <strong>Watch out:</strong> a server that fails instantly always looks the least busy. Let health checks catch that one.{" "}
+                <Link href="/system-design/lab#c=one-slow">Try it in the lab →</Link>
+              </p>
+            </>
+          ),
+        },
+        {
+          label: "Health checks",
+          title: "How long is a dead server missed?",
+          state: { rps: 80, kill: 2, checkS: 5, checks: 2 },
+          body: (
+            <>
+              <p>
+                Server 3 crashes at 5 s. The load balancer asks each server “are you healthy?” every 5 s and removes one after 2 failed
+                answers. Until then, a quarter of requests go to a dead machine.
+              </p>
+              <p>
+                Detection time is roughly{" "}<strong>interval × failures needed</strong>. AWS’s default is every 30 s and 2 failures: up to a
+                minute of errors.
+              </p>
+            </>
+          ),
+          fix: (
+            <>
+              <p>
+                <strong>Now:</strong> check more often (every 5–10 s) and let the load balancer retry a failed GET on another server.
+              </p>
+              <p>
+                <strong>Keep the check shallow.</strong> If it also tests the database, one slow database makes every server look dead.
+              </p>
+              <p>
+                <strong>Planned shutdowns</strong> need no errors at all: stop sending new requests, let the running ones finish (
+                <Term def="Letting a server finish the requests it already has before it stops. AWS calls the wait the deregistration delay: 300 s by default.">draining</Term>
+                ), then stop the server.
+              </p>
+            </>
+          ),
+        },
+        {
+          label: "Rate limiting",
+          title: "One noisy client",
+          state: { rps: 80, noisy: 300, limit: 20, burst: 40 },
+          body: (
+            <>
+              <p>
+                One client’s broken script sends 300 requests a second. The servers can do 200 in total, so without a limit 95% of{" "}
+                <em>everyone’s</em>{" "}requests would fail.
+              </p>
+              <p>
+                A <Term def="A bucket that refills at a fixed rate. Each request takes one token; with no token left, the request is refused. The bucket’s size is the burst it allows.">token bucket</Term>{" "}
+                per client stops it: 20 tokens a second, 40 at most. The first burst gets through, then the bucket is empty and the rest
+                get a fast <code>429 Too Many Requests</code>. Customers notice nothing.
+              </p>
+              <p>
+                Count per API key or user, not for the whole site: one shared limit would turn away your customers too.{" "}
+                <Link href="/system-design/lab#c=noisy">Try it in the lab →</Link>
+              </p>
+            </>
+          ),
+        },
+      ],
+    },
+    {
       title: "When things go wrong",
       scene: "system-scaling",
       steps: [
@@ -309,9 +433,17 @@ export const content: TopicContent = {
                 about 15 seconds here. This is a{" "}
                 <Term def="Many requests missing the cache at once and overwhelming the database behind it.">cache stampede</Term>.
               </p>
+              <p>If the system can’t survive without its cache, the cache is a single point of failure.</p>
+            </>
+          ),
+          fix: (
+            <>
               <p>
-                If the system can’t survive without its cache, the cache is a single point of failure. Fixes: warm it before taking
-                traffic, collapse duplicate misses into one database query, or give the database enough capacity to ride it out.
+                <strong>Now:</strong> let only part of the traffic in until the cache is warm.
+              </p>
+              <p>
+                <strong>For good:</strong> collapse duplicate misses into one database query, fill the cache before a server takes traffic,
+                spread expiry times, and run the cache as a pair so that it never restarts empty.
               </p>
             </>
           ),
@@ -326,10 +458,225 @@ export const content: TopicContent = {
                 Sharding assumes keys spread evenly. Here one shard owns a very busy range (a celebrity account, a huge customer) and
                 gets two thirds of the writes. It’s at 107% and failing while the other two idle at 27%.
               </p>
+            </>
+          ),
+          fix: (
+            <>
               <p>
-                Choose a shard key with many, evenly used values, and give known{" "}
-                <Term def="A single key (user, product, tenant) that gets a large share of all traffic.">hot keys</Term> special
-                treatment, such as splitting them further.
+                <strong>Now:</strong> cache the{" "}
+                <Term def="A single key (user, product, tenant) that gets a large share of all traffic.">hot key</Term>, or move it to a shard
+                of its own.
+              </p>
+              <p>
+                <strong>For good:</strong> choose a shard key with many, evenly used values. If one key is still too hot for writes, split it
+                (<code>user42#0</code> … <code>user42#9</code>) and add the parts up when reading.
+              </p>
+            </>
+          ),
+        },
+      ],
+    },
+    {
+      title: "Copies and splits",
+      scene: "system-data",
+      steps: [
+        {
+          label: "Replication lag",
+          title: "You posted it. Where is it?",
+          state: { mode: "lag", readFrom: "replica" },
+          body: (
+            <>
+              <p>
+                Replicas copy the primary’s writes a moment later. You post a comment, the page reloads at once, and the read goes to a
+                replica that doesn’t have it yet. To you, the comment is gone, so you post it again.
+              </p>
+            </>
+          ),
+          fix: (
+            <>
+              <p>
+                <strong>Read your own writes:</strong> for a few seconds after someone writes, send <em>that user’s</em> reads to the
+                primary. Everyone else keeps using the replicas.
+              </p>
+              <p>
+                <strong>Or</strong> remember the position of the write (its log position) and only use a replica that has passed it.{" "}
+                <Link href="/system-design/lab#c=missing-comment">Try it in the lab →</Link>
+              </p>
+            </>
+          ),
+        },
+        {
+          label: "Quorums",
+          title: "Ask more than one copy",
+          state: { mode: "quorum", w: 2, r: 2, cut: true },
+          body: (
+            <>
+              <p>
+                Some databases (Cassandra, DynamoDB’s design) have no single primary. Every value has N copies; a write waits for W of
+                them and a read asks R. Here copy C missed the write, but the read still finds it.
+              </p>
+              <p>
+                <strong>If W + R is more than N, every read meets the latest write.</strong> With N = 3, that’s 2 + 2. With 1 + 1 it’s
+                faster, and sometimes old.
+              </p>
+              <p>
+                When copies can’t reach each other, you must choose: refuse the request (consistent) or answer with what you have
+                (available). That choice is the{" "}
+                <Term def="During a network partition, a system can stay consistent or stay available, not both. PACELC adds: else (no partition), it still trades latency against consistency.">CAP theorem</Term>.
+                Money picks the first, a like counter the second.
+              </p>
+            </>
+          ),
+        },
+        {
+          label: "Resharding",
+          title: "Add a shard without moving everything",
+          state: { mode: "keys", method: "ring" },
+          predict: {
+            question: "Three shards, and the shard is hash(user ID) % 3. You add a fourth, so it becomes % 4. How many keys have to move?",
+            options: ["About a quarter", "About half", "About three quarters", "None"],
+            answer: 2,
+            whyTitle: "About three quarters. Watch the keys.",
+            why: (
+              <>
+                The divisor is part of every key’s answer. Change it and most answers change, even between the old shards. For a cache,
+                that means most reads suddenly miss.
+              </>
+            ),
+            reveal: { mode: "keys", method: "mod" },
+          },
+          fix: (
+            <>
+              <p>
+                <strong><Term def="Servers and keys are both hashed onto a circle. A key belongs to the next server clockwise, so adding a server only takes over the stretch just before it.">Consistent hashing</Term>:</strong>{" "}
+                only the keys the new shard takes over move, about 1 in 4. That’s what this diagram showed before you answered.
+              </p>
+              <p>
+                <strong>Or use many fixed slots:</strong> Redis Cluster has 16,384, and adding a node moves whole slots to it. The key’s slot
+                never changes. <Link href="/system-design/lab#c=add-shard">Add a shard to a live system →</Link>
+              </p>
+            </>
+          ),
+        },
+      ],
+    },
+    {
+      title: "Zones and regions",
+      scene: "system-zones",
+      steps: [
+        {
+          label: "Cloud layout",
+          title: "Where it all runs",
+          state: { layout: true, zones: 2, perZone: 2, rps: 400 },
+          body: (
+            <>
+              <p>
+                A cloud <strong>region</strong> is a city-sized area. Inside it are <strong>zones</strong>: separate buildings with their
+                own power and network, close enough to copy data on every write.
+              </p>
+              <p>
+                Inside your private network (VPC), each <strong>subnet</strong> lives in one zone. Only the load balancer sits in a public
+                subnet. Servers and databases stay private.
+              </p>
+              <p>
+                None of this is clicked together by hand. It’s written as code (Terraform, CloudFormation), reviewed, and applied the same
+                way to test and production.{" "}
+                <Link href="/system-design/reference/cloud">How provisioning works →</Link>
+              </p>
+            </>
+          ),
+        },
+        {
+          label: "Zone failure",
+          title: "A zone goes dark",
+          state: { zones: 2, perZone: 3, rps: 840, target: 0.7 },
+          predict: {
+            question:
+              "Six servers in two zones run at a comfortable 70%, with autoscaling on. Zone A loses power. What happens in zone B?",
+            options: [
+              "It carries on: the load balancer moves the traffic",
+              "It gets 140% of what it can do until new servers start",
+              "Nothing works until zone A is back",
+              "Only logged-in users are affected",
+            ],
+            answer: 1,
+            whyTitle: "140%, for about three minutes.",
+            why: (
+              <>
+                Three servers now get the traffic of six. Autoscaling needs a minute to notice and two to start servers. Writes also fail
+                for the first minute, while the standby database takes over.
+              </>
+            ),
+            reveal: { zones: 2, perZone: 3, rps: 840, target: 0.7, event: "zone" },
+          },
+        },
+        {
+          label: "Zone failure",
+          title: "Room to lose a zone",
+          state: { zones: 3, perZone: 3, rps: 840, event: "zone" },
+          body: (
+            <>
+              <p>
+                Same traffic, nine servers in three zones. When zone A goes, the other six run at 70%. Only writes fail, for about a minute,
+                while the standby database is promoted.
+              </p>
+              <p>
+                <strong>The survivors must already be able to carry the peak.</strong> With two zones that means twice the servers you need.
+                With three it’s 50% extra, which is why three zones are the usual choice.
+              </p>
+              <p>
+                <Link href="/system-design/lab#c=lose-zone">Make a design survive it →</Link>
+              </p>
+            </>
+          ),
+        },
+        {
+          label: "Autoscaling",
+          title: "New servers are always late",
+          state: { zones: 3, perZone: 1, rps: 400, target: 0.7, event: "rush" },
+          body: (
+            <>
+              <p>
+                At 2 min traffic triples within 90 seconds. Autoscaling aims for 70% busy, but the metric takes a minute to show it and a
+                new server takes two more to start. Follow the black capacity line: it rises after the traffic does.
+              </p>
+            </>
+          ),
+          fix: (
+            <>
+              <p>
+                <strong>A rush you can predict:</strong> add the servers before it, on a schedule.
+              </p>
+              <p>
+                <strong>One you can’t:</strong> keep more room (aim for 50–60% busy), scale on requests per server rather than CPU, and make
+                servers start faster.
+              </p>
+              <p>
+                <strong>While you wait for servers:</strong> a queue for the writes, and a rate limit so that some requests succeed instead of
+                all failing. <Link href="/system-design/lab#c=morning-rush">Try it in the lab →</Link>
+              </p>
+            </>
+          ),
+        },
+        {
+          label: "Regions",
+          title: "A second region",
+          state: { view: "two-regions", perZone: 6, rps: 800, event: "region", standby: "warm" },
+          body: (
+            <>
+              <p>
+                Whole regions fail rarely, but they do. Here region 2 is a <strong>warm standby</strong>: one server and a copy of the
+                database. Someone has to decide, promote the copy, point DNS at it and add servers: about four minutes of errors, and the
+                last two seconds of writes are gone.
+              </p>
+              <p>
+                Those two numbers have names: <Term def="Recovery time objective: how long you may be down.">RTO</Term>, how long you may be
+                down, and <Term def="Recovery point objective: how much recent data you may lose, measured in time.">RPO</Term>, how much data
+                you may lose. Ask for both before you design.
+              </p>
+              <p>
+                Running both regions at full size (active-active) cuts it to about a minute, for half the users. You pay for everything twice,
+                and two regions writing the same row is a hard problem.
               </p>
             </>
           ),
@@ -424,8 +771,8 @@ export const content: TopicContent = {
     },
   ],
   lab: {
-    blurb: "Build a system from load balancers, services, caches, databases, CDNs and queues. Send traffic through it, break parts of it, and fix what fails.",
-    items: ["Ten times the traffic", "Lose a server, keep serving", "Survive a database failure", "Serve the images cheaply", "No single point of failure"],
+    blurb: "Build a system from load balancers, services, caches, databases, CDNs and queues. Send traffic through it, take out a server or a whole zone, and fix what fails. The lab says what’s wrong and why.",
+    items: ["Ten times the traffic", "One slow server", "Lose a whole zone", "Add a shard to a live system", "The morning rush", "Design: a news feed"],
   },
   reference,
   quiz,

@@ -23,12 +23,16 @@ import {
   type NodeKind,
   type NodeSettings,
   type NodeView,
+  type RequestClass,
   type TemplateId,
 } from "@/engines/system/architecture";
+import type { DiagnosisFix } from "@/engines/system/architecture-diagnosis";
 import { ActiveChallengeCard, ChallengeList, LabFrame, LabSidebar, SegControl, type SideTab } from "./shell/LabChrome";
+import { Field, Range, Toggle } from "./shell/Controls";
 import { curve, useLabMetrics, type AnchorMap, type MetricsStore } from "./shell/store";
 import { useLabDriver } from "./shell/useLabDriver";
 import shell from "./shell/lab.module.css";
+import pipe from "./shell/pipeline-lab.module.css";
 import styles from "./ArchitectureLab.module.css";
 
 type Store = MetricsStore<ArchSnapshot>;
@@ -105,6 +109,7 @@ const ArchBoard = memo(function ArchBoard({
   onSelect,
   onAnchorsMeasured,
   onOpenAdd,
+  onFix,
 }: {
   snapshot: ArchSnapshot;
   store: Store;
@@ -113,6 +118,7 @@ const ArchBoard = memo(function ArchBoard({
   onSelect: (id: string) => void;
   onAnchorsMeasured: (a: AnchorMap) => void;
   onOpenAdd: () => void;
+  onFix: (f: DiagnosisFix) => void;
 }) {
   const boardRef = useRef<HTMLDivElement>(null);
   const linksRef = useRef<SVGSVGElement>(null);
@@ -145,6 +151,10 @@ const ArchBoard = memo(function ArchBoard({
   return (
     <div className={styles.stageWrap}>
       <StatsBar store={store} onSelect={onSelect} />
+      <div className={styles.read}>
+        <DiagnosisCard store={store} onFix={onFix} />
+        <RequestTrace store={store} onSelect={onSelect} />
+      </div>
       <div
         className={`${shell.labBoard} ${styles.board}`}
         ref={boardRef}
@@ -230,55 +240,111 @@ function StatsBar({ store, onSelect }: { store: Store; onSelect: (id: string) =>
   const s = useLabMetrics(store);
   const m = s.metrics;
   const b = m.bottleneck ? s.nodes.find((n) => n.id === m.bottleneck) : undefined;
-  const problems = s.warnings.filter((w) => w.level === "bad").length;
   return (
     <div className={styles.stats} aria-live="off">
-      <span>
+      <span title="Requests a second arriving now">
         traffic <b>{num(m.rps)}/s</b>
       </span>
-      <span>
-        p50 <b>{m.p50} ms</b>
+      <span title="The slowest 1% take longer than this">
+        p99 <b className={m.p99 >= 500 ? styles.badTxt : m.p99 >= 250 ? styles.warnTxt : ""}>{num(m.p99)} ms</b>
       </span>
-      <span>
-        p99 <b className={m.p99 >= 500 ? styles.badTxt : m.p99 >= 250 ? styles.warnTxt : ""}>{m.p99} ms</b>
-      </span>
-      <span>
+      <span title="Customers' requests that failed, over the last 3 seconds">
         errors <b className={m.errorRate >= 0.01 ? styles.badTxt : ""}>{(m.errorRate * 100).toFixed(m.errorRate > 0 && m.errorRate < 0.1 ? 1 : 0)}%</b>
       </span>
       <span>
         cost <b>{money(m.costPerMonth)}/mo</b>
       </span>
+      {m.staleRate > 0 ? (
+        <span title="People who reload right after writing and don't see it">
+          own write missing <b className={styles.warnTxt}>{pct(m.staleRate)}</b>
+        </span>
+      ) : null}
+      {m.noisyRps > 0 ? (
+        <span>
+          noisy client blocked <b className={m.noisyShed > 0.5 ? "" : styles.warnTxt}>{pct(m.noisyShed)}</b>
+        </span>
+      ) : null}
       {b ? (
         <button type="button" className={styles.statBtn} onClick={() => onSelect(b.id)}>
           busiest <b className={m.bottleneckUtil >= 1 ? styles.badTxt : styles.warnTxt}>{b.name} {pct(m.bottleneckUtil)}</b>
         </button>
-      ) : null}
-      {problems ? (
-        <span className={styles.warnTxt}>
-          ⚠ {problems} single point{problems === 1 ? "" : "s"} of failure
-        </span>
       ) : null}
       {s.banner ? <span className={styles.banner}>{s.banner}</span> : null}
     </div>
   );
 }
 
-/* ------------------------------------------------------------------ controls */
-function RangeCtl({ label, value, min, max, step, format, onChange }: { label: string; value: number; min: number; max: number; step: number; format: (v: number) => string; onChange: (v: number) => void }) {
-  const id = useId();
+/** What is wrong right now, why, and one thing to do about it. */
+function DiagnosisCard({ store, onFix }: { store: Store; onFix: (f: DiagnosisFix) => void }) {
+  const d = useLabMetrics(store).diagnosis;
+  const f = d.fix;
+  const direct = f ? f.add !== null || f.action !== null : false;
+  const tone = d.level === "bad" ? pipe.diagBad : d.level === "ok" ? pipe.diagOk : pipe.diagNeutral;
+  const pill = d.level === "bad" ? pipe.vBad : d.level === "ok" ? pipe.vOk : pipe.vWarn;
   return (
-    <div className={shell.ctl}>
-      <label htmlFor={id}>
-        {label} <b>{format(value)}</b>
-      </label>
-      <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+    <div className={`${pipe.diag} ${tone} ${styles.diag}`}>
+      <span className={`${pipe.pill} ${pill}`}>{d.level === "bad" ? "Problem" : d.level === "ok" ? "✓ OK" : "Weak spot"}</span>
+      <div className={pipe.diagMain}>
+        <span>
+          <b>{d.title}.</b> {d.why}
+        </span>
+        {f && !direct ? (
+          <span className={pipe.diagFix}>
+            <b>Try:</b> {f.label.charAt(0).toLowerCase() + f.label.slice(1)}.
+          </span>
+        ) : null}
+      </div>
+      {f ? (
+        <button type="button" className="btn primary" onClick={() => onFix(f)}>
+          {direct ? `${f.label} ›` : "Fix it here ›"}
+        </button>
+      ) : null}
     </div>
   );
 }
 
-function StepperCtl({ label, value, min, max, onChange, note }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void; note?: ReactNode }) {
+const CLASS_LABEL: Readonly<Record<RequestClass, string>> = { read: "Read", write: "Write", static: "File" };
+
+/** One request, stage by stage, with what each stage adds. */
+function RequestTrace({ store, onSelect }: { store: Store; onSelect: (id: string) => void }) {
+  const s = useLabMetrics(store);
+  const [picked, setPicked] = useState<RequestClass>("read");
+  const classes = (["read", "write", "static"] as const).filter((c) => s.traces[c].length);
+  const cls = classes.includes(picked) ? picked : classes[0];
+  if (!cls) return null;
+  const steps = s.traces[cls];
+  const total = steps.reduce((a, x) => a + x.ms, 0);
   return (
-    <div className={shell.ctl}>
+    <div className={styles.trace}>
+      <div className={shell.seg} role="group" aria-label="Kind of request">
+        {classes.map((c) => (
+          <button key={c} type="button" aria-pressed={c === cls} onClick={() => setPicked(c)}>
+            {CLASS_LABEL[c]}
+          </button>
+        ))}
+      </div>
+      <ol className={styles.traceSteps}>
+        {steps.map((x, i) => (
+          <li key={`${x.node}-${i}`}>
+            <button type="button" className={x.drop >= 0.01 ? styles.traceBad : ""} onClick={() => onSelect(x.node)} title={x.note || undefined}>
+              <b>{x.name}</b> {x.drop >= 0.995 ? "down" : `${x.ms < 10 ? x.ms.toFixed(0) : num(x.ms)} ms`}
+              {x.drop >= 0.01 && x.drop < 0.995 ? ` · ${pct(x.drop)} fail` : ""}
+              {x.note ? <small>{x.note}</small> : null}
+            </button>
+          </li>
+        ))}
+      </ol>
+      <span className={styles.traceTotal}>
+        about <b>{num(total)} ms</b>
+      </span>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ controls */
+function StepperCtl({ label, value, min, max, onChange, note, highlight }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void; note?: ReactNode; highlight?: boolean }) {
+  return (
+    <Field label={null} highlight={highlight}>
       <div className={styles.stepper}>
         <span>{label}</span>
         <button type="button" className={shell.iconBtn} disabled={value <= min} onClick={() => onChange(value - 1)} aria-label={`Fewer: ${label}`}>
@@ -290,19 +356,7 @@ function StepperCtl({ label, value, min, max, onChange, note }: { label: string;
         </button>
       </div>
       {note ? <p className="note" style={{ marginTop: 6 }}>{note}</p> : null}
-    </div>
-  );
-}
-
-function ToggleCtl({ label, on, onChange, note }: { label: string; on: boolean; onChange: (v: boolean) => void; note?: ReactNode }) {
-  return (
-    <div className={shell.ctl}>
-      <button type="button" className={`${styles.toggle}`} aria-pressed={on} onClick={() => onChange(!on)}>
-        <i aria-hidden="true" />
-        {label}
-      </button>
-      {note ? <p className="note" style={{ marginTop: 6 }}>{note}</p> : null}
-    </div>
+    </Field>
   );
 }
 
@@ -313,6 +367,8 @@ interface Actions {
   restart: (id: string, instance?: number) => void;
   failPrimary: (id: string, shard: number) => void;
   toggleSlow: (id: string) => void;
+  toggleSlowServer: (id: string, i: number) => void;
+  startFirst: () => void;
   flush: (id: string) => void;
   spike: () => void;
   remove: (id: string) => string | null;
@@ -325,12 +381,15 @@ interface Actions {
   openChallenges: () => void;
 }
 
-function NodeInspector({ node: n, snap, actions }: { node: NodeView; snap: ArchSnapshot; actions: Actions }) {
+function NodeInspector({ node: n, snap, actions, focus }: { node: NodeView; snap: ArchSnapshot; actions: Actions; focus: keyof NodeSettings | null }) {
   const [err, setErr] = useState<string | null>(null);
   const nameId = useId();
   const s = n.settings;
   const info = KINDS[n.kind];
   const set = (patch: Partial<NodeSettings>) => actions.configure(n.id, patch);
+  const hl = (k: keyof NodeSettings) => focus === k;
+  const locked = snap.challenge && !snap.challenge.won ? "The challenge sets the traffic" : undefined;
+  const slowAt = n.units.findIndex((u) => u.slow);
   const inbound = snap.edges.filter((e) => e.to === n.id).map((e) => snap.nodes.find((x) => x.id === e.from)?.name ?? e.from);
   const opts = actions.options(n.id);
 
@@ -357,9 +416,21 @@ function NodeInspector({ node: n, snap, actions }: { node: NodeView; snap: ArchS
 
       {n.kind === "client" ? (
         <>
-          <RangeCtl label="Requests a second" value={s.rps} min={0} max={5000} step={50} format={num} onChange={(rps) => set({ rps })} />
-          <RangeCtl label="Writes" value={s.writeRatio} min={0} max={0.6} step={0.05} format={pct} onChange={(writeRatio) => set({ writeRatio })} />
-          <RangeCtl label="Files and images" value={s.staticRatio} min={0} max={0.9} step={0.05} format={pct} onChange={(staticRatio) => set({ staticRatio })} />
+          {locked ? <p className="note">The challenge sets the traffic. Change the system instead.</p> : null}
+          <Range label="Requests a second" value={s.rps} min={0} max={5000} step={50} format={num} locked={locked} onChange={(rps) => set({ rps })} />
+          <Range label="Writes" value={s.writeRatio} min={0} max={0.6} step={0.01} format={pct} locked={locked} onChange={(writeRatio) => set({ writeRatio })} />
+          <Range label="Files and images" value={s.staticRatio} min={0} max={0.9} step={0.05} format={pct} locked={locked} onChange={(staticRatio) => set({ staticRatio })} />
+          <Range
+            label="One noisy client sends"
+            value={s.noisy}
+            min={0}
+            max={5000}
+            step={50}
+            format={(v) => (v ? `${num(v)}/s` : "nothing")}
+            locked={locked}
+            onChange={(noisy) => set({ noisy })}
+            note="On top of the normal traffic. Errors count your other customers only."
+          />
           <div className="btn-row">
             <button type="button" className="btn" onClick={actions.spike}>
               Spike ×3 for 15 s
@@ -370,9 +441,8 @@ function NodeInspector({ node: n, snap, actions }: { node: NodeView; snap: ArchS
 
       {n.kind === "service" ? (
         <>
-          <StepperCtl label="Servers" value={s.instances} min={1} max={8} onChange={(instances) => set({ instances })} />
-          <div className={shell.ctl}>
-            <div className={shell.lbl}>Server size</div>
+          <StepperCtl label={s.target ? "Servers (at least)" : "Servers"} value={s.instances} min={1} max={8} onChange={(instances) => set({ instances })} highlight={hl("instances")} />
+          <Field label="Server size" highlight={hl("size")}>
             <SegControl
               label="Server size"
               options={["small", "large"] as const}
@@ -380,8 +450,19 @@ function NodeInspector({ node: n, snap, actions }: { node: NodeView; snap: ArchS
               format={(v) => (v === "small" ? `Small · ${SPEC.service.small.capacity}/s · $${SPEC.service.small.cost}` : `Large · ${SPEC.service.large.capacity}/s · $${SPEC.service.large.cost}`)}
               onChange={(size) => set({ size })}
             />
-          </div>
-          <ToggleCtl
+          </Field>
+          <Field label="Spread over zones" highlight={hl("zones")} note={`Zone A holds ${Math.ceil(n.units.length / s.zones)} of the ${n.units.length}. The load balancer needs a standby pair to survive a zone too.`}>
+            <SegControl label="Spread over zones" options={[1, 2, 3] as const} value={s.zones} format={(v) => (v === 1 ? "1 zone" : `${v} zones`)} onChange={(zones) => set({ zones })} />
+          </Field>
+          <Toggle
+            label="Autoscaling"
+            on={s.target > 0}
+            onChange={(on) => set({ target: on ? 0.8 : 0 })}
+            highlight={hl("target") && s.target === 0}
+            note={`Adds servers when they get busy. A new one takes about ${SPEC.autoscale.noticeS + SPEC.autoscale.bootS} seconds to be noticed as missing and started.`}
+          />
+          {s.target > 0 ? <Range label="Keep servers at most" value={s.target} min={0.4} max={0.9} step={0.05} format={(v) => `${pct(v)} busy`} onChange={(target) => set({ target })} highlight={hl("target")} /> : null}
+          <Toggle
             label="Each write sends an email (300 ms)"
             on={s.slowWork}
             onChange={(slowWork) => set({ slowWork })}
@@ -399,31 +480,41 @@ function NodeInspector({ node: n, snap, actions }: { node: NodeView; snap: ArchS
                   aria-label={u.up ? `Crash server ${i + 1}` : `Restart server ${i + 1}`}
                 >
                   {u.label}
-                  <small>{u.up ? pct(u.util) : "down"}</small>
+                  <small>{u.up ? (u.slow ? `slow ${pct(u.util)}` : pct(u.util)) : "down"}</small>
                 </button>
               ))}
+            </div>
+            <div className="btn-row" style={{ marginTop: 8 }}>
+              <button type="button" className="btn" onClick={() => actions.toggleSlowServer(n.id, slowAt >= 0 ? slowAt : n.units.length > 1 ? 1 : 0)}>
+                {slowAt >= 0 ? `Make #${slowAt + 1} fast again` : "Make one server slow"}
+              </button>
             </div>
           </div>
         </>
       ) : null}
 
       {n.kind === "lb" || n.kind === "gateway" || n.kind === "cache" || n.kind === "queue" ? (
-        <div className={shell.ctl}>
-          <div className={shell.lbl}>Machines</div>
+        <Field label="Machines" highlight={hl("instances")} note="A standby pair costs double. The second machine runs in another zone and takes over when the first one fails.">
           <SegControl label="Machines" options={[1, 2] as const} value={s.instances} format={(v) => (v === 1 ? "Single" : "Standby pair")} onChange={(instances) => set({ instances })} />
-          <p className="note" style={{ marginTop: 6 }}>
-            A standby pair costs double but takes over when one machine fails.
-          </p>
-        </div>
+        </Field>
+      ) : null}
+
+      {n.kind === "lb" ? (
+        <Field label="Who gets the next request?" highlight={hl("algo")} note={s.algo === "least" ? "Whoever has the fewest requests in flight. A slow server gets less by itself." : "Each server in turn. Simple, and fair only when all servers are equally fast."}>
+          <SegControl label="Balancing method" options={["round-robin", "least"] as const} value={s.algo} format={(v) => (v === "least" ? "Least connections" : "Round robin")} onChange={(algo) => set({ algo })} />
+        </Field>
       ) : null}
 
       {n.kind === "gateway" ? (
-        <RangeCtl label="Rate limit" value={s.rateLimit} min={0} max={5000} step={50} format={(v) => (v ? `${num(v)}/s` : "off")} onChange={(rateLimit) => set({ rateLimit })} />
+        <>
+          <Range label="Limit per client" value={s.perClient} min={0} max={1000} step={10} format={(v) => (v ? `${num(v)}/s` : "off")} onChange={(perClient) => set({ perClient })} highlight={hl("perClient")} note="Stops one client from using up everything. The rest get a fast 429." />
+          <Range label="Limit for the whole site" value={s.rateLimit} min={0} max={5000} step={50} format={(v) => (v ? `${num(v)}/s` : "off")} onChange={(rateLimit) => set({ rateLimit })} highlight={hl("rateLimit")} note="Protects the servers, but turns away customers as well." />
+        </>
       ) : null}
 
       {n.kind === "cache" || n.kind === "cdn" ? (
         <>
-          <RangeCtl label={n.kind === "cdn" ? "Hit ratio for files" : "Hit ratio for reads"} value={s.hitRatio} min={0} max={0.99} step={0.01} format={pct} onChange={(hitRatio) => set({ hitRatio })} />
+          <Range label={n.kind === "cdn" ? "Hit ratio for files" : "Hit ratio for reads"} value={s.hitRatio} min={0} max={0.99} step={0.01} format={pct} onChange={(hitRatio) => set({ hitRatio })} highlight={hl("hitRatio")} />
           <div className="btn-row">
             <button type="button" className="btn" onClick={() => actions.flush(n.id)}>
               Flush (start cold)
@@ -434,9 +525,20 @@ function NodeInspector({ node: n, snap, actions }: { node: NodeView; snap: ArchS
 
       {n.kind === "db" ? (
         <>
-          <StepperCtl label="Read replicas per shard" value={s.replicas} min={0} max={3} onChange={(replicas) => set({ replicas })} note="Replicas serve reads and stand by to replace a failed primary." />
-          <StepperCtl label="Shards" value={s.shards} min={1} max={4} onChange={(shards) => set({ shards })} note="Each shard's primary owns part of the data, so writes split too." />
-          {s.shards > 1 ? <ToggleCtl label="One shard holds a hot key range" on={s.hotShard} onChange={(hotShard) => set({ hotShard })} /> : null}
+          <StepperCtl label="Read replicas per shard" value={s.replicas} min={0} max={3} onChange={(replicas) => set({ replicas })} highlight={hl("replicas")} note="Replicas serve reads and stand by to replace a failed primary." />
+          {s.replicas > 0 ? (
+            <>
+              <Field label="Replicas run in" highlight={hl("zones")}>
+                <SegControl label="Replicas run in" options={[1, 2] as const} value={s.zones} format={(v) => (v === 1 ? "The same zone" : "Another zone")} onChange={(zones) => set({ zones })} />
+              </Field>
+              <Toggle label="Read your own writes" on={s.readOwn} onChange={(readOwn) => set({ readOwn })} highlight={hl("readOwn")} note="For a few seconds after someone writes, their reads go to the primary." />
+            </>
+          ) : null}
+          <StepperCtl label="Shards" value={s.shards} min={1} max={4} onChange={(shards) => set({ shards })} highlight={hl("shards")} note="Each shard's primary owns part of the data, so writes split too. A new shard means copying keys while users keep working." />
+          <Field label="Which shard has a key?" highlight={hl("placement")} note={s.placement === "ring" ? "Consistent hashing: a new shard takes over only its own share." : "Simple, but a new shard changes almost every answer, so most keys have to move."}>
+            <SegControl label="Key placement" options={["mod", "ring"] as const} value={s.placement} format={(v) => (v === "ring" ? "Hash ring" : "hash % N")} onChange={(placement) => set({ placement })} />
+          </Field>
+          {s.shards > 1 ? <Toggle label="One shard holds a hot key range" on={s.hotShard} onChange={(hotShard) => set({ hotShard })} highlight={hl("hotShard")} /> : null}
           <div className={shell.ctl}>
             <div className={shell.lbl}>Failures</div>
             <div className="btn-row">
@@ -456,7 +558,12 @@ function NodeInspector({ node: n, snap, actions }: { node: NodeView; snap: ArchS
       ) : null}
 
       {n.kind === "workers" ? (
-        <StepperCtl label="Workers" value={s.instances} min={1} max={8} onChange={(instances) => set({ instances })} note={`Each worker sends about ${SPEC.workers.rate} emails a second.`} />
+        <>
+          <StepperCtl label="Workers" value={s.instances} min={1} max={8} onChange={(instances) => set({ instances })} highlight={hl("instances")} note={`Each worker does about ${SPEC.workers.rate} slow jobs a second.`} />
+          <Field label="Spread over zones" highlight={hl("zones")}>
+            <SegControl label="Spread over zones" options={[1, 2, 3] as const} value={s.zones} format={(v) => (v === 1 ? "1 zone" : `${v} zones`)} onChange={(zones) => set({ zones })} />
+          </Field>
+        </>
       ) : null}
 
       {n.kind !== "client" && n.kind !== "service" && n.kind !== "db" ? (
@@ -533,10 +640,31 @@ function Overview({ snap, actions, shareMsg }: { snap: ArchSnapshot; actions: Ac
   const m = snap.metrics;
   return (
     <>
-      <h3>Your system</h3>
-      <p className="note" style={{ marginTop: 0 }}>
-        Click any component to change it, link it or break it. Add components from the toolbar.
-      </p>
+      <h3>{snap.challenge ? "Your system" : "How to use this lab"}</h3>
+      {snap.challenge ? (
+        <p className="note" style={{ marginTop: 0 }}>
+          Click any component to change it, link it or break it. Add components from the toolbar.
+        </p>
+      ) : (
+        <>
+          <ol>
+            <li>
+              <b>Read the box above the diagram.</b> It names the biggest problem and why it happens.
+            </li>
+            <li>
+              <b>Press its button.</b> It adds the missing part, or opens the right component with the setting lit up.
+            </li>
+            <li>
+              <b>Watch the numbers.</b> One fix often uncovers the next bottleneck.
+            </li>
+          </ol>
+          <div className="btn-row">
+            <button type="button" className="btn primary" onClick={actions.startFirst}>
+              Start the first challenge
+            </button>
+          </div>
+        </>
+      )}
       <div className={shell.stat}>
         <div>
           p50<b>{m.p50} ms</b>
@@ -562,7 +690,7 @@ function Overview({ snap, actions, shareMsg }: { snap: ArchSnapshot; actions: Ac
         ) : null}
       </div>
 
-      <h4>Review</h4>
+      <h4>All weak spots</h4>
       {snap.warnings.length ? (
         <ul className={styles.warnings}>
           {snap.warnings.map((w, i) => (
@@ -601,6 +729,8 @@ function Overview({ snap, actions, shareMsg }: { snap: ArchSnapshot; actions: Ac
         <li>Fail the database primary with and without a replica.</li>
         <li>Flush the cache and watch the database take every read.</li>
         <li>Send 70% files, then add a CDN and object storage.</li>
+        <li>Lose zone A before and after spreading everything over zones.</li>
+        <li>Let one noisy client send 2,000 a second, then limit it.</li>
       </ul>
       <div className="btn-row">
         <button type="button" className="btn" onClick={actions.openChallenges}>
@@ -611,10 +741,10 @@ function Overview({ snap, actions, shareMsg }: { snap: ArchSnapshot; actions: Ac
   );
 }
 
-function Inspector({ store, selection, actions, shareMsg }: { store: Store; selection: string | null; actions: Actions; shareMsg: string | null }) {
+function Inspector({ store, selection, focus, actions, shareMsg }: { store: Store; selection: string | null; focus: keyof NodeSettings | null; actions: Actions; shareMsg: string | null }) {
   const snap = useLabMetrics(store);
   const n = selection ? snap.nodes.find((x) => x.id === selection) : undefined;
-  if (n) return <NodeInspector key={n.id} node={n} snap={snap} actions={actions} />;
+  if (n) return <NodeInspector key={n.id} node={n} snap={snap} actions={actions} focus={focus} />;
   return <Overview snap={snap} actions={actions} shareMsg={shareMsg} />;
 }
 
@@ -693,6 +823,7 @@ export function ArchitectureLab() {
     ArchModel
   >(() => new ArchModel(), openFromHash);
   const [selection, setSelection] = useState<string | null>(null);
+  const [focus, setFocus] = useState<keyof NodeSettings | null>(null);
   const [sideTab, setSideTab] = useState<SideTab>("inspect");
   const [showHint, setShowHint] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
@@ -703,6 +834,7 @@ export function ArchitectureLab() {
   const resetBoard = useCallback(() => {
     resetVisuals();
     setSelection(null);
+    setFocus(null);
     setShareMsg(null);
     setToolbarErr(null);
   }, [resetVisuals]);
@@ -711,6 +843,7 @@ export function ArchitectureLab() {
 
   const select = useCallback((id: string) => {
     setSelection(id);
+    setFocus(null);
     setSideTab("inspect");
   }, []);
 
@@ -728,6 +861,71 @@ export function ArchitectureLab() {
     },
     [modelRef, sync, select],
   );
+
+  const startChallenge = useCallback(
+    (id: string) => {
+      modelRef.current?.startChallenge(id);
+      setShowHint(false);
+      setSideTab("inspect");
+      resetBoard();
+    },
+    [modelRef, resetBoard],
+  );
+
+  const toggleZone = useCallback(() => {
+    const lab = modelRef.current;
+    if (!lab) return;
+    if (lab.snapshot().zoneDown) lab.restoreZone();
+    else lab.loseZone();
+    sync();
+  }, [modelRef, sync]);
+
+  /** "Fix it here": add the part, start the test, or open the component with the setting lit up. */
+  const applyFix = useCallback(
+    (f: DiagnosisFix) => {
+      const lab = modelRef.current;
+      if (!lab) return;
+      if (f.add) {
+        add(f.add);
+        return;
+      }
+      if (f.action === null) {
+        setSelection(f.node);
+        setSideTab("inspect");
+        // clear first, so pressing the button twice scrolls to the control again
+        setFocus(null);
+        requestAnimationFrame(() => setFocus(f.field));
+        return;
+      }
+      if (f.action === "restart-challenge") {
+        lab.restartChallenge();
+        resetBoard();
+        return;
+      }
+      if (f.action === "lose-zone") lab.loseZone();
+      else if (f.action === "restore-zone") lab.restoreZone();
+      else if (f.node) {
+        if (f.action === "kill") lab.kill(f.node, 0);
+        else if (f.action === "fail-primary") lab.failPrimary(f.node);
+        else lab.restart(f.node);
+      }
+      sync();
+    },
+    [modelRef, add, resetBoard, sync],
+  );
+
+  // a link such as #c=lose-zone also works while the lab is already open
+  useEffect(() => {
+    const onHash = () => {
+      const lab = modelRef.current;
+      if (!lab || !openFromHash(lab)) return;
+      setShowHint(false);
+      setSideTab("inspect");
+      resetBoard();
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [modelRef, resetBoard]);
 
   const handleReset = useCallback(() => {
     const lab = modelRef.current;
@@ -759,6 +957,11 @@ export function ArchitectureLab() {
       modelRef.current?.toggleSlow(id);
       sync();
     },
+    toggleSlowServer: (id, i) => {
+      modelRef.current?.toggleSlowInstance(id, i);
+      sync();
+    },
+    startFirst: () => startChallenge(CHALLENGES[0].id),
     flush: (id) => {
       modelRef.current?.flushCache(id);
       sync();
@@ -805,6 +1008,9 @@ export function ArchitectureLab() {
     openChallenges: () => setSideTab("challenges"),
   };
 
+  const at = CHALLENGES.findIndex((c) => c.id === live.challenge?.id);
+  const nextId = at >= 0 ? CHALLENGES[at + 1]?.id : undefined;
+
   return (
     <LabFrame
       rootRef={rootRef}
@@ -816,9 +1022,14 @@ export function ArchitectureLab() {
         </>
       }
       extraTools={
-        <button type="button" className="btn" onClick={actions.spike}>
-          Spike ×3
-        </button>
+        <>
+          <button type="button" className="btn" onClick={actions.spike}>
+            Spike ×3
+          </button>
+          <button type="button" className={`btn${live.zoneDown ? "" : ` ${shell.danger}`}`} onClick={toggleZone} aria-pressed={live.zoneDown}>
+            {live.zoneDown ? "Bring zone A back" : "Lose zone A"}
+          </button>
+        </>
       }
       paused={paused}
       onTogglePause={() => setPaused((p) => !p)}
@@ -832,6 +1043,7 @@ export function ArchitectureLab() {
           onSelect={select}
           onAnchorsMeasured={onAnchorsMeasured}
           onOpenAdd={openAdd}
+          onFix={applyFix}
         />
       }
       logs={logs}
@@ -840,6 +1052,8 @@ export function ArchitectureLab() {
           activeChallenge={
             <ActiveChallengeCard
               challenge={live.challenge}
+              checks={live.challenge?.goals}
+              onNext={nextId ? () => startChallenge(nextId) : undefined}
               showHint={showHint}
               onToggleHint={() => setShowHint((h) => !h)}
               onRestart={() => {
@@ -864,7 +1078,7 @@ export function ArchitectureLab() {
                   </button>
                 </div>
               ) : null}
-              <Inspector store={metricsStore} selection={selection} actions={actions} shareMsg={shareMsg} />
+              <Inspector store={metricsStore} selection={selection} focus={focus} actions={actions} shareMsg={shareMsg} />
             </>
           }
           challenges={
@@ -872,12 +1086,7 @@ export function ArchitectureLab() {
               challenges={CHALLENGES}
               completed={live.completed}
               currentId={live.challenge?.id ?? null}
-              onStart={(id) => {
-                modelRef.current?.startChallenge(id);
-                setShowHint(false);
-                setSideTab("inspect");
-                resetBoard();
-              }}
+              onStart={startChallenge}
             />
           }
         />

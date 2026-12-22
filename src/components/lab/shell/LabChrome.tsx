@@ -181,6 +181,7 @@ export function ActiveChallengeCard({
   onRestart,
   onClose,
   checks,
+  onNext,
 }: {
   challenge: LabChallengeStatus | null;
   showHint: boolean;
@@ -189,6 +190,8 @@ export function ActiveChallengeCard({
   onClose: () => void;
   /** Optional per-goal progress (instant challenges). */
   checks?: ReadonlyArray<{ label: string; ok: boolean }>;
+  /** Shown once the challenge is won. */
+  onNext?: () => void;
 }) {
   if (!c) return null;
   const holdS = c.holdS ?? 5;
@@ -232,6 +235,11 @@ export function ActiveChallengeCard({
         </div>
       ) : null}
       <div className="btn-row" style={{ marginTop: 8 }}>
+        {c.won && onNext ? (
+          <button type="button" className="btn primary" onClick={onNext}>
+            Next challenge ›
+          </button>
+        ) : null}
         {!c.won ? (
           <button type="button" className={shell.iconBtn} onClick={onToggleHint}>
             {showHint ? "Hide hint" : "Hint"}
@@ -260,7 +268,7 @@ export function ChallengeList({
   currentId,
   onStart,
 }: {
-  challenges: ReadonlyArray<{ id: string; title: string; goal: string }>;
+  challenges: ReadonlyArray<{ id: string; title: string; goal: string; group?: string }>;
   completed: ReadonlyArray<string>;
   currentId: string | null;
   onStart: (id: string) => void;
@@ -271,8 +279,10 @@ export function ChallengeList({
       <p className="note" style={{ marginTop: 0 }}>
         Each challenge loads a setup with a goal. The lab checks your solution as it runs.
       </p>
-      {challenges.map((c) => (
-        <div key={c.id} className={shell.chal}>
+      {challenges.map((c, i) => (
+        <div key={c.id}>
+        {c.group && c.group !== challenges[i - 1]?.group ? <h4>{c.group}</h4> : null}
+        <div className={shell.chal}>
           <h5>
             {c.title}
             <span>{done.has(c.id) ? "✓ done" : ""}</span>
@@ -281,6 +291,7 @@ export function ChallengeList({
           <button type="button" className="btn" onClick={() => onStart(c.id)}>
             {currentId === c.id ? "Restart" : "Start"}
           </button>
+        </div>
         </div>
       ))}
     </>

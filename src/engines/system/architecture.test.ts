@@ -197,7 +197,7 @@ test("sharding splits writes; a hot shard concentrates them", () => {
   run(l, 4);
   const one = nodeOf(l, "db").util;
   l.configure("db", { shards: 2 });
-  run(l, 4);
+  run(l, 20); // the keys have to move first
   const two = nodeOf(l, "db").util;
   assert.ok(two < one * 0.7);
   l.configure("db", { hotShard: true });
@@ -276,6 +276,20 @@ test("structure key changes on layout changes only", () => {
 });
 
 /* ---------------- challenges ---------------- */
+/** Do what the diagnosis says, every four seconds, the way a stuck player would. */
+function followDiagnosis(l: Lab): void {
+  for (let i = 0; i < 100 && !l.snapshot().challenge?.won; i++) {
+    run(l, 4);
+    const f = l.snapshot().diagnosis.fix;
+    if (!f) continue;
+    if (f.add) l.addNode(f.add);
+    else if (f.node && f.field && f.to != null) l.configure(f.node, { [f.field]: f.to });
+    else if (f.action === "kill" && f.node) l.kill(f.node, 0);
+    else if (f.action === "fail-primary" && f.node) l.failPrimary(f.node);
+    else if (f.action === "lose-zone") l.loseZone();
+    if (l.snapshot().challenge?.id === "morning-rush") run(l, 50);
+  }
+}
 const SOLUTIONS: Record<string, (l: Lab) => void> = {
   "ten-x": (l) => {
     l.addNode("lb");
@@ -313,9 +327,59 @@ const SOLUTIONS: Record<string, (l: Lab) => void> = {
     l.configure("api", { instances: 3 });
     l.configure("db", { replicas: 2 });
   },
+  "one-slow": (l) => {
+    l.configure("lb", { algo: "least" });
+  },
+  noisy: (l) => {
+    const g = l.addNode("gateway");
+    if (g.ok) l.configure(g.id, { perClient: 100 });
+  },
+  "missing-comment": (l) => {
+    l.configure("db", { readOwn: true });
+  },
+  "add-shard": (l) => {
+    l.configure("db", { placement: "ring" });
+    run(l, 3);
+    l.configure("db", { shards: 4 });
+  },
+  "lose-zone": (l) => {
+    l.configure("lb", { instances: 2 });
+    l.configure("cache", { instances: 2 });
+    l.configure("api", { instances: 5, zones: 3 });
+    l.configure("db", { zones: 2 });
+    run(l, 3);
+    l.loseZone();
+  },
+  "morning-rush": (l) => {
+    l.configure("api", { target: 0.6 });
+  },
+  "url-shortener": followDiagnosis,
+  "news-feed": followDiagnosis,
+  notifications: followDiagnosis,
 };
 
 const NAIVE: Record<string, (l: Lab) => void> = {
+  // only a site-wide limit: customers are turned away too
+  noisy: (l) => {
+    const g = l.addNode("gateway");
+    if (g.ok) l.configure(g.id, { rateLimit: 500 });
+  },
+  // no replicas to be late, but the primary can't take all the reads
+  "missing-comment": (l) => {
+    l.configure("db", { replicas: 0 });
+  },
+  "add-shard": (l) => {
+    run(l, 3);
+    l.configure("db", { shards: 4 });
+  },
+  "lose-zone": (l) => {
+    run(l, 3);
+    l.loseZone();
+  },
+  // enough servers for the peak, all day
+  "morning-rush": (l) => {
+    l.configure("api", { instances: 7 });
+  },
   "lose-one": (l) => {
     run(l, 3);
     l.kill("api", 2);
@@ -353,6 +417,14 @@ for (const c of CHALLENGES) {
     l.startChallenge(c.id);
     run(l, 60);
     assert.equal(l.snapshot().challenge?.won, false);
+  });
+
+  test(`challenge ${c.id}: following the diagnosis wins it`, () => {
+    const l = new ArchitectureLab({ random: seeded() });
+    l.startChallenge(c.id);
+    followDiagnosis(l);
+    const s = l.snapshot();
+    assert.equal(s.challenge?.won, true, `${s.diagnosis.title} · $${s.metrics.costPerMonth}`);
   });
 
   if (NAIVE[c.id]) {

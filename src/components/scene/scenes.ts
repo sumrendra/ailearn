@@ -8,6 +8,9 @@ import { FlowEngine, KEYS } from "@/engines/kafka/flow";
 import { ReplicationEngine } from "@/engines/kafka/replication";
 import { LlmEngine } from "@/engines/llm/generation";
 import { ScalingEngine } from "@/engines/system/scaling";
+import { EdgeScene } from "@/engines/system/edge-scene";
+import { DataScene } from "@/engines/system/data-scene";
+import { ZonesScene } from "@/engines/system/zones-scene";
 import { K8sScene } from "@/engines/k8s/scene";
 import { RagScene } from "@/engines/rag/scene";
 import { AgentsScene, formatAgentOutcome } from "@/engines/agents/scene";
@@ -127,6 +130,41 @@ export const SCENES: Record<SceneId, SceneDef> = {
         { label: "card charges", value: String(m.charges), tone: m.charges > 1 ? "bad" : undefined },
         { label: "outcome", value: m.stepIndex >= m.totalSteps ? outcome : "…", tone: m.stepIndex >= m.totalSteps && m.incidents ? "bad" : undefined },
         { label: "incidents", value: m.stepIndex >= m.totalSteps ? String(m.incidents) : "…", tone: m.stepIndex >= m.totalSteps && m.incidents ? "bad" : undefined },
+      ];
+    },
+  },
+  "system-edge": {
+    create: (o) => new EdgeScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as EdgeScene).metrics();
+      return [
+        { label: "customers ok", value: pctLabel(m.ok), tone: m.ok < 0.97 ? "bad" : undefined },
+        { label: "p99", value: `${m.p99} ms`, tone: m.p99 >= 500 ? "bad" : undefined },
+        { label: "waiting", value: String(m.waiting), tone: m.waiting > 5 ? "bad" : undefined },
+        ...(m.rejected ? [{ label: "turned away", value: pctLabel(m.rejected) }] : []),
+      ];
+    },
+  },
+  "system-data": {
+    create: (o) => new DataScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as DataScene).metrics();
+      if (m.mode === "keys") return [{ label: "keys moved", value: `${m.moved} of 60`, tone: m.moved > 24 ? "bad" : undefined }];
+      return [
+        { label: "step", value: `${m.stepIndex}/${m.totalSteps}` },
+        { label: "result", value: m.verdict, tone: m.ok ? undefined : "bad" },
+      ];
+    },
+  },
+  "system-zones": {
+    create: (o) => new ZonesScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as ZonesScene).metrics();
+      if (m.layout) return [{ label: "open to the internet", value: "the load balancer only" }];
+      return [
+        { label: "traffic", value: `${Math.round(m.demand)}/s` },
+        { label: "servers busy", value: m.capacity ? `${Math.round(m.busy * 100)}%` : "none up", tone: m.busy > 1 || !m.capacity ? "bad" : undefined },
+        { label: "failing", value: pctLabel(m.failed), tone: m.failed > 0.01 ? "bad" : undefined },
       ];
     },
   },

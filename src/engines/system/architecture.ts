@@ -13,6 +13,7 @@
  * Numbers are round, made-up but plausible orders of magnitude. They teach shape, not benchmarks.
  */
 import { latencyAt } from "./scaling.ts";
+import { diagnose, type Diagnosis, type GoalState } from "./architecture-diagnosis.ts";
 
 /* ------------------------------------------------------------------ catalogue */
 export type NodeKind = "client" | "cdn" | "gateway" | "lb" | "service" | "cache" | "db" | "storage" | "queue" | "workers";
@@ -42,6 +43,20 @@ export interface NodeSettings {
   hotShard: boolean;
   /** gateway: max requests/s let through (0 = no limit) */
   rateLimit: number;
+  /** gateway: max requests/s from any one client (0 = no limit) */
+  perClient: number;
+  /** client: extra requests per second from one noisy client */
+  noisy: number;
+  /** lb: how it picks a server */
+  algo: "round-robin" | "least";
+  /** service/workers: zones the instances are spread over (1–3); db: 1 = replicas next to the primary, 2 = in other zones */
+  zones: number;
+  /** service: autoscaling adds servers to stay under this utilisation (0 = off) */
+  target: number;
+  /** db: for a few seconds after a user writes, their reads go to the primary */
+  readOwn: boolean;
+  /** db: how a key finds its shard */
+  placement: "mod" | "ring";
 }
 
 export interface KindInfo {
@@ -90,11 +105,14 @@ export const SPEC = {
   timeoutMs: 1000,
   /** A failed standby pair member is replaced by its partner after this long. */
   standbyS: 1,
+  /** Autoscaling: seconds above the target before it reacts, and seconds a new server needs to start. */
+  autoscale: { noticeS: 2, bootS: 6, downS: 8, max: 8 },
 } as const;
 
 const DEFAULT_SETTINGS: NodeSettings = {
   rps: 100, writeRatio: 0.1, staticRatio: 0, instances: 1, size: "small", slowWork: false,
-  hitRatio: 0.8, replicas: 0, shards: 1, hotShard: false, rateLimit: 0,
+  hitRatio: 0.8, replicas: 0, shards: 1, hotShard: false, rateLimit: 0, perClient: 0, noisy: 0,
+  algo: "round-robin", zones: 1, target: 0, readOwn: false, placement: "mod",
 };
 
 /** Which kinds a component may send requests to. Order = routing preference. */
@@ -156,6 +174,7 @@ export interface UnitView {
   up: boolean;
   /** e.g. "primary", "replica", "promoting" */
   role: string;
+  slow: boolean;
 }
 
 export interface NodeView {
@@ -199,6 +218,26 @@ export interface ArchMetrics {
   queueBacklog: number;
   queueDelayS: number;
   spike: boolean;
+  /** Of the reads that come right after a user's own write, the share that miss it, 0–1. */
+  staleRate: number;
+  /** Requests a second from the noisy client, and the share of them turned away. */
+  noisyRps: number;
+  noisyShed: number;
+}
+
+/** One request of a class, stage by stage, at today's average speed. */
+export interface TraceStep {
+  node: string;
+  name: string;
+  ms: number;
+  /** Share of requests this stage drops, 0–1. */
+  drop: number;
+  note: string;
+}
+
+export interface Goal {
+  label: string;
+  ok: boolean;
 }
 
 export interface ChallengeDef {
@@ -210,12 +249,14 @@ export interface ChallengeDef {
   instant: boolean;
   holdS: number;
   budget: number | null;
+  group?: string;
 }
 
 export interface ChallengeStatus extends ChallengeDef {
   won: boolean;
   hold: number;
   failMsg: string | null;
+  goals: Goal[];
 }
 
 export interface ArchSnapshot {
@@ -225,9 +266,22 @@ export interface ArchSnapshot {
   metrics: ArchMetrics;
   warnings: Warning[];
   banner: string | null;
+  diagnosis: Diagnosis;
+  traces: Record<RequestClass, TraceStep[]>;
+  zoneDown: boolean;
+  /** Challenge with a daily rush: how the last one went. */
+  lastRush: RushResult | null;
   template: TemplateId;
   challenge: ChallengeStatus | null;
   completed: string[];
+}
+
+export interface RushResult {
+  errorRate: number;
+  /** Average bill, with the rush as two hours of the day. */
+  bill: number;
+  /** What was overloaded at the worst moment. */
+  culprit: string | null;
 }
 
 export type AddResult = { ok: true; id: string } | { ok: false; error: string };
@@ -269,6 +323,10 @@ function normaliseSettings(kind: NodeKind, s: NodeSettings): NodeSettings {
     replicas: clamp(Math.round(s.replicas), 0, 3),
     shards: clamp(Math.round(s.shards), 1, 4),
     rateLimit: clamp(Math.round(s.rateLimit), 0, 50000),
+    perClient: clamp(Math.round(s.perClient), 0, 50000),
+    noisy: clamp(Math.round(s.noisy), 0, 50000),
+    zones: clamp(Math.round(s.zones), 1, kind === "db" ? 2 : 3),
+    target: s.target <= 0 ? 0 : clamp(s.target, 0.3, 0.95),
   };
 }
 
@@ -386,6 +444,14 @@ export const TEMPLATES: ReadonlyArray<{ id: TemplateId; title: string; blurb: st
 interface ChallengeSpec extends ChallengeDef {
   template: TemplateId;
   tweak?: (d: Design) => void;
+  /** What a new service starts with, e.g. slow work inside the request. */
+  service?: Partial<NodeSettings>;
+  /** Something already broken when the challenge starts. */
+  begin?: (lab: ArchitectureLab) => void;
+  /** A daily rush: traffic multiplier at second t of each cycle. */
+  rush?: boolean;
+  /** Separate goals, shown as a checklist. All must hold. */
+  goals?: (lab: ArchitectureLab, m: ArchMetrics) => Goal[];
   /** Checked every tick; true while the goal holds. */
   check: (lab: ArchitectureLab, m: ArchMetrics) => boolean;
 }
@@ -482,11 +548,158 @@ const CHALLENGE_SPECS: readonly ChallengeSpec[] = [
     tweak: (d) => setOn(d, "users", { rps: 500 }),
     check: (lab, m) => lab.spofs().length === 0 && m.errorRate < 0.01,
   },
+  {
+    id: "one-slow", group: "Traffic and zones",
+    title: "One slow server",
+    goal: "One of four servers is five times slower, but still passes its health check. Get errors under 1% for 10 seconds without adding servers or restarting it.",
+    hint: "The load balancer takes turns, so the slow server gets as many requests as the others. Look at the load balancer's settings.",
+    win: "Least connections sends work to whoever has the least in flight, so a slow server gets less of it by itself. Restarting would have worked too, until the next slow server.",
+    instant: false, holdS: 10, budget: 560,
+    template: "three-tier",
+    tweak: (d) => {
+      setOn(d, "users", { rps: 480 });
+      setOn(d, "api", { instances: 4 });
+    },
+    begin: (lab) => lab.toggleSlowInstance("api", 1),
+    check: (lab, m) => lab.slowInstances() > 0 && lab.node("api")?.settings.instances === 4 && m.errorRate < 0.01,
+  },
+  {
+    id: "noisy", group: "Traffic and zones",
+    title: "One noisy client",
+    goal: "One client's broken script sends 2,000 requests a second on top of 400 from customers. Keep customers' errors under 1% for 10 seconds, for at most $600 a month.",
+    hint: "Buying servers for a broken script is expensive. Put an API gateway in front and limit requests per client. A limit for the whole site turns customers away too.",
+    win: "Limit each client, not the whole site. The noisy one gets 429s in a few milliseconds, and nobody else notices.",
+    instant: false, holdS: 10, budget: 600,
+    template: "three-tier",
+    tweak: (d) => setOn(d, "users", { rps: 400, noisy: 2000 }),
+    check: (_lab, m) => m.noisyRps >= 2000 && m.errorRate < 0.01,
+  },
+  {
+    id: "missing-comment", group: "Traffic and zones",
+    title: "The missing comment",
+    goal: "Users post a comment, reload, and it's gone. Make sure people always see their own writes, with errors under 1% and p99 under 300 ms for 10 seconds.",
+    hint: "The reload reads from a replica that is a moment behind. Removing the replicas overloads the primary. Who really needs the newest data?",
+    win: "Read your own writes: only the person who just wrote reads from the primary, for a few seconds. Everyone else keeps using the replicas.",
+    instant: false, holdS: 10, budget: null,
+    template: "three-tier",
+    tweak: (d) => {
+      setOn(d, "users", { rps: 900 });
+      setOn(d, "api", { instances: 6 });
+      setOn(d, "cache", { hitRatio: 0.3 });
+      setOn(d, "db", { replicas: 2 });
+    },
+    check: (_lab, m) => m.staleRate === 0 && m.errorRate < 0.01 && m.p99 < 300,
+  },
+  {
+    id: "add-shard", group: "Traffic and zones",
+    title: "Add a shard to a live system",
+    goal: "Three shards are 80% full and traffic keeps growing. Add a fourth while users keep working: errors must stay under 1% until the move is finished.",
+    hint: "While keys move, the databases also do the copying. With hash % N, three quarters of the keys move. Change how keys are placed before you add the shard.",
+    win: "With consistent hashing only a quarter of the keys moved, so the copying fitted into the spare capacity.",
+    instant: false, holdS: 3, budget: null,
+    template: "three-tier",
+    tweak: (d) => {
+      setOn(d, "users", { rps: 1600, writeRatio: 0.35 });
+      setOn(d, "api", { instances: 5, size: "large" });
+      setOn(d, "cache", { hitRatio: 0.9 });
+      setOn(d, "db", { shards: 3, replicas: 0 });
+    },
+    check: (lab) => lab.cleanReshard() && (lab.node("db")?.settings.shards ?? 0) > 3,
+  },
+  {
+    id: "lose-zone", group: "Traffic and zones",
+    title: "Lose a whole zone",
+    goal: "Everything runs in zone A. Change the design so that you can press “Lose zone A” and still have errors under 1% for 8 seconds, once failover is done.",
+    hint: "Spread the servers over three zones, with enough of them that two zones can carry everything. The load balancer needs a partner, and the database a replica in another zone.",
+    win: "The capacity was already running when the zone went dark. Nothing had to start, so nothing could be late.",
+    instant: false, holdS: 8, budget: null,
+    template: "three-tier",
+    tweak: (d) => setOn(d, "users", { rps: 500 }),
+    check: (lab, m) => lab.zoneDownFor() > SPEC.db.failoverS + 1 && !lab.changedInTheDark() && m.errorRate < 0.01,
+  },
+  {
+    id: "morning-rush", group: "Traffic and zones",
+    title: "The morning rush",
+    goal: "Every morning traffic triples within 20 seconds (a day takes a minute here). Get through one rush with errors under 2%, for at most $850 a month on average.",
+    hint: "Servers for the peak all day cost too much. Turn on autoscaling, then look at when the new servers arrive. A lower target reacts earlier.",
+    win: "Autoscaling is always late, so it needs room to be late in. Aiming for 60% busy buys the seconds that new servers need to start.",
+    instant: true, holdS: 0, budget: null,
+    template: "three-tier",
+    rush: true,
+    tweak: (d) => {
+      setOn(d, "users", { rps: 800, writeRatio: 0.05 });
+      setOn(d, "api", { instances: 3, size: "large" });
+      setOn(d, "cache", { hitRatio: 0.9 });
+    },
+    check: (lab) => {
+      const x = lab.rushResult();
+      return x !== null && x.errorRate < 0.02 && x.bill <= 850;
+    },
+  },
+  {
+    id: "url-shortener", group: "Design it yourself",
+    title: "Design: a URL shortener",
+    goal: "Short links, 1,500 requests a second, 98% of them redirects. Start from nothing. Budget: $1,100 a month.",
+    hint: "A redirect is one lookup by key and almost never changes: cache it. Writes are tiny. Then make every box survive losing a machine, then a zone.",
+    win: "Read-heavy with tiny, unchanging rows: a cache does nearly all the work, and the database is mostly there to be safe. In the interview, the deep dive is how to generate the short code.",
+    instant: false, holdS: 6, budget: 1100,
+    template: "blank",
+    tweak: (d) => setOn(d, "users", { rps: 1500, writeRatio: 0.02 }),
+    goals: (lab, m) => caseGoals(lab, m, 150),
+    check: (lab, m) => caseGoals(lab, m, 150).every((g) => g.ok),
+  },
+  {
+    id: "news-feed", group: "Design it yourself",
+    title: "Design: a news feed",
+    goal: "3,000 requests a second: 60% are photos, and 10% of the rest are posts. Each post does slow work: it has to reach followers' feeds. Start from nothing. Budget: $1,400 a month.",
+    hint: "Photos belong on a CDN with object storage. Let a queue and workers copy each post into the followers' feeds, outside the request.",
+    win: "Photos never touch your servers, and posting is fast because the fan-out happens later. The deep dive: for a celebrity with millions of followers, fetch their posts when the feed is read instead.",
+    instant: false, holdS: 6, budget: 1400,
+    template: "blank",
+    service: { slowWork: true },
+    tweak: (d) => setOn(d, "users", { rps: 3000, writeRatio: 0.1, staticRatio: 0.6 }),
+    goals: (lab, m) => [...caseGoals(lab, m, 250), ...asyncGoals(lab, m)],
+    check: (lab, m) => [...caseGoals(lab, m, 250), ...asyncGoals(lab, m)].every((g) => g.ok),
+  },
+  {
+    id: "notifications", group: "Design it yourself",
+    title: "Design: a notification service",
+    goal: "400 requests a second, 40% of them “notify this user”. Sending takes 300 ms at an outside provider. Start from nothing. Budget: $1,000 a month.",
+    hint: "Accept the request, save it, put it on a queue, answer. Workers talk to the slow provider. Writes are most of the database's work here.",
+    win: "The API only promises to send; the queue keeps the promise. The deep dive: retries, a dead-letter queue, and an ID per notification so that nobody is notified twice.",
+    instant: false, holdS: 6, budget: 1000,
+    template: "blank",
+    service: { slowWork: true },
+    tweak: (d) => setOn(d, "users", { rps: 400, writeRatio: 0.4 }),
+    goals: (lab, m) => [...caseGoals(lab, m, 250), ...asyncGoals(lab, m)],
+    check: (lab, m) => [...caseGoals(lab, m, 250), ...asyncGoals(lab, m)].every((g) => g.ok),
+  },
 ];
 
+/** What every "design it" challenge asks for. */
+function caseGoals(lab: ArchitectureLab, m: ArchMetrics, p99: number): Goal[] {
+  return [
+    { label: "Errors under 1%", ok: m.errorRate < 0.01 && lab.hasDatabase() },
+    { label: `p99 under ${p99} ms`, ok: m.p99 < p99 },
+    { label: "Data is saved in a database", ok: lab.hasDatabase() },
+    { label: "No single point of failure", ok: lab.hasDatabase() && lab.spofs().length === 0 },
+    { label: "Survives losing a zone", ok: lab.hasDatabase() && lab.spofs().length === 0 && lab.zoneRisks().length === 0 },
+  ];
+}
+function asyncGoals(lab: ArchitectureLab, m: ArchMetrics): Goal[] {
+  return [{ label: "Slow work happens outside the request, within 5 s", ok: lab.hasQueue() && lab.hasWorkers() && m.queueDelayS < 5 }];
+}
+
 export const CHALLENGES: ReadonlyArray<ChallengeDef> = CHALLENGE_SPECS.map(
-  ({ id, title, goal, hint, win, instant, holdS, budget }) => ({ id, title, goal, hint, win, instant, holdS, budget }),
+  ({ id, title, goal, hint, win, instant, holdS, budget, group }) => ({ id, title, goal, hint, win, instant, holdS, budget, group: group ?? "Scale and survive" }),
 );
+
+/** The rush challenge squeezes a day into this many seconds. */
+const RUSH_S = 60;
+function rushAt(t: number): number {
+  const x = t % RUSH_S;
+  return x < 8 ? 1 : x < 28 ? 1 + (2 * (x - 8)) / 20 : x < 42 ? 3 : x < 48 ? 3 - (x - 42) / 3 : 1;
+}
 
 /* ------------------------------------------------------------------ internal runtime */
 interface Unit {
@@ -527,6 +740,7 @@ interface Sample {
   ms: number;
   error: boolean;
   shed: boolean;
+  noisy: boolean;
   cls: RequestClass;
 }
 
@@ -542,6 +756,17 @@ interface NodeRuntime {
   primaryDown: Map<number, number>;
   /** db: shard → time a replica was promoted (it runs one replica short until rebuilt). */
   promoted: Map<number, number>;
+  /** Service instances that are slow but alive. */
+  slowInst: Set<number>;
+  /** Autoscaling: servers added, when the next ones are ready, and since when it's too busy / too idle. */
+  extra: number;
+  booting: number[];
+  busySince: number | null;
+  idleSince: number | null;
+  /** db: keys are being copied to new shards. */
+  reshard: { from: number; at: number; dur: number; moved: number; maxErr: number } | null;
+  /** db: the last finished move grew the cluster without errors. */
+  reshardClean: boolean;
 }
 
 /* ------------------------------------------------------------------ engine */
@@ -575,6 +800,13 @@ export class ArchitectureLab {
   private primaryFailAt: number | null = null;
   private primaryRestarted = false;
   private lastWarnAt = new Map<string, number>();
+  private zoneDownAt: number | null = null;
+  /** The design was changed while zone A was dark: that isn't surviving it. */
+  private touchedInDark = false;
+  private rushAcc = freshRush();
+  private lastRush: RushResult | null = null;
+  /** When the current day started. */
+  private dayFrom = 0;
 
   constructor(options?: ArchOptions) {
     this.random = options?.random ?? mulberry32(11);
@@ -625,6 +857,11 @@ export class ArchitectureLab {
     this.primaryFailAt = null;
     this.primaryRestarted = false;
     this.lastWarnAt.clear();
+    this.zoneDownAt = null;
+    this.touchedInDark = false;
+    this.rushAcc = freshRush();
+    this.lastRush = null;
+    this.dayFrom = 0;
     this.nextNum = 1;
     for (const n of d.nodes) {
       this.rt.set(n.id, freshRuntime());
@@ -644,6 +881,7 @@ export class ArchitectureLab {
     this.templateId = tpl.id;
     this.loadDesignInternal(d, `Challenge: ${spec.title}`);
     this.challenge = spec;
+    spec.begin?.(this);
   }
 
   restartChallenge(): void {
@@ -669,7 +907,7 @@ export class ArchitectureLab {
     if (this.design.nodes.length >= 14) return { ok: false, error: "That's as many components as the board can show." };
     const id = `${kind}${this.nextNum++}`;
     const name = kind === "service" ? ["App", "API", "Feed"][count] ?? `Service ${count + 1}` : count ? `${info.label} ${count + 1}` : info.label;
-    const n: DesignNode = { id, kind, name, settings: normaliseSettings(kind, { ...DEFAULT_SETTINGS, ...defaultsFor(kind) }) };
+    const n: DesignNode = { id, kind, name, settings: normaliseSettings(kind, { ...DEFAULT_SETTINGS, ...defaultsFor(kind), ...(kind === "service" ? this.challenge?.service : {}) }) };
     this.design.nodes.push(n);
     this.rt.set(id, freshRuntime());
     this.autoWire(n);
@@ -746,6 +984,9 @@ export class ArchitectureLab {
   configure(id: string, patch: Partial<NodeSettings>): void {
     const n = this.node(id);
     if (!n) return;
+    // the traffic is the problem to solve, so a running challenge keeps it
+    if (n.kind === "client" && this.challenge && !this.won) return;
+    if (this.zoneDownAt != null) this.touchedInDark = true;
     const before = n.settings;
     n.settings = normaliseSettings(n.kind, { ...n.settings, ...patch });
     // a cache that gets a new hit ratio target doesn't need to warm up; resizing does nothing special
@@ -757,7 +998,58 @@ export class ArchitectureLab {
       const r = this.rtOf(id);
       for (const sh of [...r.primaryDown.keys()]) if (sh >= n.settings.shards) r.primaryDown.delete(sh);
     }
+    if (n.kind === "db" && n.settings.shards !== before.shards) {
+      const r = this.rtOf(id);
+      r.reshard = null;
+      r.reshardClean = false;
+      if (n.settings.shards > before.shards && this.t > 1) {
+        const moved = movedOnReshard(n.settings.placement, before.shards, n.settings.shards);
+        r.reshard = { from: before.shards, at: this.t, dur: 4 + moved * 16, moved, maxErr: 0 };
+        this.log(`${n.name}: moving ${Math.round(moved * 100)}% of the keys to the new layout`, "warn");
+      }
+    }
+    this.newDay();
+    if (n.kind === "service" && n.settings.target === 0) {
+      const r = this.rtOf(id);
+      r.extra = 0;
+      r.booting = [];
+    }
     this.rebuild();
+  }
+
+  /** In the rush challenge every change starts a fresh day, so a result always belongs to one design. */
+  private newDay(): void {
+    if (!this.challenge?.rush || this.won) return;
+    this.dayFrom = this.t;
+    this.rushAcc = freshRush();
+    this.lastRush = null;
+    this.samples = [];
+    for (const n of this.design.nodes) {
+      const r = this.rtOf(n.id);
+      r.extra = 0;
+      r.booting = [];
+      r.busySince = null;
+      r.idleSince = null;
+    }
+    for (const u of this.units.values()) u.backlog = 0;
+  }
+
+  /** Servers running or crashed: the configured ones plus what autoscaling added. */
+  instancesOf(n: DesignNode): number {
+    return n.kind === "service" ? Math.min(SPEC.autoscale.max, n.settings.instances + this.rtOf(n.id).extra) : n.settings.instances;
+  }
+
+  /** When instance i went down (by itself or with its zone), or undefined while it's up. */
+  private instDown(n: DesignNode, i: number): number | undefined {
+    const at = this.rtOf(n.id).crashed.get(i);
+    if (at != null) return at;
+    return this.zoneDownAt != null && i % n.settings.zones === 0 ? this.zoneDownAt : undefined;
+  }
+
+  /** Load balancers, gateways, caches and queues: down when their only machine is. */
+  private nodeDown(n: DesignNode): boolean {
+    if (n.settings.instances > 1) return false;
+    return this.rtOf(n.id).downAt != null || (this.zoneDownAt != null && ZONAL.includes(n.kind));
   }
 
   /* ---------------- failures ---------------- */
@@ -803,6 +1095,10 @@ export class ArchitectureLab {
       else r.crashed.delete(instance);
       this.log(`${n.name}${instance != null && n.kind === "service" ? ` #${instance + 1}` : ""} restarted`, "ok");
     } else if (n.kind === "db") {
+      if (this.zoneDownAt != null && r.primaryDown.size) {
+        this.log(`${n.name}: the primary is in the dark zone, so it can’t start`, "bad");
+        return;
+      }
       if (r.primaryDown.size) {
         this.log(`${n.name}: primary restarted`, "ok");
         this.primaryRestarted = true;
@@ -848,6 +1144,48 @@ export class ArchitectureLab {
     this.rebuild();
   }
 
+  /** One server of a service becomes five times slower, but stays up. */
+  toggleSlowInstance(id: string, i: number): void {
+    const n = this.node(id);
+    if (!n || n.kind !== "service" || i >= this.instancesOf(n)) return;
+    const r = this.rtOf(id);
+    if (r.slowInst.delete(i)) this.log(`${n.name} #${i + 1} is healthy again`, "ok");
+    else {
+      r.slowInst.add(i);
+      this.log(`${n.name} #${i + 1} is five times slower, but still passes its health check`, "warn");
+    }
+    this.rebuild();
+  }
+
+  /** Zone A goes dark: every machine placed there stops. */
+  loseZone(): void {
+    if (this.zoneDownAt != null) return;
+    this.zoneDownAt = this.t;
+    this.touchedInDark = false;
+    this.log("Zone A is dark: every machine in it has stopped", "bad");
+    for (const n of this.design.nodes) {
+      if (n.kind !== "db") continue;
+      const r = this.rtOf(n.id);
+      for (let sh = 0; sh < n.settings.shards; sh++) {
+        r.primaryDown.set(sh, this.t);
+        r.promoted.delete(sh);
+      }
+    }
+    this.rebuild();
+  }
+
+  restoreZone(): void {
+    if (this.zoneDownAt == null) return;
+    this.zoneDownAt = null;
+    for (const n of this.design.nodes) {
+      const r = this.rtOf(n.id);
+      if (n.kind === "db") r.primaryDown.clear();
+      if (n.kind === "cache" && n.settings.instances < 2) r.warmFrom = this.t;
+    }
+    this.log("Zone A is back", "ok");
+    this.rebuild();
+  }
+
   flushCache(id: string): void {
     const n = this.node(id);
     if (!n || (n.kind !== "cache" && n.kind !== "cdn")) return;
@@ -865,7 +1203,10 @@ export class ArchitectureLab {
     let n = 0;
     for (const node of this.design.nodes) {
       if (node.kind !== "service") continue;
-      for (const at of this.rtOf(node.id).crashed.values()) if (this.t - at >= SPEC.lb.healthCheckS) n++;
+      for (let i = 0; i < this.instancesOf(node); i++) {
+        const at = this.instDown(node, i);
+        if (at != null && this.t - at >= SPEC.lb.healthCheckS) n++;
+      }
     }
     return n;
   }
@@ -878,6 +1219,101 @@ export class ArchitectureLab {
 
   hasQueue(): boolean {
     return this.design.nodes.some((n) => n.kind === "service" && n.settings.slowWork && this.outbound(n.id).some((x) => this.node(x)?.kind === "queue"));
+  }
+
+  hasDatabase(): boolean {
+    return this.paths.some((p) => p.steps.some((s) => s.op === "write"));
+  }
+
+  hasWorkers(): boolean {
+    return this.jobPaths.some((j) => j.steps[2]);
+  }
+
+  slowInstances(): number {
+    return this.design.nodes.reduce((a, n) => a + (n.kind === "service" ? this.rtOf(n.id).slowInst.size : 0), 0);
+  }
+
+  /** The running challenge, for the diagnosis. */
+  goalState(): GoalState | null {
+    const c = this.challenge;
+    return c ? { id: c.id, won: this.won, win: c.win, passing: this.hold > 0, holdS: c.holdS, budget: c.budget, needsDb: c.goals != null } : null;
+  }
+
+  /** Slow jobs per second that go through a queue. */
+  slowWorkRate(): number {
+    return this.jobPaths.reduce((a, j) => a + j.rate, 0);
+  }
+
+  /** Writes per second that reach a database, jobs included (at half the work). */
+  dbWriteRate(id: string): number {
+    const rps = this.effectiveRps() * this.gatePass().all;
+    let w = 0;
+    for (const p of this.paths) if (p.steps.some((s) => s.node === id && s.op === "write")) w += rps * p.prob;
+    for (const j of this.jobPaths) if (j.steps[3] === id) w += j.rate * 0.5;
+    return w;
+  }
+
+  replicaLagOf(id: string): number {
+    const n = this.node(id);
+    return n ? this.replicaLag(n) : 0;
+  }
+
+  zoneDark(): boolean {
+    return this.zoneDownAt != null;
+  }
+
+  changedInTheDark(): boolean {
+    return this.zoneDownAt != null && this.touchedInDark;
+  }
+
+  zoneDownFor(): number {
+    return this.zoneDownAt == null ? 0 : this.t - this.zoneDownAt;
+  }
+
+  /** A shard was added and all its keys moved without errors. */
+  cleanReshard(): boolean {
+    return this.design.nodes.some((n) => n.kind === "db" && this.rtOf(n.id).reshardClean);
+  }
+
+  resharding(id: string): { moved: number; left: number } | null {
+    const x = this.rtOf(id).reshard;
+    return x ? { moved: x.moved, left: 1 - clamp((this.t - x.at) / x.dur, 0, 1) } : null;
+  }
+
+  rushResult(): RushResult | null {
+    return this.lastRush;
+  }
+
+  /** What would break if zone A went dark. Only worth fixing once single machines aren't a problem. */
+  zoneRisks(): Warning[] {
+    const out: Warning[] = [];
+    const onPath = new Set<string>();
+    for (const p of this.paths) if (p.prob > 0) for (const s of p.steps) onPath.add(s.node);
+    for (const j of this.jobPaths) for (const s of j.steps) onPath.add(s);
+    for (const n of this.design.nodes) {
+      if (!onPath.has(n.id)) continue;
+      const s = n.settings;
+      if (n.kind === "db" && s.zones < 2) out.push({ node: n.id, level: "warn", text: `${n.name} keeps its replicas in the same zone as the primary. Put them in another zone.` });
+      if (n.kind !== "service" && n.kind !== "workers") continue;
+      const count = this.instancesOf(n);
+      if (count < 2) {
+        out.push({ node: n.id, level: "warn", text: `${n.name} is one machine in one zone. Run more, spread over zones.` });
+        continue;
+      }
+      if (s.zones < 2) {
+        out.push({ node: n.id, level: "warn", text: `All of ${n.name}’s machines are in one zone. If it goes dark, they all stop. Spread them over 2 or 3 zones.` });
+        continue;
+      }
+      // jobs wait in the queue until the zone is back, so fewer workers are fine for a while
+      if (n.kind === "workers") continue;
+      const left = count - Math.ceil(count / s.zones);
+      const units = [...this.units.values()].filter((u) => u.node === n.id);
+      const load = units.reduce((a, u) => a + u.load, 0);
+      const each = SPEC.service[s.size].capacity;
+      const busy = left > 0 ? load / (left * each) : 2;
+      if (busy > 0.95) out.push({ node: n.id, level: "warn", text: `If zone A goes dark, ${left} of ${n.name}’s ${count} servers are left and need to do ${Math.round(busy * 100)}% of what they can. Run more of them${s.zones < 3 ? ", or use 3 zones" : ""}.` });
+    }
+    return out;
   }
 
   /** Components whose single failure stops (part of) the request path. */
@@ -924,7 +1360,9 @@ export class ArchitectureLab {
       if (n.kind !== "db") continue;
       const r = this.rtOf(n.id);
       for (const [sh, at] of [...r.primaryDown]) {
-        if (n.settings.replicas > 0 && this.t - at >= SPEC.db.failoverS) {
+        // a replica in the dark zone can't take over
+        const alive = this.zoneDownAt == null || n.settings.zones > 1;
+        if (n.settings.replicas > 0 && alive && this.t - at >= SPEC.db.failoverS) {
           r.primaryDown.delete(sh);
           r.promoted.set(sh, this.t);
           this.log(`${n.name}: a replica was promoted to primary${n.settings.shards > 1 ? ` (shard ${sh + 1})` : ""} · writes work again`, "ok");
@@ -932,10 +1370,23 @@ export class ArchitectureLab {
         }
       }
       for (const [sh, at] of [...r.promoted]) {
-        if (this.t - at >= SPEC.db.rebuildS) {
+        if (this.t - at >= SPEC.db.rebuildS && this.zoneDownAt == null) {
           r.promoted.delete(sh);
           this.log(`${n.name}: the lost replica has been rebuilt`, "info");
           this.rebuild();
+        }
+      }
+    }
+    for (const n of this.design.nodes) {
+      if (n.kind === "service") this.autoscale(n);
+      const x = this.rtOf(n.id).reshard;
+      if (x) {
+        if (this.t - x.at > 1) for (const u of this.units.values()) if (u.node === n.id) x.maxErr = Math.max(x.maxErr, u.dropFrac);
+        if (this.t - x.at >= x.dur) {
+          const r = this.rtOf(n.id);
+          r.reshard = null;
+          r.reshardClean = x.maxErr < 0.01;
+          this.log(`${n.name}: all keys are in place${r.reshardClean ? "" : ", but requests failed while they moved"}`, r.reshardClean ? "ok" : "bad");
         }
       }
     }
@@ -945,6 +1396,39 @@ export class ArchitectureLab {
         r.warmFrom = null;
         this.log(`${n.name} is warm again`, "ok");
       }
+    }
+  }
+
+  private autoscale(n: DesignNode): void {
+    const { target, instances } = n.settings;
+    const r = this.rtOf(n.id);
+    if (target <= 0) return;
+    const { noticeS, bootS, downS, max } = SPEC.autoscale;
+    const ready = r.booting.filter((at) => at <= this.t).length;
+    if (ready) {
+      r.booting = r.booting.filter((at) => at > this.t);
+      r.extra = Math.min(max - instances, r.extra + ready);
+      this.log(`${n.name}: ${ready} new server${ready === 1 ? "" : "s"} started`, "ok");
+      this.rebuild();
+    }
+    const live = this.routedInstances(n.id).filter((u) => u.up);
+    const load = [...this.units.values()].filter((u) => u.node === n.id).reduce((a, u) => a + u.load, 0);
+    const each = SPEC.service[n.settings.size].capacity;
+    const util = live.length ? load / (live.length * each) : 2;
+    r.busySince = util > target * 1.02 ? (r.busySince ?? this.t) : null;
+    r.idleSince = util < target * 0.7 ? (r.idleSince ?? this.t) : null;
+    if (r.busySince != null && this.t - r.busySince >= noticeS) {
+      const want = Math.ceil(load / each / target) - live.length - r.booting.length;
+      const add = Math.min(want, max - this.instancesOf(n) - r.booting.length);
+      for (let i = 0; i < add; i++) r.booting.push(this.t + bootS);
+      if (add > 0) this.log(`${n.name} is ${Math.round(util * 100)}% busy: starting ${add} more server${add === 1 ? "" : "s"} (${bootS} s)`, "info");
+      r.busySince = this.t;
+    }
+    if (r.idleSince != null && this.t - r.idleSince >= downS && r.extra > 0) {
+      r.extra--;
+      r.idleSince = this.t - downS + 2;
+      this.log(`${n.name} is quiet: stopped one server`, "info");
+      this.rebuild();
     }
   }
 
@@ -960,19 +1444,22 @@ export class ArchitectureLab {
       const r = this.rtOf(n.id);
       const s = n.settings;
       const slow = r.slow ? 5 : 1;
-      const nodeUp = r.downAt == null || s.instances > 1;
+      const nodeUp = !this.nodeDown(n);
+      const dbDark = n.kind === "db" && this.zoneDownAt != null && s.zones < 2;
       switch (n.kind) {
         case "client":
           break;
         case "service": {
           const spec = SPEC.service[s.size];
-          for (let i = 0; i < s.instances; i++) {
-            add({ id: `${n.id}#${i}`, node: n.id, label: `#${i + 1}`, role: "instance", capacity: spec.capacity / slow, baseMs: SPEC.service.baseMs * slow, up: !r.crashed.has(i) });
+          for (let i = 0; i < this.instancesOf(n); i++) {
+            const k = slow * (r.slowInst.has(i) ? 5 : 1);
+            add({ id: `${n.id}#${i}`, node: n.id, label: `#${i + 1}`, role: "instance", capacity: spec.capacity / k, baseMs: SPEC.service.baseMs * k, up: this.instDown(n, i) == null });
           }
           break;
         }
         case "workers": {
-          const up = s.instances - [...r.crashed.keys()].filter((i) => i < s.instances).length;
+          let up = 0;
+          for (let i = 0; i < s.instances; i++) if (this.instDown(n, i) == null) up++;
           add({ id: n.id, node: n.id, label: n.name, role: "pool", capacity: (Math.max(0, up) * SPEC.workers.rate) / slow, baseMs: SPEC.slowWorkMs * slow, up: up > 0 });
           break;
         }
@@ -983,7 +1470,7 @@ export class ArchitectureLab {
             const reps = Math.max(0, s.replicas - (promoted ? 1 : 0));
             add({ id: `${n.id}/${sh}/p`, node: n.id, label: s.shards > 1 ? `S${sh + 1} primary` : "Primary", role: pDown ? "failed" : "primary", capacity: SPEC.db.capacity / slow, baseMs: SPEC.db.writeMs * slow, up: !pDown });
             for (let k = 0; k < reps; k++) {
-              add({ id: `${n.id}/${sh}/r${k}`, node: n.id, label: s.shards > 1 ? `S${sh + 1} replica ${k + 1}` : `Replica ${k + 1}`, role: "replica", capacity: SPEC.db.capacity / slow, baseMs: SPEC.db.readMs * slow, up: true });
+              add({ id: `${n.id}/${sh}/r${k}`, node: n.id, label: s.shards > 1 ? `S${sh + 1} replica ${k + 1}` : `Replica ${k + 1}`, role: dbDark ? "failed" : "replica", capacity: SPEC.db.capacity / slow, baseMs: SPEC.db.readMs * slow, up: !dbDark });
             }
           }
           break;
@@ -1117,7 +1604,7 @@ export class ArchitectureLab {
 
   private hitRatio(n: DesignNode): number {
     const r = this.rtOf(n.id);
-    if (r.downAt != null && n.settings.instances < 2) return 0;
+    if (n.kind === "cache" ? this.nodeDown(n) : r.downAt != null) return 0;
     if (r.warmFrom == null) return n.settings.hitRatio;
     return n.settings.hitRatio * clamp((this.t - r.warmFrom) / SPEC.cache.warmupS, 0, 1);
   }
@@ -1126,21 +1613,43 @@ export class ArchitectureLab {
   private effectiveRps(): number {
     const c = this.design.nodes.find((n) => n.kind === "client");
     if (!c) return 0;
+    return this.customerRps() + c.settings.noisy;
+  }
+
+  /** Everyone except the noisy client. */
+  private customerRps(): number {
+    const c = this.design.nodes.find((n) => n.kind === "client");
+    if (!c) return 0;
     const spike = this.spikeFrom != null && this.t - this.spikeFrom < 15;
-    return c.settings.rps * (spike ? 3 : 1);
+    return c.settings.rps * (spike ? 3 : 1) * (this.challenge?.rush ? rushAt(this.t - this.dayFrom) : 1);
+  }
+
+  /** How a load balancer splits a service's traffic: equal turns, or by how much each server can take. */
+  private weights(serviceId: string, inst: Unit[]): number[] {
+    const least = this.inbound(serviceId).some((x) => {
+      const lb = this.node(x);
+      return lb?.kind === "lb" && lb.settings.algo === "least";
+    });
+    const total = inst.reduce((a, u) => a + u.capacity, 0);
+    return inst.map((u) => (least && total > 0 ? u.capacity / total : 1 / inst.length));
+  }
+
+  /** Share of database reads that go to the primary because the user just wrote. */
+  private ownReadShare(db: DesignNode): number {
+    const c = this.design.nodes.find((n) => n.kind === "client");
+    return db.settings.readOwn && db.settings.replicas > 0 ? Math.min(0.5, (c?.settings.writeRatio ?? 0) * 2) : 0;
   }
 
   /** Units a service sends traffic to: crashed ones count until a load balancer's health check notices. */
   private routedInstances(serviceId: string): Unit[] {
     const n = this.node(serviceId);
     if (!n) return [];
-    const r = this.rtOf(serviceId);
     const behindLb = this.inbound(serviceId).some((x) => this.node(x)?.kind === "lb");
     const out: Unit[] = [];
-    for (let i = 0; i < n.settings.instances; i++) {
+    for (let i = 0; i < this.instancesOf(n); i++) {
       const u = this.units.get(`${serviceId}#${i}`);
       if (!u) continue;
-      const at = r.crashed.get(i);
+      const at = this.instDown(n, i);
       // without a load balancer, clients keep hitting a dead instance (DNS round robin): it never leaves the pool
       if (at == null || !behindLb || this.t - at < SPEC.lb.healthCheckS) out.push(u);
     }
@@ -1150,6 +1659,11 @@ export class ArchitectureLab {
   private shardShares(db: DesignNode): number[] {
     const n = db.settings.shards;
     if (n === 1) return [1];
+    const x = this.rtOf(db.id).reshard;
+    if (x && !db.settings.hotShard) {
+      const k = clamp((this.t - x.at) / x.dur, 0, 1);
+      return Array.from({ length: n }, (_, i) => (i < x.from ? (1 - k) / x.from : 0) + k / n);
+    }
     if (!db.settings.hotShard) return Array.from({ length: n }, () => 1 / n);
     const hot = 0.5 + 0.5 / n;
     return Array.from({ length: n }, (_, i) => (i === 0 ? hot : (1 - hot) / (n - 1)));
@@ -1164,17 +1678,23 @@ export class ArchitectureLab {
     return { primary: this.units.get(`${dbId}/${shard}/p`), replicas };
   }
 
-  private rateLimitPass(): number {
+  /** Share of requests the gateway lets through: from customers, from the noisy client, and overall. */
+  private gatePass(): { good: number; noisy: number; all: number } {
     const gw = this.design.nodes.find((n) => n.kind === "gateway");
-    const rps = this.effectiveRps();
-    if (!gw || gw.settings.rateLimit <= 0 || rps <= 0) return 1;
-    const onPath = this.paths.some((p) => p.steps.some((s) => s.node === gw.id));
-    return onPath ? Math.min(1, gw.settings.rateLimit / rps) : 1;
+    const good = this.customerRps();
+    const noisy = this.effectiveRps() - good;
+    const onPath = gw && this.paths.some((p) => p.steps.some((s) => s.node === gw.id));
+    if (!onPath || good + noisy <= 0) return { good: 1, noisy: 1, all: 1 };
+    const { rateLimit, perClient } = gw.settings;
+    const own = perClient > 0 && noisy > 0 ? Math.min(1, perClient / noisy) : 1;
+    const left = good + noisy * own;
+    const site = rateLimit > 0 ? Math.min(1, rateLimit / left) : 1;
+    return { good: site, noisy: own * site, all: (left * site) / (good + noisy) };
   }
 
   private computeLoads(dt: number): void {
     const rps = this.effectiveRps();
-    const pass = this.rateLimitPass();
+    const pass = this.gatePass().all;
     for (const u of this.units.values()) u.load = 0;
     const addLoad = (u: Unit | undefined, x: number) => {
       if (u) u.load += x;
@@ -1188,16 +1708,22 @@ export class ArchitectureLab {
         if (!n) return;
         if (n.kind === "service") {
           const inst = this.routedInstances(n.id);
-          for (const u of inst) addLoad(u, rate / Math.max(1, inst.length));
+          const w = this.weights(n.id, inst);
+          inst.forEach((u, k) => addLoad(u, rate * w[k]));
         } else if (n.kind === "db") {
+          // while keys move, the databases also read and write the keys being copied
+          const x = this.resharding(n.id);
+          const copying = x ? 1 + x.moved * x.left : 1;
+          const own = this.ownReadShare(n);
           this.shardShares(n).forEach((share, sh) => {
             const { primary, replicas } = this.dbUnits(n.id, sh);
-            const r = rate * share;
+            const r = rate * share * copying;
             if (step.op === "write") {
               addLoad(primary, r * SPEC.db.writeCostPrimary);
               for (const rep of replicas) addLoad(rep, r * SPEC.db.writeCostReplica);
             } else if (replicas.length) {
-              for (const rep of replicas) addLoad(rep, r / replicas.length);
+              addLoad(primary, r * own);
+              for (const rep of replicas) addLoad(rep, (r * (1 - own)) / replicas.length);
             } else {
               addLoad(primary, r);
             }
@@ -1284,7 +1810,12 @@ export class ArchitectureLab {
     const r = this.random;
     if (n.kind === "service") {
       const inst = this.routedInstances(n.id);
-      return inst.length ? inst[Math.floor(r() * inst.length)] : this.units.get(`${n.id}#0`);
+      if (!inst.length) return this.units.get(`${n.id}#0`);
+      const w = this.weights(n.id, inst);
+      let x = r();
+      let i = 0;
+      while (i < inst.length - 1 && x >= w[i]) x -= w[i++];
+      return inst[i];
     }
     if (n.kind === "db") {
       const shares = this.shardShares(n);
@@ -1295,7 +1826,8 @@ export class ArchitectureLab {
         sh++;
       }
       const { primary, replicas } = this.dbUnits(n.id, sh);
-      if (step.op === "read" && replicas.length) return replicas[Math.floor(r() * replicas.length)];
+      const own = this.ownReadShare(n);
+      if (step.op === "read" && replicas.length && !(own > 0 && r() < own)) return replicas[Math.floor(r() * replicas.length)];
       return primary;
     }
     return this.units.get(n.id);
@@ -1303,7 +1835,10 @@ export class ArchitectureLab {
 
   private sampleRequest(): Sample {
     const p = this.pickPath();
-    const base = { t: this.t, shed: false };
+    const pass = this.gatePass();
+    // customers and the noisy client are measured separately, so their share of the samples doesn't matter
+    const noisy = this.effectiveRps() > this.customerRps() && this.random() < 0.25;
+    const base = { t: this.t, shed: false, noisy };
     if (!p) return { ...base, ms: SPEC.timeoutMs, error: true, cls: "read" };
     if (p.unrouted) return { ...base, ms: SPEC.timeoutMs, error: true, cls: p.cls };
     const r = this.random;
@@ -1312,7 +1847,7 @@ export class ArchitectureLab {
     for (const step of p.steps) {
       const n = this.node(step.node);
       if (!n || n.kind === "client" || n.kind === "queue") continue;
-      if (n.kind === "gateway" && r() > this.rateLimitPass()) {
+      if (n.kind === "gateway" && r() > (noisy ? pass.noisy : pass.good)) {
         return { ...base, shed: true, ms: 5, error: true, cls: p.cls };
       }
       const u = this.unitFor(step);
@@ -1406,26 +1941,55 @@ export class ArchitectureLab {
     const c = this.challenge;
     if (!c || this.won) return;
     const m = this.metrics();
+    if (c.rush) this.trackRush(dt, m);
     const over = c.budget != null && m.costPerMonth > c.budget;
     this.failMsg = over ? `Over budget: ${money(m.costPerMonth)} a month (limit ${money(c.budget ?? 0)}).` : null;
+    if (c.rush && this.lastRush) this.failMsg = `Last rush: ${(this.lastRush.errorRate * 100).toFixed(1)}% errors, at ${money(Math.round(this.lastRush.bill))} a month on average.`;
     if (!over && this.t > 2 && c.check(this, m)) this.hold += dt;
     else this.hold = 0;
-    if (this.hold >= c.holdS) {
+    if (this.hold > 0 && this.hold >= c.holdS) {
       this.won = true;
       this.done.add(c.id);
       this.log(`Challenge complete: ${c.title}`, "ok");
     }
   }
 
+  /** Sums up each simulated day: errors during the rush, and the average bill (the rush is 2 hours of 24). */
+  private trackRush(dt: number, m: ArchMetrics): void {
+    const a = this.rushAcc;
+    const x = (this.t - this.dayFrom) % RUSH_S;
+    const busy = x >= 8 && x < 48;
+    const cost = this.cost();
+    if (busy) {
+      a.rushT += dt;
+      a.rushCost += cost * dt;
+      a.err += m.errorRate * dt;
+      if (m.bottleneckUtil > a.worst) {
+        a.worst = m.bottleneckUtil;
+        a.culprit = m.bottleneck;
+      }
+    } else if (x < 8) {
+      a.quietT += dt;
+      a.quietCost += cost * dt;
+    }
+    if (x >= 48 && a.rushT > 39 && a.quietT > 5) {
+      this.lastRush = { errorRate: a.err / a.rushT, bill: (22 * (a.quietCost / a.quietT) + 2 * (a.rushCost / a.rushT)) / 24, culprit: a.worst >= 1 ? a.culprit : null };
+      this.log(`The rush is over: ${(this.lastRush.errorRate * 100).toFixed(1)}% errors, ${money(Math.round(this.lastRush.bill))} a month on average`, this.lastRush.errorRate < 0.02 ? "ok" : "bad");
+      this.rushAcc = freshRush();
+    }
+    if (x >= 48) this.rushAcc = freshRush();
+  }
+
   /* ---------------- outputs ---------------- */
   metrics(): ArchMetrics {
     // rate-limited requests fail fast (a 429), so they count at their real latency, not the timeout
-    const all = this.samples.map((x) => (x.error && !x.shed ? SPEC.timeoutMs : x.ms)).sort((a, b) => a - b);
-    const ok = this.samples.filter((x) => !x.error).map((x) => x.ms).sort((a, b) => a - b);
-    const errors = this.samples.filter((x) => x.error).length;
-    const shed = this.samples.filter((x) => x.shed).length;
-    const writes = this.samples.filter((x) => x.cls === "write" && !x.error).map((x) => x.ms).sort((a, b) => a - b);
-    const stat = this.samples.filter((x) => x.cls === "static" && !x.error).map((x) => x.ms).sort((a, b) => a - b);
+    const mine = this.samples.filter((x) => !x.noisy);
+    const all = mine.map((x) => (x.error && !x.shed ? SPEC.timeoutMs : x.ms)).sort((a, b) => a - b);
+    const ok = mine.filter((x) => !x.error).map((x) => x.ms).sort((a, b) => a - b);
+    const errors = mine.filter((x) => x.error).length;
+    const shed = mine.filter((x) => x.shed).length;
+    const writes = mine.filter((x) => x.cls === "write" && !x.error).map((x) => x.ms).sort((a, b) => a - b);
+    const stat = mine.filter((x) => x.cls === "static" && !x.error).map((x) => x.ms).sort((a, b) => a - b);
     let bName: string | null = null;
     let bUtil = 0;
     for (const u of this.units.values()) {
@@ -1438,7 +2002,8 @@ export class ArchitectureLab {
     }
     const cap = this.workerCapacity();
     const hasJobs = this.jobPaths.length > 0;
-    const n = this.samples.length;
+    const n = mine.length;
+    const client = this.design.nodes.find((x) => x.kind === "client");
     return {
       rps: this.effectiveRps(),
       p50: Math.round(percentile(ok.length ? ok : all, 0.5)),
@@ -1453,7 +2018,53 @@ export class ArchitectureLab {
       queueBacklog: Math.round(this.queueBacklog),
       queueDelayS: hasJobs ? (cap > 0 ? this.queueBacklog / cap : this.queueBacklog > 0 ? Infinity : 0) : 0,
       spike: this.spikeFrom != null && this.t - this.spikeFrom < 15,
+      staleRate: this.staleRate(),
+      noisyRps: client?.settings.noisy ?? 0,
+      noisyShed: client?.settings.noisy ? 1 - this.gatePass().noisy : 0,
     };
+  }
+
+  /** How far the busiest replica is behind, ms. */
+  replicaLag(db: DesignNode): number {
+    let worst = 0;
+    for (const u of this.units.values()) if (u.node === db.id && u.role === "replica") worst = Math.max(worst, u.load / u.capacity);
+    return worst === 0 ? 0 : 50 + Math.max(0, worst - 0.5) * 1500;
+  }
+
+  /** People reload about 300 ms after they write. Do they see it? */
+  private staleRate(): number {
+    const writes = this.paths.some((p) => p.cls === "write" && p.prob > 0);
+    let worst = 0;
+    for (const n of this.design.nodes) {
+      if (n.kind !== "db" || !writes || !this.inbound(n.id).length || n.settings.replicas < 1 || n.settings.readOwn) continue;
+      worst = Math.max(worst, clamp(this.replicaLag(n) / 300, 0, 1));
+    }
+    return worst;
+  }
+
+  /** The slowest usual way through the system for one kind of request, at today's average speed. */
+  trace(cls: RequestClass): TraceStep[] {
+    const mine = this.paths.filter((p) => p.cls === cls && p.prob > 1e-6);
+    const p = mine.sort((a, b) => b.steps.length - a.steps.length)[0];
+    if (!p) return [];
+    const out: TraceStep[] = [];
+    for (const s of p.steps) {
+      const n = this.node(s.node);
+      if (!n || n.kind === "client") continue;
+      const mineU = n.kind === "service" ? this.routedInstances(n.id) : n.kind === "db" ? [...this.units.values()].filter((u) => u.node === n.id && (s.op === "write" || n.settings.replicas === 0 ? u.id.endsWith("/p") : !u.id.endsWith("/p"))) : [this.units.get(n.id)];
+      const us = mineU.filter((u): u is Unit => Boolean(u));
+      const w = n.kind === "service" ? this.weights(n.id, us) : us.map(() => 1 / Math.max(1, us.length));
+      const base = n.kind === "service" && cls === "static" ? SPEC.service.staticMs - SPEC.service.baseMs : 0;
+      const ms = us.reduce((a, u, i) => a + w[i] * u.latencyMs, 0) + base;
+      const note = n.kind === "cache" || n.kind === "cdn" ? `${Math.round(this.hitRatio(n) * 100)}% are answered here` : n.kind === "db" ? (s.op === "write" ? "write to the primary" : n.settings.replicas ? "read from a replica" : "read from the primary") : n.kind === "storage" ? "read the file" : "";
+      out.push({ node: n.id, name: n.name, ms: Math.max(0, ms), drop: us.reduce((a, u, i) => a + w[i] * u.dropFrac, 0), note });
+    }
+    if (p.inlineSlow) out.push({ node: p.steps[p.steps.length - 1].node, name: "Email service", ms: SPEC.slowWorkMs, drop: 0, note: "the user waits for this" });
+    if (p.enqueueAt) {
+      const q = this.outbound(p.enqueueAt).find((x) => this.node(x)?.kind === "queue");
+      if (q) out.push({ node: q, name: this.name(q), ms: 2, drop: 0, note: "email sent later" });
+    }
+    return out;
   }
 
   nodeCost(n: DesignNode): number {
@@ -1463,7 +2074,7 @@ export class ArchitectureLab {
       case "cdn": return SPEC.cdn.cost;
       case "gateway": return SPEC.gateway.cost * s.instances;
       case "lb": return SPEC.lb.cost * s.instances;
-      case "service": return SPEC.service[s.size].cost * s.instances;
+      case "service": return SPEC.service[s.size].cost * (this.instancesOf(n) + this.rtOf(n.id).booting.length);
       case "cache": return SPEC.cache.cost * s.instances;
       case "db": return SPEC.db.cost * s.shards * (1 + s.replicas);
       case "storage": return SPEC.storage.cost;
@@ -1487,9 +2098,13 @@ export class ArchitectureLab {
       metrics: m,
       warnings: this.warnings(),
       banner: this.banner(m),
+      diagnosis: diagnose(this, m, nodes),
+      traces: { read: this.trace("read"), write: this.trace("write"), static: this.trace("static") },
+      zoneDown: this.zoneDownAt != null,
+      lastRush: this.lastRush,
       template: this.templateId,
       challenge: c
-        ? { id: c.id, title: c.title, goal: c.goal, hint: c.hint, win: c.win, instant: c.instant, holdS: c.holdS, budget: c.budget, won: this.won, hold: this.hold, failMsg: this.failMsg }
+        ? { id: c.id, title: c.title, goal: c.goal, hint: c.hint, win: c.win, instant: c.instant, holdS: c.holdS, budget: c.budget, won: this.won, hold: this.hold, failMsg: this.failMsg, goals: c.goals?.(this, m) ?? [] }
         : null,
       completed: [...this.done],
     };
@@ -1510,22 +2125,24 @@ export class ArchitectureLab {
     const s = n.settings;
     const hit = n.kind === "cache" || n.kind === "cdn" ? this.hitRatio(n) : 0;
     const detail =
-      n.kind === "client" ? `${Math.round(m.rps).toLocaleString("en-US")} req/s${s.staticRatio ? ` · ${Math.round(s.staticRatio * 100)}% files` : ""}` :
-      n.kind === "service" ? `${s.instances} × ${s.size}${s.slowWork ? " · emails" : ""}` :
+      n.kind === "client" ? `${Math.round(m.rps).toLocaleString("en-US")} req/s${s.staticRatio ? ` · ${Math.round(s.staticRatio * 100)}% files` : ""}${s.noisy ? ` · ${s.noisy.toLocaleString("en-US")} from one` : ""}` :
+      n.kind === "service" ? `${this.instancesOf(n)} × ${s.size}${s.zones > 1 ? ` · ${s.zones} zones` : ""}${r.booting.length ? ` · ${r.booting.length} starting` : s.slowWork ? " · emails" : s.target ? " · autoscaling" : ""}` :
       n.kind === "cache" || n.kind === "cdn" ? `hit ${Math.round(hit * 100)}%${r.warmFrom != null ? " · warming" : ""}` :
-      n.kind === "db" ? `${s.shards > 1 ? `${s.shards} shards · ` : ""}${s.replicas} replica${s.replicas === 1 ? "" : "s"}${r.promoted.size ? " · rebuilding one" : ""}` :
+      n.kind === "db" ? `${s.shards > 1 ? `${s.shards} shards · ` : ""}${s.replicas} replica${s.replicas === 1 ? "" : "s"}${s.zones > 1 ? " · 2 zones" : ""}${r.reshard ? " · moving keys" : r.promoted.size ? " · rebuilding one" : ""}` :
       n.kind === "queue" ? `backlog ${Math.round(this.queueBacklog)}` :
       n.kind === "workers" ? `${s.instances} × ${SPEC.workers.rate}/s` :
+      n.kind === "gateway" && s.perClient > 0 ? `${s.perClient.toLocaleString("en-US")}/s per client` :
+      n.kind === "lb" ? `${s.algo === "least" ? "least connections" : "round robin"}${s.instances > 1 ? " · pair" : ""}` :
       n.kind === "gateway" && s.rateLimit > 0 ? `limit ${s.rateLimit.toLocaleString("en-US")}/s` :
-      (n.kind === "lb" || n.kind === "gateway") && s.instances > 1 ? "standby pair" : "";
+      n.kind === "gateway" && s.instances > 1 ? "standby pair" : "";
     const units: UnitView[] =
       n.kind === "service" || n.kind === "db"
-        ? mine.map((u) => ({ id: u.id, label: u.label, util: u.up && u.capacity > 0 ? u.load / u.capacity : 0, up: u.up, role: u.role }))
+        ? mine.map((u) => ({ id: u.id, label: u.label, util: u.up && u.capacity > 0 ? u.load / u.capacity : 0, up: u.up, role: u.role, slow: n.kind === "service" && r.slowInst.has(Number(u.id.split("#")[1])) }))
         : [];
     if (n.kind === "db") {
       for (const [sh] of r.primaryDown) {
         const pu = units.find((u) => u.id === `${n.id}/${sh}/p`);
-        if (pu) pu.role = s.replicas > 0 ? "promoting" : "failed";
+        if (pu) pu.role = s.replicas > 0 && (this.zoneDownAt == null || s.zones > 1) ? "promoting" : "failed";
       }
     }
     return {
@@ -1540,7 +2157,7 @@ export class ArchitectureLab {
       units,
       detail,
       cost: this.nodeCost(n),
-      down: n.kind === "service" ? mine.every((u) => !u.up) : n.kind === "db" ? r.primaryDown.size > 0 && s.replicas === 0 : r.downAt != null && s.instances < 2,
+      down: n.kind === "service" ? mine.every((u) => !u.up) : n.kind === "db" ? r.primaryDown.size > 0 && (s.replicas === 0 || (this.zoneDownAt != null && s.zones < 2)) : n.kind === "workers" ? mine.every((u) => !u.up) : this.nodeDown(n) || (r.downAt != null && s.instances < 2),
       slow: r.slow,
       bottleneck: m.bottleneck === n.id,
     };
@@ -1548,6 +2165,8 @@ export class ArchitectureLab {
 
   warnings(): Warning[] {
     const out = this.spofs();
+    // losing a zone only matters once losing one machine doesn't
+    if (!out.length && this.hasDatabase()) out.push(...this.zoneRisks());
     if (this.paths.some((p) => p.unrouted && p.prob > 0)) out.unshift({ node: null, level: "bad", text: "Some requests have nowhere to go. Connect Users to a load balancer or a service." });
     for (const n of this.design.nodes) {
       if (n.kind === "service" && n.settings.slowWork && !this.outbound(n.id).some((x) => this.node(x)?.kind === "queue")) {
@@ -1558,12 +2177,17 @@ export class ArchitectureLab {
     }
     const svc = this.design.nodes.filter((n) => n.kind === "service" && n.settings.instances > 1);
     for (const s of svc) {
-      if (!this.inbound(s.id).some((x) => this.node(x)?.kind === "lb")) out.push({ node: s.id, level: "warn", text: `${s.name} has ${s.settings.instances} servers but no load balancer: a crashed one keeps getting traffic.` });
+      if (!this.inbound(s.id).some((x) => this.node(x)?.kind === "lb")) out.unshift({ node: s.id, level: "warn", text: `${s.name} has ${s.settings.instances} servers but no load balancer: a crashed one keeps getting traffic.` });
     }
     return out;
   }
 
   private banner(m: ArchMetrics): string | null {
+    if (this.zoneDownAt != null) return "Zone A is dark";
+    if (this.challenge?.rush) {
+      const x = (this.t - this.dayFrom) % RUSH_S;
+      return x < 8 ? "Quiet · the rush starts soon" : x < 48 ? "Morning rush" : "Quiet again";
+    }
     for (const n of this.design.nodes) {
       const r = this.rtOf(n.id);
       if (n.kind === "db" && r.primaryDown.size) return n.settings.replicas > 0 ? `${n.name} primary failed · promoting a replica` : `${n.name} primary is down`;
@@ -1581,7 +2205,7 @@ export class ArchitectureLab {
   structureKey(): string {
     const nodes = this.design.nodes.map((n) => {
       const r = this.rtOf(n.id);
-      return `${n.id}:${n.kind}:${n.name}:${n.settings.instances}:${n.settings.replicas}:${n.settings.shards}:${r.promoted.size}`;
+      return `${n.id}:${n.kind}:${n.name}:${this.instancesOf(n)}:${n.settings.replicas}:${n.settings.shards}:${r.promoted.size}`;
     });
     return `${nodes.join("|")}#${this.design.edges.map(([a, b]) => `${a}>${b}`).join(",")}#${this.challenge?.id ?? ""}`;
   }
@@ -1729,7 +2353,25 @@ export class ArchitectureLab {
 }
 
 function freshRuntime(): NodeRuntime {
-  return { crashed: new Map(), downAt: null, slow: false, warmFrom: null, primaryDown: new Map(), promoted: new Map() };
+  return {
+    crashed: new Map(), downAt: null, slow: false, warmFrom: null, primaryDown: new Map(), promoted: new Map(),
+    slowInst: new Set(), extra: 0, booting: [], busySince: null, idleSince: null, reshard: null, reshardClean: false,
+  };
+}
+
+function freshRush(): { rushT: number; rushCost: number; err: number; quietT: number; quietCost: number; worst: number; culprit: string | null } {
+  return { rushT: 0, rushCost: 0, err: 0, quietT: 0, quietCost: 0, worst: 0, culprit: null };
+}
+
+/** Machines that live in one zone. A CDN and object storage are spread over zones by the provider. */
+const ZONAL: readonly NodeKind[] = ["lb", "gateway", "cache", "queue"];
+
+/** Share of keys that change shard when `from` shards become `to`. */
+export function movedOnReshard(method: "mod" | "ring", from: number, to: number): number {
+  if (method === "ring") return 1 - from / to;
+  let same = 0;
+  for (let i = 0; i < from * to; i++) if (i % from === i % to) same++;
+  return 1 - same / (from * to);
 }
 
 /* ------------------------------------------------------------------ share links */
@@ -1765,6 +2407,13 @@ function sanitizeDesign(d: unknown): Design | null {
       shards: num("shards"),
       hotShard: s.hotShard === true,
       rateLimit: num("rateLimit"),
+      perClient: num("perClient"),
+      noisy: num("noisy"),
+      algo: s.algo === "least" ? "least" : "round-robin",
+      zones: num("zones"),
+      target: num("target"),
+      readOwn: s.readOwn === true,
+      placement: s.placement === "ring" ? "ring" : "mod",
     });
     const name = typeof o.name === "string" && o.name.trim() ? o.name.trim().slice(0, 18) : KINDS[kind].label;
     nodes.push({ id: o.id, kind, name, settings });

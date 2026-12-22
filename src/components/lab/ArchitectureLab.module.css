@@ -294,3 +294,100 @@
     gap: 28px;
   }
 }
+
+/* diagnosis and the request, between the numbers and the board */
+.stageWrap {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+.read {
+  display: grid;
+  gap: 8px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.diag {
+  margin: 0;
+  min-height: 62px;
+}
+
+.trace {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-width: 0;
+}
+
+.traceSteps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.traceSteps li {
+  position: relative;
+  margin: 0;
+}
+
+.traceSteps li:not(:last-child)::after {
+  content: "→";
+  position: absolute;
+  right: -15px;
+  top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.traceSteps button {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink-2);
+  padding: 4px 9px;
+  font: 12px var(--mono);
+  text-align: left;
+  cursor: pointer;
+}
+
+.traceSteps button:hover {
+  border-color: var(--accent);
+}
+
+.traceSteps b {
+  font: 600 12.5px var(--sans);
+  color: var(--ink);
+}
+
+.traceSteps small {
+  grid-column: 1 / -1;
+  font: 11px var(--sans);
+  color: var(--muted);
+}
+
+.traceSteps button.traceBad {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.traceTotal {
+  font: 12px var(--mono);
+  color: var(--muted);
+}
+
+.traceTotal b {
+  color: var(--ink);
+}
+
+@media (max-width: 600px) {
+  .read {
+    padding: 10px 14px;
+  }
+}

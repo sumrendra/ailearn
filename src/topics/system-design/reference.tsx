@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { Callout, Prose } from "@/components/content";
 import type { QuizQuestion, RefSection } from "../types";
+import { availability, cases, cloud, consistency, drill, method, rateLimits } from "./interview";
 
 export const reference: RefSection[] = [
+  drill,
+  method,
+  cases,
   {
     id: "numbers",
     title: "Numbers worth knowing",
@@ -356,6 +360,7 @@ export const reference: RefSection[] = [
       </Prose>
     ),
   },
+  rateLimits,
   {
     id: "databases",
     title: "Scaling databases",
@@ -454,6 +459,7 @@ export const reference: RefSection[] = [
       </Prose>
     ),
   },
+  consistency,
   {
     id: "async",
     title: "Queues and async work",
@@ -521,6 +527,8 @@ export const reference: RefSection[] = [
       </Prose>
     ),
   },
+  cloud,
+  availability,
   {
     id: "glossary",
     title: "Glossary",
@@ -565,6 +573,30 @@ export const reference: RefSection[] = [
           <dd>Property that repeating an operation yields the same final state as running it once.</dd>
           <dt>N+1 capacity</dt>
           <dd>Running enough servers that losing one machine leaves survivors below peak saturation.</dd>
+          <dt>Availability zone</dt>
+          <dd>One or more data centres with their own power and network. A region has several, close enough to copy data on every write.</dd>
+          <dt>Region</dt>
+          <dd>A geographic area with several availability zones.</dd>
+          <dt>VPC and subnet</dt>
+          <dd>Your private network in a region, and a range of addresses in it that belongs to one zone.</dd>
+          <dt>Infrastructure as code</dt>
+          <dd>Servers, networks and databases described in files that are reviewed and applied by a tool such as Terraform.</dd>
+          <dt>Autoscaling</dt>
+          <dd>Adding and removing servers to keep them near a target load. Always a minute or more late.</dd>
+          <dt>Draining</dt>
+          <dd>Sending a server no new requests and letting the running ones finish before it stops.</dd>
+          <dt>Token bucket</dt>
+          <dd>A rate limit where requests spend tokens that refill at a steady rate, up to a maximum burst.</dd>
+          <dt>Quorum</dt>
+          <dd>Enough copies that any two groups share at least one: with 3 copies, 2 for writing and 2 for reading.</dd>
+          <dt>CAP theorem</dt>
+          <dd>When copies can&apos;t reach each other, a request must either be refused or may get old data.</dd>
+          <dt>Consistent hashing</dt>
+          <dd>Placing keys so that a new shard takes over only its own share of them.</dd>
+          <dt>Fan-out</dt>
+          <dd>One action that causes many: a post copied to every follower&apos;s feed.</dd>
+          <dt>RTO and RPO</dt>
+          <dd>How long you may be down after a disaster, and how much data you may lose.</dd>
         </dl>
       </Prose>
     ),
@@ -689,6 +721,102 @@ export const quiz: QuizQuestion[] = [
       {
         text: "Redis pauses incoming reads until keys warm back up",
         why: "A cache only stores values fetched on misses (or pre-warmed); misses fall straight through to the database.",
+      },
+    ],
+  },
+  {
+    label: "Slow server",
+    question:
+      "Four servers sit behind a round-robin load balancer. One becomes ten times slower, but still answers its health check. What do users see?",
+    options: [
+      {
+        text: "Almost nothing, because the load balancer sends it fewer requests",
+        why: "Round robin counts turns, not work. Least connections would send it less.",
+      },
+      {
+        text: "About a quarter of requests become very slow or time out",
+        why: "It keeps getting its full turn, so a quarter of the traffic queues on a server that can't keep up. The health check says “alive”, not “fast”.",
+        right: true,
+      },
+      {
+        text: "Everything fails, because requests pile up in the load balancer",
+        why: "The other three servers keep answering their share normally.",
+      },
+    ],
+  },
+  {
+    label: "Losing a zone",
+    question: "You need 12 servers at peak, and want to survive losing one of three availability zones without waiting for new servers. How many do you run?",
+    options: [
+      {
+        text: "12, four in each zone, with autoscaling",
+        why: "After the failure, 8 servers get the work of 12 until new ones start, and that takes minutes.",
+      },
+      {
+        text: "18, six in each zone",
+        why: "Any two zones then still have 12. That's 50% extra with three zones; with two zones it would be 100%.",
+        right: true,
+      },
+      {
+        text: "24, twelve in each of two zones",
+        why: "It works, but costs six servers more than spreading over three zones.",
+      },
+    ],
+  },
+  {
+    label: "Read your own writes",
+    question: "Users save their profile, reload, and see the old one. Reads go to replicas that are about 300 ms behind. What is the best fix?",
+    options: [
+      {
+        text: "Send every read to the primary",
+        why: "It would work, but the primary then carries all the reads again, which is why you added replicas.",
+      },
+      {
+        text: "For a few seconds after a write, send that user's reads to the primary",
+        why: "Only the person who wrote notices the lag, so only their reads need the newest copy.",
+        right: true,
+      },
+      {
+        text: "Add more replicas",
+        why: "Every new replica is behind too. More copies don't make any of them newer.",
+      },
+    ],
+  },
+  {
+    label: "Resharding",
+    question: "Keys are placed with hash(key) % 4, and you add a fifth shard. Roughly how many keys have to move?",
+    options: [
+      {
+        text: "About 20%",
+        why: "That's what consistent hashing gives: only the new shard's fair share.",
+      },
+      {
+        text: "About 80%",
+        why: "A key stays only if hash % 4 and hash % 5 give the same number, which is true for one key in five.",
+        right: true,
+      },
+      {
+        text: "None, only new keys use the new shard",
+        why: "Lookups would use % 5 for old keys too, and look for them on the wrong shard.",
+      },
+    ],
+  },
+  {
+    label: "Autoscaling",
+    question: "Traffic triples at 9:00 every day within two minutes. Autoscaling aims for 80% CPU, and requests fail until about 9:05. What helps most?",
+    options: [
+      {
+        text: "Raise the maximum number of servers",
+        why: "The limit isn't the problem. The servers arrive, but too late.",
+      },
+      {
+        text: "Add the servers on a schedule, shortly before 9:00",
+        why: "You know when it comes. Autoscaling only reacts after the load is there, and then a server still has to start.",
+        right: true,
+      },
+      {
+        text: "Raise the target to 90%, so each server does more",
+        why: "Then there's even less room while the new servers start.",
       },
     ],
   },

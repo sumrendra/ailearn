@@ -12,6 +12,9 @@ const VIEWBOX: Record<SceneId, string> = {
   "kafka-replication": "0 0 720 330",
   "llm-generation": "0 0 720 420",
   "system-scaling": "0 0 720 420",
+  "system-edge": "0 0 720 420",
+  "system-data": "0 0 720 420",
+  "system-zones": "0 0 720 420",
   "k8s-cluster": "0 0 720 420",
   "rag-pipeline": "0 0 720 420",
   "payments-sequence": "0 0 720 420",
@@ -41,7 +44,8 @@ export function SceneCard({ scene, state, hidden, showLegend = true, showCaption
   const [{ engine, initial }] = useState(() => {
     const e: AnyEngine = def.create({ reducedMotion: prefersReducedMotion() });
     e.setState(state);
-    return { engine: e, initial: { svg: e.render(LIGHT_THEME), caption: e.describe(), bar: def.bar(e, state) } };
+    // one stable object: React re-applies the first frame whenever this prop's identity changes
+    return { engine: e, initial: { html: { __html: e.render(LIGHT_THEME) }, caption: e.describe(), bar: def.bar(e, state) } };
   });
   const [bar, setBar] = useState<BarItem[]>(initial.bar);
   const [caption, setCaption] = useState(initial.caption);
@@ -85,7 +89,7 @@ export function SceneCard({ scene, state, hidden, showLegend = true, showCaption
         aria-labelledby={capId}
         className={styles.svg}
         onPointerDown={(e) => def.onPointer?.(engine, e.target as Element)}
-        dangerouslySetInnerHTML={{ __html: initial.svg }}
+        dangerouslySetInnerHTML={initial.html}
         suppressHydrationWarning
       />
       <div className={styles.bar}>
