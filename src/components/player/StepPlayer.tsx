@@ -83,7 +83,7 @@ export function StepPlayer({ parts, finishHref, finishLabel }: Props) {
         <div className={styles.timeline} aria-label="Steps">
           {parts.map((p, pi) => (
             <div key={pi} className={styles.tlPart}>
-              <span>{pi + 1} · {p.title}</span>
+              <span title={p.title}>{pi + 1} · {p.title}</span>
               <div className={styles.tlSteps}>
                 {steps.map((s, i) =>
                   s.partIndex === pi ? (
