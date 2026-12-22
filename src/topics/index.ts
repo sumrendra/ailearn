@@ -9,6 +9,7 @@ const LOADERS: Record<string, () => Promise<{ content: TopicContent }>> = {
   rag: () => import("./rag/content"),
   payments: () => import("./payments/content"),
   microservices: () => import("./microservices/content"),
+  "spring-boot": () => import("./spring-boot/content"),
   agents: () => import("./agents/content"),
 };
 

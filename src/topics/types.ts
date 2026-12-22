@@ -8,7 +8,7 @@ import type { TopicMeta } from "./registry";
  */
 
 /** Diagrams the step player can mount (see src/components/scene/scenes.ts). */
-export type SceneId = "kafka-flow" | "kafka-replication" | "llm-generation" | "system-scaling" | "system-edge" | "system-data" | "system-zones" | "k8s-cluster" | "rag-pipeline" | "payments-sequence" | "micro-live" | "micro-saga" | "agents-trace";
+export type SceneId = "kafka-flow" | "kafka-replication" | "llm-generation" | "system-scaling" | "system-edge" | "system-data" | "system-zones" | "k8s-cluster" | "rag-pipeline" | "payments-sequence" | "micro-live" | "micro-saga" | "agents-trace" | "spring-live" | "spring-story";
 
 /** A diagram state passed to the engine's setState(). Keys depend on the scene. */
 export type SceneState = Record<string, unknown>;

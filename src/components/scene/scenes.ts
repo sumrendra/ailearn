@@ -17,6 +17,8 @@ import { AgentsScene, formatAgentOutcome } from "@/engines/agents/scene";
 import { PaymentsScene } from "@/engines/payments/scene";
 import { LiveScene, pctLabel } from "@/engines/micro/live-scene";
 import { SagaScene } from "@/engines/micro/saga-scene";
+import { LiveScene as SpringLiveScene } from "@/engines/spring/live-scene";
+import { StoryScene } from "@/engines/spring/story-scene";
 import type { SceneId, SceneState } from "@/topics/types";
 
 export type AnyEngine = Engine<SceneState>;
@@ -196,6 +198,36 @@ export const SCENES: Record<SceneId, SceneDef> = {
         { label: "charged", value: done ? `${m.charges}×` : "…" },
         { label: "refunded", value: done ? `${m.refunds}×` : "…" },
         { label: "parcels", value: done ? String(m.shipments) : "…" },
+      ];
+    },
+  },
+  "spring-live": {
+    create: (o) => new SpringLiveScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as SpringLiveScene).metrics();
+      const ok: BarItem = { label: "requests ok", value: m.up ? pctLabel(m.ok) : "down", tone: !m.up || m.ok < 0.97 ? "bad" : undefined };
+      if (m.view === "memory")
+        return [
+          ok,
+          { label: "in use after GC", value: m.up ? `${Math.round(m.live)} of ${m.heap} MB` : "…", tone: m.live > 0.8 * m.heap ? "bad" : undefined },
+          { label: "time in GC", value: pctLabel(m.gcShare), tone: m.gcShare > 0.15 ? "bad" : undefined },
+        ];
+      return [
+        ok,
+        { label: "threads", value: m.threadMax ? `${m.threads}/${m.threadMax}` : String(m.threads), tone: m.threadMax && m.threads >= m.threadMax ? "bad" : undefined },
+        { label: "connections", value: `${m.conns}/${m.connMax}`, tone: m.connWait ? "bad" : undefined },
+        { label: "wait for one", value: String(m.connWait), tone: m.connWait ? "bad" : undefined },
+      ];
+    },
+  },
+  "spring-story": {
+    create: (o) => new StoryScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as StoryScene).metrics();
+      const done = m.stepIndex >= m.totalSteps;
+      return [
+        { label: "step", value: `${m.stepIndex}/${m.totalSteps}` },
+        { label: "result", value: done ? m.label : "…", tone: done && !m.ok ? "bad" : undefined },
       ];
     },
   },

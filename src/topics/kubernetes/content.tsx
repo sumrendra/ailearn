@@ -574,7 +574,8 @@ export const content: TopicContent = {
               <p>
                 <strong>Leak or just big?</strong> If memory keeps growing for as long as the pod runs, it’s a leak, and no limit is big
                 enough. If it levels off a bit above the limit, the limit is too low: set it (and the request) to the measured peak plus
-                some headroom. The next step stops the damage either way.
+                some headroom. The next step stops the damage either way. For a Java app, see{" "}
+                <Link href="/spring-boot/explain#19">what fills its memory</Link>.
               </p>
             </>
           ),

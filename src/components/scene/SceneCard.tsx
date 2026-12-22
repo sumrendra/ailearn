@@ -21,6 +21,8 @@ const VIEWBOX: Record<SceneId, string> = {
   "micro-live": "0 0 720 420",
   "micro-saga": "0 0 720 420",
   "agents-trace": "0 0 720 420",
+  "spring-live": "0 0 720 420",
+  "spring-story": "0 0 720 420",
 };
 
 interface Props {

@@ -7,6 +7,7 @@ import { K8sClusterLab } from "@/components/lab/K8sClusterLab";
 import { RagLab } from "@/components/lab/RagLab";
 import { PaymentsLab } from "@/components/lab/PaymentsLab";
 import { ServicesLab } from "@/components/lab/ServicesLab";
+import { SpringLab } from "@/components/lab/SpringLab";
 import { AgentsLab } from "@/components/lab/AgentsLab";
 import { getTopic } from "@/topics/registry";
 
@@ -17,6 +18,7 @@ const DESCRIPTIONS: Record<string, string> = {
   "llm-internals": "Drive a toy language model: pick a prompt, change temperature and top-p, and generate text one token at a time.",
   agents: "An AI helpdesk agent you can break: loops, wrong tools, bad arguments, flaky and retried writes, huge outputs, prompt injection, destructive SQL and pushy customers, across 300 tickets, with 12 interview-style challenges.",
   microservices: "Six services you can break: a hanging bank, retry storms, a breaker that trips on the wrong thing, crashes, lost and repeated messages and failed refunds, over 60 seconds of traffic, with 13 interview-style challenges.",
+  "spring-boot": "A Spring Boot service you can break: N+1 queries, a pool that locks itself, pinned virtual threads, transactions that don’t roll back, races, deadlocks, leaks and OOMKilled pods, over 60 seconds of traffic, with 14 interview-style challenges.",
   payments: "A payment system you can break: double clicks, lost PSP responses, duplicate and stale webhooks, crashes between writes, races and float maths, across 400 checkouts, with 12 interview-style challenges.",
   rag: "A RAG pipeline you can rebuild: chunking, hybrid search, reranking, filters, prompt rules, caching and routing, scored live on 25 test questions, with 13 interview-style challenges.",
   kubernetes: "A Kubernetes cluster simulator: add nodes, deployments and services, roll out new versions, kill pods and nodes, autoscale, and run kubectl against it.",
@@ -47,6 +49,8 @@ export default async function LabPage({ params }: Props) {
         <PaymentsLab />
       ) : meta.slug === "microservices" ? (
         <ServicesLab />
+      ) : meta.slug === "spring-boot" ? (
+        <SpringLab />
       ) : meta.slug === "agents" ? (
         <AgentsLab />
       ) : (

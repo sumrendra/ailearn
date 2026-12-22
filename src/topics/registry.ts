@@ -112,6 +112,19 @@ export const TOPICS: readonly TopicMeta[] = [
     diagrams: 2,
   },
   {
+    slug: "spring-boot",
+    title: "Inside a Spring Boot service",
+    short: "Spring Boot",
+    area: "Java",
+    summary:
+      "Threads and virtual threads, the connection pool, @Transactional and its traps, N+1 queries, races and deadlocks, heap and GC: what goes wrong inside one Java service, and how to fix it.",
+    model:
+      "One request borrows a thread, a database connection and some heap, and gives them back at the end. Nearly every production problem is something being held too long, or two requests touching the same data at once.",
+    minutes: 30,
+    labName: "Spring Lab",
+    diagrams: 2,
+  },
+  {
     slug: "agents",
     title: "How AI agents use tools safely",
     short: "AI agents",

@@ -162,6 +162,6 @@ If this pushes System Design past about 30 steps, split it into **"Scale"** (cur
 1. **Kubernetes interview pass** (small, done 2026-12-18): the 3 Explain steps, 2 lab challenges, reference updates and the Interview drill page.
 2. **Microservices with Spring Boot** (large, built 2026-12-18, see [MICROSERVICES-TOPIC.md](./MICROSERVICES-TOPIC.md)): the new topic. Saga lands here, and Payments' Interview drill links to it.
 3. **System Design deepening** (medium–large, built 2026-12-19, see [SYSTEM-DESIGN-PASS.md](./SYSTEM-DESIGN-PASS.md)).
-4. **Inside a Spring Boot service** (large).
+4. **Inside a Spring Boot service** (large, built 2026-12-22, see [SPRING-BOOT-TOPIC.md](./SPRING-BOOT-TOPIC.md)).
 
 Each needs its own deploy approval, as always.

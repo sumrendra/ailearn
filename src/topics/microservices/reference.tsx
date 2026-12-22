@@ -27,7 +27,7 @@ export const reference: RefSection[] = [
             so Payment can never take more than, say, 12 of our 30 threads. Last: does checkout need the answer now, or can we accept the
             order and charge in the background?
           </p>
-          <p>Follow-up: Don’t virtual threads fix this? (They make waiting cheap, so you don’t run out of threads. But you then send unlimited calls to a service that’s already struggling, and run out of connections instead. You still need the limits.)</p>
+          <p>Follow-up: Don’t virtual threads fix this? (They make waiting cheap, so you don’t run out of threads. But you then send unlimited calls to a service that’s already struggling, and run out of connections instead. You still need the limits. See <Link href="/spring-boot/explain#6">Waiting without a thread</Link>.)</p>
         </details>
         <p>
           Practise: <Link href="/microservices/lab#c=cascade">Lab: One slow service takes everything down</Link>
@@ -416,7 +416,7 @@ public PaymentResult charge(Order order) { … }`}</pre>
         <Callout title="Which one wraps which">
           <p>
             Retry ( CircuitBreaker ( RateLimiter ( TimeLimiter ( Bulkhead ( your method ) ) ) ) ). The order you write the annotations in doesn’t matter. All of
-            them work through a proxy, so a call from inside the same class skips them.
+            them work through a proxy, so a call from inside the same class <Link href="/spring-boot/explain#13">skips them</Link>.
           </p>
         </Callout>
         <h3>Timeouts along a chain</h3>
