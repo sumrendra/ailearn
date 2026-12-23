@@ -6,7 +6,7 @@ import { LabBack } from "../shell/LabChrome";
 import styles from "./case.module.css";
 
 /** Where you are in a lab, kept in the address: its front page, one challenge (#c=<id>) or the full lab (#free). */
-function useHash(): string {
+export function useHash(): string {
   return useSyncExternalStore(
     (cb) => {
       window.addEventListener("hashchange", cb);
@@ -28,12 +28,16 @@ export interface RoomChallenge {
  * A lab opens on a short list of real problems. Each opens as one question on its own screen; the full
  * control room is one click away as the full lab.
  */
-export function LabRoom({ topic, name, intro, freeText, challenges, challenge, free }: {
+export function LabRoom({ topic, name, intro, freeText, boards, sections, challenges, challenge, free }: {
   topic: string;
   name: string;
   intro: string;
   /** What the full lab offers, in one sentence. */
   freeText: string;
+  /** For a lab with more than one board: a link to each, instead of the one full lab. */
+  boards?: ReadonlyArray<{ href: string; label: string; text: string }>;
+  /** Headings in the list, by the challenge they come before. */
+  sections?: Readonly<Record<string, string>>;
   challenges: ReadonlyArray<RoomChallenge>;
   challenge: (p: { id: string; index: number; nextId: string | null }) => ReactNode;
   free: ReactNode;
@@ -67,13 +71,16 @@ export function LabRoom({ topic, name, intro, freeText, challenges, challenge, f
         <p>{first.goal}</p>
         <span className={styles.go}>{done === 0 ? "Start" : "Continue"} →</span>
       </a>
-      <a className={styles.byHand} href="#free">
-        <b>Open the full lab →</b>
-        <span>No challenge, just {freeText}</span>
-      </a>
+      {(boards ?? [{ href: "#free", label: "Open the full lab", text: `No challenge, just ${freeText}` }]).map((b) => (
+        <a key={b.href} className={styles.byHand} href={b.href}>
+          <b>{b.label} →</b>
+          <span>{b.text}</span>
+        </a>
+      ))}
       <ol className={styles.list}>
         {challenges.map((c, i) => (
           <li key={c.id}>
+            {sections?.[c.id] ? <h3 className={styles.section}>{sections[c.id]}</h3> : null}
             <a className={styles.row} href={`#c=${c.id}`}>
               {wins.has(c.id) ? (
                 <i className={styles.tick} aria-label="Solved">

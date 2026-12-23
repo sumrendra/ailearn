@@ -6,7 +6,7 @@ import { getTopic } from "@/topics/registry";
 type Props = PageProps<"/[topic]/lab">;
 
 const DESCRIPTIONS: Record<string, string> = {
-  kafka: "A Kafka cluster simulator: add brokers, create topics, start producers and consumer groups, then kill brokers and watch elections, ISR changes and lost or rejected writes.",
+  kafka: "A Kafka cluster and a consumer group you can break: dead brokers, hot partitions, rebalances, the poll limit, bad records, outages, retry topics, transactions and schema changes, with 18 interview-style challenges.",
   "llm-internals": "Drive a toy language model: pick a prompt, change temperature and top-p, and generate text one token at a time.",
   agents: "An AI helpdesk agent you can break: loops, wrong tools, bad arguments, flaky and retried writes, huge outputs, prompt injection, destructive SQL and pushy customers, across 300 tickets, with 12 interview-style challenges.",
   microservices: "Six services you can break: a hanging bank, retry storms, a breaker that trips on the wrong thing, crashes, lost and repeated messages and failed refunds, over 60 seconds of traffic, with 13 interview-style challenges.",

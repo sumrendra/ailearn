@@ -26,6 +26,8 @@ const VIEWBOX: Record<SceneId, string> = {
   "db-lookup": "0 0 720 420",
   "db-story": "0 0 720 420",
   "db-live": "0 0 720 420",
+  "kafka-group": "0 0 720 420",
+  "kafka-story": "0 0 720 420",
 };
 
 interface Props {

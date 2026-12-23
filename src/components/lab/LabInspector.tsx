@@ -19,6 +19,7 @@ import {
   type MetricsStore,
   type Selection,
 } from "./lab-types";
+import { CHALLENGES as CONSUMERS } from "@/engines/consumer/lab";
 import type { KafkaFocus } from "@/engines/kafka/lab-diagnosis";
 import { useSavedWins } from "@/lib/progress";
 import { ActiveChallengeCard, LabSidebar, SegControl } from "./shell/LabChrome";
@@ -1020,7 +1021,8 @@ export function KafkaSidebar({
   const live = useLabMetrics(metricsStore);
   useSavedWins("kafka", live.completed);
   const at = CHALLENGES.findIndex((c) => c.id === live.challenge?.id);
-  const next = at >= 0 ? CHALLENGES[at + 1] : undefined;
+  // after the last one here, the consumer challenges follow
+  const next = at >= 0 ? (CHALLENGES[at + 1] ?? CONSUMERS[0]) : undefined;
   return (
     <LabSidebar
       activeChallenge={

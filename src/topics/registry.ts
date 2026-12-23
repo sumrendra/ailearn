@@ -22,11 +22,11 @@ export const TOPICS: readonly TopicMeta[] = [
     title: "Apache Kafka",
     short: "Kafka",
     summary:
-      "The log, partitions and keys, consumer groups and rebalances, then replication, acks and what really happens when a broker dies.",
+      "The log, partitions, keys and replication. Then inside a consumer group: rebalances, lag, bad records, retries, transactions, schemas and share groups.",
     model:
       "A topic is a set of append-only logs. Producers append by key, consumers in a group divide the logs between them and track their own position, and every log is copied to several brokers so a crash loses nothing.",
-    minutes: 25,
-    labName: "Cluster Lab",
+    minutes: 50,
+    labName: "Kafka Lab",
   },
   {
     slug: "llm-internals",

@@ -1,6 +1,6 @@
 /**
  * Player for short scripted stories (`viewBox="0 0 720 420"`): a sequence diagram that shows one exact order of events,
- * then how it ended. Spring Boot and Databases use it for two requests that touch the same row.
+ * then how it ended. Spring Boot, Databases and Kafka use it.
  */
 import type { Engine, EngineOptions, Theme } from "./types.ts";
 import { MONO, clamp, esc, r, renderLanes, renderMessages, safeTheme, truncate, wrapText, type SeqStep } from "./sequence.ts";
@@ -9,7 +9,8 @@ export interface Story<L extends string> {
   title: string;
   lanes: L[];
   steps: SeqStep[];
-  end: { ok: boolean; label: string; db: string; text: string };
+  /** `db`: what is stored in the end, under the heading `place` ("database" when left out). */
+  end: { ok: boolean; label: string; db: string; place?: string; text: string };
 }
 
 export interface StoryState<I extends string> {
@@ -79,7 +80,7 @@ export class StoryPlayer<I extends string, L extends string> implements Engine<S
     if (!done) return out + `<text x="360" y="395" text-anchor="middle" font-size="12" ${MONO} fill="${c.muted}">…</text>`;
     const w = Math.round(e.label.length * 5.4 + 20);
     out += `<rect x="30" y="374" width="${w}" height="18" rx="9" fill="${e.ok ? c.ok : c.bad}"/><text x="${r(30 + w / 2)}" y="386.3" text-anchor="middle" font-size="9.5" font-weight="600" fill="${c.surface}">${esc(e.label)}</text>`;
-    out += `<text x="30" y="406" font-size="9" ${MONO} fill="${c.muted}">database: ${esc(e.db)}</text>`;
+    out += `<text x="30" y="406" font-size="9" ${MONO} fill="${c.muted}">${esc(e.place ?? "database")}: ${esc(e.db)}</text>`;
     const lines = wrapText(e.text, 72, 2);
     lines.forEach((l, i) => (out += `<text x="300" y="${lines.length === 1 ? 395 : 388 + i * 14}" font-size="9.8" fill="${e.ok ? c.ink : c.bad}">${esc(l)}</text>`));
     return out;

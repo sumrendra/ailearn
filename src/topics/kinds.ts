@@ -17,7 +17,7 @@ export const KINDS: readonly Kind[] = [
     note: "It works until more people come. Find what runs out first.",
     items: {
       "system-design": ["ten-x", "images", "write-heavy", "add-shard", "morning-rush", "noisy"],
-      kafka: ["blackfriday", "idle", "hotkey"],
+      kafka: ["blackfriday", "idle", "hotkey", "slow-lag", "share-group"],
       databases: ["hot-row", "too-many"],
       kubernetes: ["spike", "fit-it"],
     },
@@ -30,6 +30,7 @@ export const KINDS: readonly Kind[] = [
       "spring-boot": ["n-plus-one", "payment-in-tx", "pool-lock", "bigger-pool", "waiting-threads", "pinned"],
       databases: ["missing-index", "column-order", "function", "covering", "stale-stats", "deep-page", "queue"],
       "system-design": ["no-wait", "one-slow"],
+      kafka: ["poll-limit", "poison"],
       microservices: ["cascade", "bulkhead", "storm", "declines", "which-service"],
       payments: ["storm"],
     },
@@ -41,7 +42,7 @@ export const KINDS: readonly Kind[] = [
     items: {
       "system-design": ["lose-one", "db-failover", "no-spof", "lose-zone"],
       microservices: ["email-down"],
-      kafka: ["lose", "failsafe", "twodown"],
+      kafka: ["lose", "failsafe", "twodown", "outage"],
       kubernetes: ["node-failure"],
       agents: ["flaky"],
     },
@@ -53,7 +54,7 @@ export const KINDS: readonly Kind[] = [
     items: {
       payments: ["double-click", "timeout", "webhook-dup", "outbox", "consumers", "stuck"],
       microservices: ["half-way", "twice"],
-      kafka: ["replay"],
+      kafka: ["replay", "commit", "fees"],
       agents: ["double-refund"],
     },
   },
@@ -64,6 +65,7 @@ export const KINDS: readonly Kind[] = [
     items: {
       "spring-boot": ["checked", "self-call", "oversold", "deadlock"],
       databases: ["retry", "write-skew", "report"],
+      kafka: ["retry-order"],
       "system-design": ["missing-comment"],
       payments: ["overdraft", "saga", "out-of-order", "cents"],
       microservices: ["no-parcel", "refund-failed", "cancelled"],
@@ -76,6 +78,7 @@ export const KINDS: readonly Kind[] = [
     items: {
       kubernetes: ["zero-downtime", "bad-deploy", "graceful-shutdown", "drain-safely", "slow-start", "no-endpoints", "oom-kills"],
       microservices: ["renamed"],
+      kafka: ["rebalance", "schema"],
       "spring-boot": ["leak", "small-heap", "oom-killed"],
       databases: ["release", "bloat"],
     },
@@ -107,6 +110,7 @@ export const KINDS: readonly Kind[] = [
       "system-design": ["url-shortener", "news-feed", "notifications"],
       "spring-boot": ["ship-it"],
       databases: ["ship-it"],
+      kafka: ["ship-it"],
       microservices: ["ship-it"],
       payments: ["ship-it"],
       rag: ["ship-it"],

@@ -276,9 +276,9 @@ function LineChart({ c }: { c: Chart }) {
         {c.maxLabel ? <path className={styles.chartMax} d="M0,4 H100" /> : null}
       </svg>
       <div className={styles.axis}>
-        <span>0 s</span>
+        <span>{c.axis?.[0] ?? "0 s"}</span>
         {c.maxLabel ? <span>{c.maxLabel} (dashed line)</span> : null}
-        <span>{c.seconds ?? 60} s</span>
+        <span>{c.axis?.[1] ?? `${c.seconds ?? 60} s`}</span>
       </div>
     </figure>
   );

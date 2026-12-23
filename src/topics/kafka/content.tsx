@@ -2,13 +2,15 @@ import Link from "next/link";
 import { Callout, Prose, Term } from "@/components/content";
 import { getTopic } from "../registry";
 import type { TopicContent } from "../types";
+import { consumerParts } from "./consumer-parts";
+import { consumerQuiz, consumerReference } from "./consumer-reference";
 import { drill } from "./interview";
 
 export const content: TopicContent = {
   meta: getTopic("kafka")!,
   promise:
-    "How Kafka moves, scales and protects your events. Step through two live diagrams, then build and break your own cluster.",
-  facts: ["18 steps", "Cluster simulator", "For backend engineers"],
+    "How Kafka moves, scales and protects your events. Then what happens inside a consumer group: rebalances, the poll limit, lag, bad records, retries, transactions and changing formats. Step through live diagrams, then break a cluster and a consumer yourself.",
+  facts: ["36 steps", "Kafka Lab with 18 challenges", "Checked against Kafka 4.4"],
   parts: [
     {
       title: "How data flows",
@@ -456,17 +458,18 @@ export const content: TopicContent = {
                 but nothing acknowledged is lost.
               </p>
               <p>
-                Next: try all of this yourself in the{" "}<Link href="/kafka/lab">Cluster Lab</Link>.
+                That was the broker’s side. Next: what can go wrong in your consumer. Or try this part first, in the{" "}<Link href="/kafka/lab">Kafka Lab</Link>.
               </p>
             </>
           ),
         },
       ],
     },
+    ...consumerParts,
   ],
   lab: {
     blurb:
-      "Add brokers, create topics, start producers and consumer groups, then kill things and watch what happens.",
+      "Two boards. On the first you build a cluster and kill brokers. On the second you run a consumer group for 20 minutes of a bank’s payments, through crashes, releases and an outage.",
     items: [
       "Survive Black Friday",
       "Lose an acknowledged write",
@@ -475,6 +478,17 @@ export const content: TopicContent = {
       "Cool down a hot partition",
       "More consumers than partitions",
       "Replay the history",
+      "Lost when an instance dies",
+      "The same payments, again and again",
+      "Every release stops the payments",
+      "Twice the consumers, same lag",
+      "24 workers, six partitions",
+      "Two bad records",
+      "Three minutes without a database",
+      "The retry that came too late",
+      "Exactly once, they said",
+      "The field that went away",
+      "Ship it",
     ],
   },
   reference: [
@@ -543,6 +557,7 @@ export const content: TopicContent = {
         </Prose>
       ),
     },
+    ...consumerReference,
     {
       id: "retention",
       title: "Retention & compaction",
@@ -760,8 +775,8 @@ export const content: TopicContent = {
                 <td>
                   <code>linger.ms</code>{" "}/{" "}<code>batch.size</code>
                 </td>
-                <td>small / 16 KB</td>
-                <td>Wait briefly to batch writes; 5–20 ms often multiplies throughput.</td>
+                <td>5 ms / 16 KB</td>
+                <td>Wait briefly to batch writes. It was 0 before Kafka 4.0. 10–20 ms can raise throughput further.</td>
               </tr>
               <tr>
                 <td>
@@ -818,7 +833,7 @@ export const content: TopicContent = {
                   <code>max.poll.interval.ms</code>
                 </td>
                 <td>5 min</td>
-                <td>Process a batch for longer than this and you&apos;re kicked out: a rebalance.</td>
+                <td>Process a batch for longer than this and you&apos;re kicked out: a rebalance. See{" "}<Link href="/kafka/reference/rebalancing">Rebalancing</Link>.</td>
               </tr>
               <tr>
                 <td>
@@ -909,7 +924,7 @@ export const content: TopicContent = {
               <tr>
                 <td>Consumer lag (per partition)</td>
                 <td>Flat or falling</td>
-                <td>Rising everywhere: add consumers (up to partitions). One partition only: a hot key.</td>
+                <td>Rising everywhere: faster work, then more consumers (up to partitions). One partition only: a hot key or a bad record. See{" "}<Link href="/kafka/reference/lag">Reading lag</Link>.</td>
               </tr>
               <tr>
                 <td>
@@ -945,10 +960,10 @@ export const content: TopicContent = {
           </table>
           <Callout kind="insight" title="Modern Kafka">
             <p>
-              Kafka 4.0 runs without ZooKeeper (KRaft mode only), and its new consumer group protocol (
-              <code>group.protocol=consumer</code>) moves assignment to the broker and rebalances incrementally, so the
-              everyone-pauses rebalance mostly disappears. On the classic protocol, the{" "}<code>cooperative-sticky</code>{" "}
-              assignor has a similar effect.
+              Since 4.0, Kafka runs without ZooKeeper (KRaft mode only) and has a new consumer group protocol. You have to
+              switch it on:{" "}<code>group.protocol=consumer</code>. Since 4.1, new clusters also remember which replicas were
+              complete when the ISR shrank (eligible leader replicas), so a safe leader can be found more often. And since 4.2,
+              {" "}<Link href="/kafka/reference/share-groups">share groups</Link>{" "}turn a topic into a queue.
             </p>
           </Callout>
         </Prose>
@@ -982,6 +997,24 @@ export const content: TopicContent = {
             <dd>Latest offset minus committed offset: how far behind a group is.</dd>
             <dt>Rebalance</dt>
             <dd>Reassigning partitions when group membership changes.</dd>
+            <dt>Static membership</dt>
+            <dd>
+              A fixed{" "}<code>group.instance.id</code>. A member that’s back in time keeps its partitions.
+            </dd>
+            <dt>Poison message</dt>
+            <dd>A record that fails every time it’s read, and so blocks its partition.</dd>
+            <dt>Dead-letter topic</dt>
+            <dd>An ordinary topic for records that couldn’t be handled, with the error.</dd>
+            <dt>Transaction</dt>
+            <dd>Writes to several partitions and the offsets, all visible or none.</dd>
+            <dt>Last stable offset</dt>
+            <dd>
+              Where the oldest open transaction starts.{" "}<code>read_committed</code>{" "}consumers read only up to there.
+            </dd>
+            <dt>Schema registry</dt>
+            <dd>Stores the format of a topic’s records, and checks every new version of it.</dd>
+            <dt>Share group</dt>
+            <dd>Members share single records instead of partitions: a queue without order.</dd>
             <dt>Leader / follower</dt>
             <dd>The replica that takes writes, and the replicas that copy from it.</dd>
             <dt>ISR</dt>
@@ -1121,6 +1154,7 @@ export const content: TopicContent = {
         },
       ],
     },
+    ...consumerQuiz,
   ],
   footnote:
     "Apache Kafka, explained visually · Diagrams and the lab are simplified simulations: rates and timeouts are scaled down so effects show in seconds.",

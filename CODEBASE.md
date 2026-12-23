@@ -27,8 +27,8 @@ src/
     types.ts                  Shape of a topic's content
     <slug>/content.tsx        Steps, lab blurb, quiz; reference.tsx and interview.tsx beside it
     challenges.ts             Every lab's challenges, by topic (server only)
-  engines/problems/           Groups a lab's incidents into a short list of different problems (Payments, Microservices, Spring Boot, Databases, AI agents)
-  engines/story.ts            Plays a scripted story step by step (Spring Boot and Databases diagrams)
+  engines/problems/           Groups a lab's incidents into a short list of different problems (Payments, Microservices, Spring Boot, Databases, Kafka's consumers, AI agents)
+  engines/story.ts            Plays a scripted story step by step (Spring Boot, Databases and Kafka diagrams)
   engines/<topic>/            Pure TypeScript simulations with tests: no React, no DOM
   components/
     player/                   Step player, predictions, quiz
@@ -54,6 +54,7 @@ The first row is the same everywhere: Courses, Labs, Interview, search, theme. I
 A lab opens on a front page (`LabRoom`); each challenge is one question on its own screen (`CaseScreen`); the full board is "the full lab". The address says which: nothing, `#c=<id>`, `#free`, or `#free&do=<id>` for a challenge by hand. Design and reasons: `docs/LAB-REDESIGN.md`.
 
 - `engines/<lab>/cases.ts` describes each challenge's screen: the map, what hurts, the moves on offer and what each lacks. `engines/cases/cases.ts` has the shared types and helpers.
+- Kafka has two boards and one list of challenges: the cluster (`engines/kafka`) and the consumers (`engines/consumer`, `#free&board=consumer`).
 - `lab/case/rooms.tsx` puts a lab's front page, cases and board together; `[topic]/lab/page.tsx` picks the room.
 - `engines/<lab>/cases.test.ts` plays every challenge to the end, so a new one can't ship unsolvable.
 

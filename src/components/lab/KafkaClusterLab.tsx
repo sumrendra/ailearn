@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { CHALLENGES, ClusterLab, type LabSnapshot, type ScenarioId } from "@/engines/kafka/cluster-lab";
 import { diagnoseKafka, type KafkaFix, type KafkaFocus } from "@/engines/kafka/lab-diagnosis";
 import { ClusterBoard } from "./ClusterBoard";
@@ -18,7 +18,7 @@ function KafkaDiagnosis({ store, onFix }: { store: MetricsStore; onFix: (f: Kafk
   return <DiagnosisBox d={d} fixLabel={f?.label} direct={Boolean(f?.action)} onFix={f ? () => onFix(f) : undefined} />;
 }
 
-export function KafkaClusterLab() {
+export function KafkaClusterLab({ tools }: { tools?: ReactNode }) {
   const {
     modelRef,
     rootRef,
@@ -244,6 +244,7 @@ export function KafkaClusterLab() {
     <LabFrame
       rootRef={rootRef}
       title="Cluster Lab"
+      extraTools={tools}
       addButtons={
         <>
           <button type="button" className="btn" onClick={handleAddBroker}>

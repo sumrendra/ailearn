@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 import { agentCases } from "@/engines/agents/cases";
 import type { CaseTopic } from "@/engines/cases/cases";
+import { consumerCases } from "@/engines/consumer/cases";
 import { dbCases } from "@/engines/db/cases";
 import { k8sCases } from "@/engines/k8s/cases";
 import { kafkaCases } from "@/engines/kafka/cases";
@@ -15,6 +16,7 @@ import { springCases } from "@/engines/spring/cases";
 import { systemCases } from "@/engines/system/cases";
 import { AgentsLab } from "../AgentsLab";
 import { ArchitectureLab } from "../ArchitectureLab";
+import { ConsumerLab } from "../ConsumerLab";
 import { DatabaseLab } from "../DatabaseLab";
 import { K8sClusterLab } from "../K8sClusterLab";
 import { KafkaClusterLab } from "../KafkaClusterLab";
@@ -24,7 +26,8 @@ import { RagLab } from "../RagLab";
 import { ServicesLab } from "../ServicesLab";
 import { SpringLab } from "../SpringLab";
 import { CaseScreen } from "./CaseScreen";
-import { LabRoom } from "./LabRoom";
+import { LabRoom, useHash } from "./LabRoom";
+import styles from "./case.module.css";
 
 interface RoomText {
   topic: string;
@@ -115,15 +118,44 @@ export function AgentsRoom() {
   );
 }
 
+/* Two boards, one list of challenges: first the cluster, then the consumers that read from it. */
+const KAFKA_ALL = [...kafkaCases.challenges, ...consumerCases.challenges];
+const CLUSTER_CASES: CaseTopic = { ...kafkaCases, challenges: KAFKA_ALL };
+const CONSUMER_CASES: CaseTopic = { ...consumerCases, challenges: KAFKA_ALL };
+const isConsumer = (id: string | null) => consumerCases.challenges.some((c) => c.id === id);
+const KAFKA_BOARDS = [
+  { href: "#free", label: "Open the cluster board", text: "Brokers, topics, producers and groups. Kill brokers, add partitions and consumers, and watch it react." },
+  { href: "#free&board=consumer", label: "Open the consumer board", text: "One consumer group and 20 minutes of a bank’s payments, with every setting and every fault." },
+];
+const KAFKA_SECTIONS = { [kafkaCases.challenges[0].id]: "The cluster", [consumerCases.challenges[0].id]: "The consumers" };
+
+function KafkaBoard() {
+  const params = new URLSearchParams(useHash());
+  const consumer = params.get("board") === "consumer" || isConsumer(params.get("do"));
+  const tools = (
+    <span className={styles.boards}>
+      {KAFKA_BOARDS.map((b, i) => (
+        <a key={b.href} href={b.href} aria-current={consumer === (i === 1) ? "page" : undefined}>
+          {i ? "Consumers" : "Cluster"}
+        </a>
+      ))}
+    </span>
+  );
+  return consumer ? <ConsumerLab tools={tools} /> : <KafkaClusterLab tools={tools} />;
+}
+
 export function KafkaRoom() {
   return (
-    <CaseRoom
+    <LabRoom
       topic="kafka"
-      name="Cluster Lab"
-      intro="A shop sends its orders through a small Kafka cluster. Something goes wrong in each challenge. Change something, and see what it does to 30 seconds of orders."
-      freeText="the whole cluster. Kill brokers, add partitions and consumers, and watch it react."
-      cases={kafkaCases}
-      free={<KafkaClusterLab />}
+      name="Kafka Lab"
+      intro="First a small Kafka cluster that takes a shop’s orders, then the consumers that book a bank’s payments. Something goes wrong in each challenge. Change something, and see what it does."
+      freeText=""
+      boards={KAFKA_BOARDS}
+      sections={KAFKA_SECTIONS}
+      challenges={KAFKA_ALL}
+      challenge={(p) => <CaseScreen topic="kafka" cases={isConsumer(p.id) ? CONSUMER_CASES : CLUSTER_CASES} {...p} />}
+      free={<KafkaBoard />}
     />
   );
 }

@@ -52,6 +52,8 @@ export interface Chart {
   now: string;
   /** The seconds it covers; 60 unless said otherwise. */
   seconds?: number;
+  /** Labels under the first and the last value, when it isn't seconds. */
+  axis?: readonly [string, string];
 }
 
 export interface StoryStep {

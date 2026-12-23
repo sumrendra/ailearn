@@ -20,6 +20,8 @@ import { SagaScene } from "@/engines/micro/saga-scene";
 import { LiveScene as SpringLiveScene } from "@/engines/spring/live-scene";
 import { StoryScene } from "@/engines/spring/story-scene";
 import { LookupScene } from "@/engines/db/lookup-scene";
+import { GroupScene } from "@/engines/consumer/group-scene";
+import { ConsumerStoryScene } from "@/engines/consumer/story-scene";
 import { DbLiveScene } from "@/engines/db/live-scene";
 import { DbStoryScene } from "@/engines/db/story-scene";
 import { big, fmtMs } from "@/engines/db/plan";
@@ -269,6 +271,28 @@ export const SCENES: Record<SceneId, SceneDef> = {
         { label: "done in time", value: pctLabel(m.ok), tone: m.ok < 0.97 ? "bad" : undefined },
         { label: "cores in use", value: pctLabel(m.cpu), tone: m.cpu > 0.95 ? "bad" : undefined },
         { label: "sessions waiting", value: String(m.waiting), tone: m.waiting > 5 ? "bad" : undefined },
+      ];
+    },
+  },
+  "kafka-group": {
+    create: (o) => new GroupScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as GroupScene).metrics();
+      return [
+        { label: "went well", value: pctLabel(m.ok), tone: m.ok < 0.97 ? "bad" : undefined },
+        { label: "lag", value: m.lag.toLocaleString("en-US"), tone: m.lag > 1000 ? "bad" : undefined },
+        { label: "instances working", value: `${m.working}/${m.instances}`, tone: m.working < m.instances / 2 && m.lag > 50 ? "bad" : undefined },
+      ];
+    },
+  },
+  "kafka-story": {
+    create: (o) => new ConsumerStoryScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as ConsumerStoryScene).metrics();
+      const done = m.stepIndex >= m.totalSteps;
+      return [
+        { label: "step", value: `${m.stepIndex}/${m.totalSteps}` },
+        { label: "result", value: done ? m.label : "…", tone: done && !m.ok ? "bad" : undefined },
       ];
     },
   },

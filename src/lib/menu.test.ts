@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { agentCases } from "../engines/agents/cases.ts";
+import { consumerCases } from "../engines/consumer/cases.ts";
 import { k8sCases } from "../engines/k8s/cases.ts";
 import { kafkaCases } from "../engines/kafka/cases.ts";
 import { llmCases } from "../engines/llm/cases.ts";
@@ -19,7 +20,7 @@ test("every topic is in exactly one menu group", () => {
 
 test("every lab challenge has exactly one kind of problem", () => {
   const labs = {
-    agents: agentCases, kubernetes: k8sCases, kafka: kafkaCases, "llm-internals": llmCases, microservices: microCases,
+    agents: agentCases, kubernetes: k8sCases, kafka: { challenges: [...kafkaCases.challenges, ...consumerCases.challenges] }, "llm-internals": llmCases, microservices: microCases,
     payments: paymentCases, rag: ragCases, "spring-boot": springCases, databases: dbCases, "system-design": systemCases,
   };
   assert.deepEqual(Object.keys(labs).sort(), TOPICS.map((t) => t.slug).sort());

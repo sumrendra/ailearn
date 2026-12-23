@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { AgentsLab } from "../agents/lab.ts";
 import { ServicesLab } from "../micro/lab.ts";
 import { PaymentsLab } from "../payments/lab.ts";
+import { PipeLab } from "../consumer/lab.ts";
 import { DbLab } from "../db/lab.ts";
 import { SpringLab } from "../spring/lab.ts";
 import { groupProblems, nextProblem, problemOf } from "./problems.ts";
@@ -35,7 +36,7 @@ test("opens an example that has advice, when one exists", () => {
   assert.deepEqual([1, 2, 3, 4].map((id) => nextProblem(one, id)), [2, 4, 4, 2]);
 });
 
-for (const [name, make] of [["services", () => new ServicesLab()], ["spring", () => new SpringLab()], ["databases", () => new DbLab()], ["payments", () => new PaymentsLab()], ["agents", () => new AgentsLab()]] as const) {
+for (const [name, make] of [["services", () => new ServicesLab()], ["spring", () => new SpringLab()], ["databases", () => new DbLab()], ["consumer", () => new PipeLab()], ["payments", () => new PaymentsLab()], ["agents", () => new AgentsLab()]] as const) {
   test(`${name}: a short list that covers every incident, and Next visits each problem`, () => {
     const lab = make();
     const s = lab.snapshot();
