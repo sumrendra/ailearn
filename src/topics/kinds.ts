@@ -20,6 +20,7 @@ export const KINDS: readonly Kind[] = [
       kafka: ["blackfriday", "idle", "hotkey", "slow-lag", "share-group"],
       databases: ["hot-row", "too-many"],
       kubernetes: ["spike", "fit-it"],
+      "llm-production": ["rate-limit", "night-job"],
     },
   },
   {
@@ -34,6 +35,7 @@ export const KINDS: readonly Kind[] = [
       kafka: ["poll-limit", "poison"],
       microservices: ["cascade", "bulkhead", "storm", "declines", "which-service"],
       payments: ["storm"],
+      "llm-production": ["slow-start", "hang"],
     },
   },
   {
@@ -46,6 +48,7 @@ export const KINDS: readonly Kind[] = [
       kafka: ["lose", "failsafe", "twodown", "outage"],
       kubernetes: ["node-failure"],
       agents: ["flaky"],
+      "llm-production": ["outage"],
     },
   },
   {
@@ -83,6 +86,7 @@ export const KINDS: readonly Kind[] = [
       kafka: ["rebalance", "schema"],
       "spring-boot": ["leak", "small-heap", "oom-killed"],
       databases: ["release", "bloat"],
+      "llm-production": ["bad-release", "silent-upgrade"],
     },
   },
   {
@@ -93,6 +97,7 @@ export const KINDS: readonly Kind[] = [
       "llm-internals": ["greedy", "confident", "tail", "nucleus", "surprise"],
       rag: ["exact-ids", "boundaries", "ranked-low", "lost-middle", "abstain", "versions", "multihop", "aggregate", "cache", "freshness"],
       agents: ["loop", "tool-choice", "bad-args", "big-output", "router"],
+      "llm-production": ["prompt-cache", "wrong-cache", "bad-json"],
     },
   },
   {
@@ -102,6 +107,7 @@ export const KINDS: readonly Kind[] = [
     items: {
       rag: ["acl", "injection"],
       agents: ["injection", "egress", "drop-table", "insist"],
+      "llm-production": ["cache-leak", "card-numbers"],
     },
   },
   {
@@ -118,6 +124,7 @@ export const KINDS: readonly Kind[] = [
       payments: ["ship-it"],
       rag: ["ship-it"],
       agents: ["ship-it"],
+      "llm-production": ["ship-it"],
     },
   },
 ];

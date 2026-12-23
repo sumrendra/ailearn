@@ -13,6 +13,7 @@ const LOADERS: Record<string, () => Promise<{ content: TopicContent }>> = {
   "java-concurrency": () => import("./java-concurrency/content"),
   databases: () => import("./databases/content"),
   agents: () => import("./agents/content"),
+  "llm-production": () => import("./llm-production/content"),
 };
 
 export async function getContent(slug: string): Promise<TopicContent | null> {

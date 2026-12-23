@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { AgentsRoom, DatabaseRoom, KafkaRoom, KubernetesRoom, LlmRoom, PaymentsRoom, RagRoom, ServicesRoom, SpringRoom, SystemRoom, ThreadsRoom } from "@/components/lab/case/rooms";
+import { AgentsRoom, DatabaseRoom, KafkaRoom, KubernetesRoom, LlmRoom, LlmServiceRoom, PaymentsRoom, RagRoom, ServicesRoom, SpringRoom, SystemRoom, ThreadsRoom } from "@/components/lab/case/rooms";
 import { getTopic } from "@/topics/registry";
 
 type Props = PageProps<"/[topic]/lab">;
@@ -9,6 +9,7 @@ const DESCRIPTIONS: Record<string, string> = {
   kafka: "A Kafka cluster and a consumer group you can break: dead brokers, hot partitions, rebalances, the poll limit, bad records, outages, retry topics, transactions and schema changes, with 18 interview-style challenges.",
   "llm-internals": "Drive a toy language model: pick a prompt, change temperature and top-p, and generate text one token at a time.",
   agents: "An AI helpdesk agent you can break: loops, wrong tools, bad arguments, flaky and retried writes, huge outputs, prompt injection, destructive SQL and pushy customers, across 300 tickets, with 12 interview-style challenges.",
+  "llm-production": "An LLM support assistant you can break: slow replies, wrong and leaked cache answers, token limits, dead calls, a provider outage, broken JSON, bad prompt releases and silent model upgrades, across 240 questions, with 13 interview-style challenges.",
   microservices: "Six services you can break: a hanging bank, retry storms, a breaker that trips on the wrong thing, crashes, lost and repeated messages and failed refunds, over 60 seconds of traffic, with 13 interview-style challenges.",
   "spring-boot": "A Spring Boot service you can break: N+1 queries, a pool that locks itself, pinned virtual threads, transactions that don’t roll back, races, deadlocks, leaks and OOMKilled pods, over 60 seconds of traffic, with 14 interview-style challenges.",
   "java-concurrency": "Small Java classes you can break: lost updates, a stop flag nobody sees, double-checked locking, deadlocks, wait and notify, a pool that waits for itself, an LRU cache, a rate limiter and a booking race. Choose which thread runs next, or try every order, with 12 interview-style challenges.",
@@ -22,7 +23,7 @@ const DESCRIPTIONS: Record<string, string> = {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const meta = getTopic((await params).topic);
   if (!meta) return {};
-  return { title: meta.labName.startsWith(meta.short) ? meta.labName : `${meta.short} ${meta.labName}`, description: DESCRIPTIONS[meta.slug], alternates: { canonical: `/${meta.slug}/lab` } };
+  return { title: meta.labName.startsWith(meta.short.split(" ")[0]) ? meta.labName : `${meta.short} ${meta.labName}`, description: DESCRIPTIONS[meta.slug], alternates: { canonical: `/${meta.slug}/lab` } };
 }
 
 const ROOMS: Record<string, () => React.ReactNode> = {
@@ -37,6 +38,7 @@ const ROOMS: Record<string, () => React.ReactNode> = {
   "java-concurrency": ThreadsRoom,
   databases: DatabaseRoom,
   agents: AgentsRoom,
+  "llm-production": LlmServiceRoom,
 };
 
 export default async function LabPage({ params }: Props) {

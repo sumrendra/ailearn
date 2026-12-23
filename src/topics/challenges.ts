@@ -3,6 +3,7 @@ import { CHALLENGES as CONSUMERS } from "@/engines/consumer/lab";
 import { CHALLENGES as K8S } from "@/engines/k8s/cluster";
 import { CHALLENGES as KAFKA } from "@/engines/kafka/cluster-lab";
 import { PLAYGROUND_CHALLENGES as LLM } from "@/engines/llm/playground-challenges";
+import { CHALLENGES as LLM_OPS } from "@/engines/llmops/lab";
 import { CHALLENGES as MICRO } from "@/engines/micro/lab";
 import { CHALLENGES as PAYMENTS } from "@/engines/payments/lab";
 import { CHALLENGES as RAG } from "@/engines/rag/lab";
@@ -24,4 +25,5 @@ export const LAB_CHALLENGES: Record<string, ReadonlyArray<{ id: string; title: s
   "java-concurrency": THREADS,
   databases: DATABASES,
   agents: AGENTS,
+  "llm-production": LLM_OPS,
 };

@@ -27,6 +27,11 @@ import { DbStoryScene } from "@/engines/db/story-scene";
 import { PoolScene } from "@/engines/threads/pool-scene";
 import { RunScene } from "@/engines/threads/run-scene";
 import { ThreadStoryScene } from "@/engines/threads/story-scene";
+import { CallScene } from "@/engines/llmops/call-scene";
+import { CacheScene } from "@/engines/llmops/cache-scene";
+import { EvalScene } from "@/engines/llmops/eval-scene";
+import { LimitScene } from "@/engines/llmops/limit-scene";
+import { LlmStoryScene } from "@/engines/llmops/story-scene";
 import { big, fmtMs } from "@/engines/db/plan";
 import type { SceneId, SceneState } from "@/topics/types";
 
@@ -325,6 +330,69 @@ export const SCENES: Record<SceneId, SceneDef> = {
     create: (o) => new ThreadStoryScene(o) as unknown as AnyEngine,
     bar: (e) => {
       const m = (e as unknown as ThreadStoryScene).metrics();
+      const done = m.stepIndex >= m.totalSteps;
+      return [
+        { label: "step", value: `${m.stepIndex}/${m.totalSteps}` },
+        { label: "result", value: done ? m.label : "…", tone: done && !m.ok ? "bad" : undefined },
+      ];
+    },
+  },
+  "llm-call": {
+    create: (o) => new CallScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as CallScene).metrics();
+      return [
+        { label: "customer sees first words after", value: `${m.firstS.toFixed(1)} s`, tone: m.firstS > 5 ? "bad" : undefined },
+        { label: "last word", value: `${m.lastS.toFixed(1)} s` },
+        { label: "cost", value: `${m.cents.toFixed(2)}¢` },
+      ];
+    },
+  },
+  "llm-cache": {
+    create: (o) => new CacheScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as CacheScene).metrics();
+      if (m.mode === "prompt")
+        return [
+          { label: "tokens in the prompt", value: m.tokens.toLocaleString("en-US") },
+          { label: "from the cache", value: m.done ? m.cached.toLocaleString("en-US") : "…", tone: m.done && !m.cached ? "bad" : undefined },
+        ];
+      return [
+        { label: "most alike", value: `${Math.round(m.best * 100)}%` },
+        { label: "needed", value: `${Math.round(m.threshold * 100)}%` },
+      ];
+    },
+  },
+  "llm-limit": {
+    create: (o) => new LimitScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as LimitScene).metrics();
+      return [
+        { label: "second", value: String(Math.floor(m.t)) },
+        { label: "answered", value: String(m.answered) },
+        { label: "429s", value: String(m.rejected) },
+        { label: "customers with an error", value: String(m.gaveUp), tone: m.gaveUp ? "bad" : undefined },
+      ];
+    },
+  },
+  "llm-eval": {
+    create: (o) => new EvalScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as EvalScene).metrics();
+      if (m.view === "set") return [{ label: "right", value: `${m.a} of 40` }];
+      if (m.view === "compare")
+        return [
+          { label: "prompt 1", value: `${m.a} of 40` },
+          { label: "prompt 2", value: `${m.b} of 40` },
+        ];
+      if (m.view === "judge") return [{ label: "choices that changed with the order", value: String(m.flips), tone: m.flips ? "bad" : undefined }];
+      return [];
+    },
+  },
+  "llm-story": {
+    create: (o) => new LlmStoryScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as LlmStoryScene).metrics();
       const done = m.stepIndex >= m.totalSteps;
       return [
         { label: "step", value: `${m.stepIndex}/${m.totalSteps}` },

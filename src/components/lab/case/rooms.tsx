@@ -3,6 +3,7 @@
 /** Every lab: its front page, its challenges as one-question screens, and its control room as free play. */
 import type { ReactNode } from "react";
 import { agentCases } from "@/engines/agents/cases";
+import { llmCases as llmServiceCases } from "@/engines/llmops/cases";
 import type { CaseTopic } from "@/engines/cases/cases";
 import { consumerCases } from "@/engines/consumer/cases";
 import { dbCases } from "@/engines/db/cases";
@@ -16,6 +17,7 @@ import { springCases } from "@/engines/spring/cases";
 import { threadCases } from "@/engines/threads/cases";
 import { systemCases } from "@/engines/system/cases";
 import { AgentsLab } from "../AgentsLab";
+import { LlmServiceLab } from "../LlmServiceLab";
 import { ArchitectureLab } from "../ArchitectureLab";
 import { ConsumerLab } from "../ConsumerLab";
 import { DatabaseLab } from "../DatabaseLab";
@@ -129,6 +131,19 @@ export function AgentsRoom() {
       freeText="the whole agent, with every setting and every fault."
       cases={agentCases}
       free={<AgentsLab />}
+    />
+  );
+}
+
+export function LlmServiceRoom() {
+  return (
+    <CaseRoom
+      topic="llm-production"
+      name="LLM Service Lab"
+      intro="The support assistant of a payments app, built on somebody else’s models. Something is wrong in each challenge. Change something, and see what it does to 240 customers’ questions."
+      freeText="the whole service, with every setting and every fault."
+      cases={llmServiceCases}
+      free={<LlmServiceLab />}
     />
   );
 }

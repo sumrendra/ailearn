@@ -128,6 +128,17 @@ export const TOPICS: readonly TopicMeta[] = [
     labName: "Database Lab",
   },
   {
+    slug: "llm-production",
+    title: "LLM features in production",
+    short: "LLM in production",
+    summary:
+      "Streaming, prompt and answer caches, token limits, timeouts, a second provider, reliable JSON, golden sets, safe releases and traces: how to keep an LLM feature fast, right and affordable.",
+    model:
+      "To your code, a model is a slow call that costs money per token, fails now and then, and can be wrong with full confidence. So the work is around it: send less, show words early, have a plan for each failure, check what comes back, and measure every change on questions with known answers.",
+    minutes: 40,
+    labName: "LLM Service Lab",
+  },
+  {
     slug: "agents",
     title: "How AI agents use tools safely",
     short: "AI agents",
@@ -144,7 +155,7 @@ export const TOPICS: readonly TopicMeta[] = [
 export const GROUPS: ReadonlyArray<{ title: string; slugs: readonly string[] }> = [
   { title: "Java and databases", slugs: ["spring-boot", "java-concurrency", "databases"] },
   { title: "Distributed systems", slugs: ["system-design", "microservices", "kafka", "payments", "kubernetes"] },
-  { title: "AI engineering", slugs: ["llm-internals", "rag", "agents"] },
+  { title: "AI engineering", slugs: ["llm-internals", "rag", "agents", "llm-production"] },
 ];
 
 export function getTopic(slug: string): TopicMeta | undefined {

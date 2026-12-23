@@ -31,6 +31,11 @@ const VIEWBOX: Record<SceneId, string> = {
   "threads-run": "0 0 720 420",
   "threads-pool": "0 0 720 420",
   "threads-story": "0 0 720 420",
+  "llm-call": "0 0 720 420",
+  "llm-cache": "0 0 720 420",
+  "llm-limit": "0 0 720 420",
+  "llm-eval": "0 0 720 420",
+  "llm-story": "0 0 720 420",
 };
 
 interface Props {
