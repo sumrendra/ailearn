@@ -19,7 +19,7 @@ No. The nine are deep enough for most of what they cover, but whole interview su
 
 ### Proposed order
 
-1. **New: Databases: transactions and indexes.** The largest gap.
+1. **New: Databases: transactions and indexes.** The largest gap. *Built 2026-12-23: 24 steps, a lab with 15 challenges, 14 drill questions. The first row of the table above is covered by it.*
 2. **Deepen Kafka.** Transactions, retry and dead-letter topics, rebalance protocols, schemas, reading lag. The owner's CV leads with Kafka, and this is the oldest course, with 7 challenges.
 3. **New: Java concurrency.** Ends in the classics of coding rounds: a thread-safe LRU cache, a rate limiter, a booking race.
 4. **New: LLM features in production.** Evals, routing, caching, fallback, streaming, traces and cost.
@@ -50,7 +50,7 @@ Leave the other courses as they are. Low-level design is best practised in an ID
 
 - **Header, everywhere:** Courses, Labs, Interview, then search. It never grows.
 - **Courses** opens a panel with three groups, each course with its progress:
-  - *Java*: Spring Boot (becomes *Java and databases* when Databases, Java concurrency and API security arrive)
+  - *Java and databases*: Spring Boot, Databases (then Java concurrency, and login and API security)
   - *Distributed systems*: System design, Microservices, Kafka, Payments, Kubernetes
   - *AI engineering*: LLM internals, RAG, AI agents (then LLM in production)
 - **Labs:** all challenges on one page, by course and by kind of problem, with what's solved.

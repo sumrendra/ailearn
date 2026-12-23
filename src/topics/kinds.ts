@@ -18,6 +18,7 @@ export const KINDS: readonly Kind[] = [
     items: {
       "system-design": ["ten-x", "images", "write-heavy", "add-shard", "morning-rush", "noisy"],
       kafka: ["blackfriday", "idle", "hotkey"],
+      databases: ["hot-row", "too-many"],
       kubernetes: ["spike", "fit-it"],
     },
   },
@@ -27,6 +28,7 @@ export const KINDS: readonly Kind[] = [
     note: "Nothing has crashed, but everyone is waiting. Find out for what.",
     items: {
       "spring-boot": ["n-plus-one", "payment-in-tx", "pool-lock", "bigger-pool", "waiting-threads", "pinned"],
+      databases: ["missing-index", "column-order", "function", "covering", "stale-stats", "deep-page", "queue"],
       "system-design": ["no-wait", "one-slow"],
       microservices: ["cascade", "bulkhead", "storm", "declines", "which-service"],
       payments: ["storm"],
@@ -61,6 +63,7 @@ export const KINDS: readonly Kind[] = [
     note: "Two things happened at once, or only half of the work was done.",
     items: {
       "spring-boot": ["checked", "self-call", "oversold", "deadlock"],
+      databases: ["retry", "write-skew", "report"],
       "system-design": ["missing-comment"],
       payments: ["overdraft", "saga", "out-of-order", "cents"],
       microservices: ["no-parcel", "refund-failed", "cancelled"],
@@ -74,6 +77,7 @@ export const KINDS: readonly Kind[] = [
       kubernetes: ["zero-downtime", "bad-deploy", "graceful-shutdown", "drain-safely", "slow-start", "no-endpoints", "oom-kills"],
       microservices: ["renamed"],
       "spring-boot": ["leak", "small-heap", "oom-killed"],
+      databases: ["release", "bloat"],
     },
   },
   {
@@ -102,6 +106,7 @@ export const KINDS: readonly Kind[] = [
     items: {
       "system-design": ["url-shortener", "news-feed", "notifications"],
       "spring-boot": ["ship-it"],
+      databases: ["ship-it"],
       microservices: ["ship-it"],
       payments: ["ship-it"],
       rag: ["ship-it"],

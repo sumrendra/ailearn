@@ -27,7 +27,8 @@ src/
     types.ts                  Shape of a topic's content
     <slug>/content.tsx        Steps, lab blurb, quiz; reference.tsx and interview.tsx beside it
     challenges.ts             Every lab's challenges, by topic (server only)
-  engines/problems/           Groups a lab's incidents into a short list of different problems (Payments, Microservices, Spring Boot, AI agents)
+  engines/problems/           Groups a lab's incidents into a short list of different problems (Payments, Microservices, Spring Boot, Databases, AI agents)
+  engines/story.ts            Plays a scripted story step by step (Spring Boot and Databases diagrams)
   engines/<topic>/            Pure TypeScript simulations with tests: no React, no DOM
   components/
     player/                   Step player, predictions, quiz

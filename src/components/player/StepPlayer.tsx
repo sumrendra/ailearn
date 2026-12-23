@@ -123,12 +123,13 @@ export function StepPlayer({ topic, parts, finishHref, finishLabel }: Props) {
               <article key={i} className={styles.step} hidden={i !== n} aria-hidden={i !== n}>
                 <div className={styles.label}>{s.label}</div>
                 <h2 className={styles.title}>{s.title}</h2>
-                {s.body}
+                {/* The fragments: on a long page these arrive as lazy chunks, and React would ask for a key. */}
+                <>{s.body}</>
                 {s.predict ? <Predict def={s.predict} onAnswer={() => setRevealed((r) => ({ ...r, [i]: true }))} /> : null}
                 {s.fix && (!s.predict || revealed[i]) ? (
                   <aside className={styles.fix} aria-label="How to fix it">
                     <div className={styles.fixHead}>How to fix it</div>
-                    {s.fix}
+                    <>{s.fix}</>
                   </aside>
                 ) : null}
               </article>

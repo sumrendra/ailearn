@@ -88,6 +88,9 @@ class TransactionConfig {}`}</pre>
             [b("SERIALIZABLE"), "Nothing: as if one after another", "Transactions may fail, so a retry is part of the design"],
           ]}
         />
+        <p>
+          What each level lets through, step by step: <Link href="/databases/explain#13">Two transactions at once</Link>.
+        </p>
         <h3>Good habits</h3>
         <ul>
           <li>Put it on service methods: one business action is one transaction. Not on controllers.</li>

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { AgentsRoom, KafkaRoom, KubernetesRoom, LlmRoom, PaymentsRoom, RagRoom, ServicesRoom, SpringRoom, SystemRoom } from "@/components/lab/case/rooms";
+import { AgentsRoom, DatabaseRoom, KafkaRoom, KubernetesRoom, LlmRoom, PaymentsRoom, RagRoom, ServicesRoom, SpringRoom, SystemRoom } from "@/components/lab/case/rooms";
 import { getTopic } from "@/topics/registry";
 
 type Props = PageProps<"/[topic]/lab">;
@@ -11,6 +11,7 @@ const DESCRIPTIONS: Record<string, string> = {
   agents: "An AI helpdesk agent you can break: loops, wrong tools, bad arguments, flaky and retried writes, huge outputs, prompt injection, destructive SQL and pushy customers, across 300 tickets, with 12 interview-style challenges.",
   microservices: "Six services you can break: a hanging bank, retry storms, a breaker that trips on the wrong thing, crashes, lost and repeated messages and failed refunds, over 60 seconds of traffic, with 13 interview-style challenges.",
   "spring-boot": "A Spring Boot service you can break: N+1 queries, a pool that locks itself, pinned virtual threads, transactions that don’t roll back, races, deadlocks, leaks and OOMKilled pods, over 60 seconds of traffic, with 14 interview-style challenges.",
+  databases: "A PostgreSQL database you can break: missing indexes, wrong column order, stale statistics, deep pages, write skew, hot rows, queues, bloat and a release that blocks the table, over 60 seconds of traffic, with 15 interview-style challenges.",
   payments: "A payment system you can break: double clicks, lost PSP responses, duplicate and stale webhooks, crashes between writes, races and float maths, across 400 checkouts, with 12 interview-style challenges.",
   rag: "A RAG pipeline you can rebuild: chunking, hybrid search, reranking, filters, prompt rules, caching and routing, scored live on 25 test questions, with 13 interview-style challenges.",
   kubernetes: "A Kubernetes cluster simulator: add nodes, deployments and services, roll out new versions, kill pods and nodes, autoscale, and run kubectl against it.",
@@ -32,6 +33,7 @@ const ROOMS: Record<string, () => React.ReactNode> = {
   payments: PaymentsRoom,
   microservices: ServicesRoom,
   "spring-boot": SpringRoom,
+  databases: DatabaseRoom,
   agents: AgentsRoom,
 };
 

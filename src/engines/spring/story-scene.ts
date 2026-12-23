@@ -2,8 +2,9 @@
  * Explain diagram for single stories (`viewBox="0 0 720 420"`): one request on its way through the proxy, or two
  * requests that touch the same row. Scripted, unlike the live scene: each story shows one exact order of events.
  */
-import type { Engine, EngineOptions, Theme } from "../types.ts";
-import { MONO, clamp, esc, r, renderLanes, renderMessages, safeTheme, truncate, wrapText, type SeqStep } from "../sequence.ts";
+import type { EngineOptions } from "../types.ts";
+import type { SeqStep } from "../sequence.ts";
+import { StoryPlayer, type Story } from "../story.ts";
 
 export type StoryId =
   | "journey"
@@ -37,16 +38,9 @@ const LABELS: Readonly<Record<Lane, string>> = {
   b: "Request B",
 };
 
-interface Story {
-  title: string;
-  lanes: Lane[];
-  steps: SeqStep[];
-  end: { ok: boolean; label: string; db: string; text: string };
-}
-
 const s = (from: Lane, to: Lane, label: string, kind: SeqStep["kind"] = "call"): SeqStep => ({ from, to, label, kind });
 
-const STORIES: Record<StoryId, Story> = {
+const STORIES: Record<StoryId, Story<Lane>> = {
   journey: {
     title: "POST /orders, everything it borrows",
     lanes: ["browser", "thread", "proxy", "service", "pool", "db"],
@@ -261,79 +255,9 @@ const STORIES: Record<StoryId, Story> = {
   },
 };
 
-export interface StorySceneState {
-  story: StoryId;
-  stepS: number;
-  holdS: number;
-}
-
-export interface StoryMetrics {
-  stepIndex: number;
-  totalSteps: number;
-  ok: boolean;
-  label: string;
-  db: string;
-}
-
-export class StoryScene implements Engine<StorySceneState> {
-  readonly viewBox = "0 0 720 420";
-  private readonly reduced: boolean;
-  private clock = 0;
-  private stepS = 1.1;
-  private holdS = 4;
-  private story: Story = STORIES.commit;
-
+export class StoryScene extends StoryPlayer<StoryId, Lane> {
   constructor(options?: EngineOptions) {
-    this.reduced = Boolean(options?.reducedMotion);
-  }
-
-  setState(st: Partial<StorySceneState>): void {
-    this.story = STORIES[st.story ?? "commit"] ?? STORIES.commit;
-    this.stepS = st.stepS && st.stepS > 0 ? st.stepS : 1.1;
-    this.holdS = st.holdS ?? 4;
-    this.clock = 0;
-  }
-
-  update(dt: number): void {
-    if (!Number.isFinite(dt) || dt <= 0) return;
-    this.clock = (this.clock + dt) % (this.story.steps.length * this.stepS + this.holdS);
-  }
-
-  private reveal(): { count: number; newest: number | null; progress: number; done: boolean } {
-    const n = this.story.steps.length;
-    const done = this.reduced || this.clock >= n * this.stepS - 1e-9;
-    if (done) return { count: n, newest: null, progress: 1, done };
-    const i = Math.min(n - 1, Math.floor(this.clock / this.stepS + 1e-9));
-    return { count: i + 1, newest: i, progress: clamp(this.clock / this.stepS - i, 0, 1), done };
-  }
-
-  render(theme: Theme): string {
-    const c = safeTheme(theme);
-    const v = this.reveal();
-    const lanes = renderLanes(this.story.lanes, LABELS, c);
-    const msgs = renderMessages({ steps: this.story.steps, revealedCount: v.count, newestIndex: v.newest, stepProgress: v.progress }, lanes.laneX, c);
-    return `<text x="20" y="11.2" font-size="9" ${MONO} fill="${c.muted}">${esc(truncate(this.story.title, 110))}</text>` + lanes.markup + msgs.markup + this.card(c, v.done);
-  }
-
-  private card(c: Theme, done: boolean): string {
-    const e = this.story.end;
-    let out = `<rect x="20" y="368" width="680" height="46" rx="8" fill="${c.surface}" stroke="${done && !e.ok ? c.bad : c.line}" stroke-width="1.2"/>`;
-    if (!done) return out + `<text x="360" y="395" text-anchor="middle" font-size="12" ${MONO} fill="${c.muted}">…</text>`;
-    const w = Math.round(e.label.length * 5.4 + 20);
-    out += `<rect x="30" y="374" width="${w}" height="18" rx="9" fill="${e.ok ? c.ok : c.bad}"/><text x="${r(30 + w / 2)}" y="386.3" text-anchor="middle" font-size="9.5" font-weight="600" fill="${c.surface}">${esc(e.label)}</text>`;
-    out += `<text x="30" y="406" font-size="9" ${MONO} fill="${c.muted}">database: ${esc(e.db)}</text>`;
-    const lines = wrapText(e.text, 72, 2);
-    lines.forEach((l, i) => (out += `<text x="300" y="${lines.length === 1 ? 395 : 388 + i * 14}" font-size="9.8" fill="${e.ok ? c.ink : c.bad}">${esc(l)}</text>`));
-    return out;
-  }
-
-  metrics(): StoryMetrics {
-    const v = this.reveal();
-    return { stepIndex: v.count - (v.done ? 0 : 1), totalSteps: this.story.steps.length, ok: this.story.end.ok, label: this.story.end.label, db: this.story.end.db };
-  }
-
-  describe(): string {
-    return `${this.story.title}. ${this.story.end.text} In the end: ${this.story.end.db}.`;
+    super(STORIES, LABELS, "commit", options);
   }
 }
 

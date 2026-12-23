@@ -10,6 +10,7 @@ const LOADERS: Record<string, () => Promise<{ content: TopicContent }>> = {
   payments: () => import("./payments/content"),
   microservices: () => import("./microservices/content"),
   "spring-boot": () => import("./spring-boot/content"),
+  databases: () => import("./databases/content"),
   agents: () => import("./agents/content"),
 };
 

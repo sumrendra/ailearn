@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 import { agentCases } from "@/engines/agents/cases";
 import type { CaseTopic } from "@/engines/cases/cases";
+import { dbCases } from "@/engines/db/cases";
 import { k8sCases } from "@/engines/k8s/cases";
 import { kafkaCases } from "@/engines/kafka/cases";
 import { llmCases } from "@/engines/llm/cases";
@@ -14,6 +15,7 @@ import { springCases } from "@/engines/spring/cases";
 import { systemCases } from "@/engines/system/cases";
 import { AgentsLab } from "../AgentsLab";
 import { ArchitectureLab } from "../ArchitectureLab";
+import { DatabaseLab } from "../DatabaseLab";
 import { K8sClusterLab } from "../K8sClusterLab";
 import { KafkaClusterLab } from "../KafkaClusterLab";
 import { LlmPlayground } from "../LlmPlayground";
@@ -57,6 +59,19 @@ export function SpringRoom() {
       freeText="the whole service, with every setting and every fault."
       cases={springCases}
       free={<SpringLab />}
+    />
+  );
+}
+
+export function DatabaseRoom() {
+  return (
+    <CaseRoom
+      topic="databases"
+      name="Database Lab"
+      intro="The PostgreSQL database of a payment company: four cores, 10 million payments. Something is wrong in each challenge. Change something, and see what it does to 60 seconds of traffic."
+      freeText="the whole database, with every setting and every fault."
+      cases={dbCases}
+      free={<DatabaseLab />}
     />
   );
 }

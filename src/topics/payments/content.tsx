@@ -257,7 +257,8 @@ export const content: TopicContent = {
               <p>
                 Make the check part of the write: <code>UPDATE wallet SET balance = balance − 40 WHERE id = … AND balance ≥ 40</code>. Zero
                 rows updated means insufficient funds. A row lock (<code>SELECT … FOR UPDATE</code>) also works, but serialises every
-                debit on a busy wallet.
+                debit on a busy wallet. If the rule covers two accounts, one UPDATE isn’t enough: see{" "}
+                <Link href="/databases/lab#c=write-skew">Two checks passed, one rule broken</Link>.
               </p>
             </>
           ),

@@ -5,6 +5,7 @@ import { PLAYGROUND_CHALLENGES as LLM } from "@/engines/llm/playground-challenge
 import { CHALLENGES as MICRO } from "@/engines/micro/lab";
 import { CHALLENGES as PAYMENTS } from "@/engines/payments/lab";
 import { CHALLENGES as RAG } from "@/engines/rag/lab";
+import { CHALLENGES as DATABASES } from "@/engines/db/lab";
 import { CHALLENGES as SPRING } from "@/engines/spring/lab";
 import { CHALLENGES as SYSTEM } from "@/engines/system/architecture";
 
@@ -18,5 +19,6 @@ export const LAB_CHALLENGES: Record<string, ReadonlyArray<{ id: string; title: s
   payments: PAYMENTS,
   microservices: MICRO,
   "spring-boot": SPRING,
+  databases: DATABASES,
   agents: AGENTS,
 };

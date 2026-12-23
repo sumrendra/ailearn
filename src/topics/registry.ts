@@ -106,6 +106,17 @@ export const TOPICS: readonly TopicMeta[] = [
     labName: "Spring Lab",
   },
   {
+    slug: "databases",
+    title: "Inside a database",
+    short: "Databases",
+    summary:
+      "B-trees and which columns to index, how to read EXPLAIN, isolation levels and what each one lets through, locks, vacuum and safe migrations: what makes one database slow or wrong, and how to fix it.",
+    model:
+      "A query is fast when an index leads straight to its rows, so nearly nothing else is read. Data stays right when two transactions that depend on the same rows are made to notice each other. Nearly every database problem is one of these two missing.",
+    minutes: 35,
+    labName: "Database Lab",
+  },
+  {
     slug: "agents",
     title: "How AI agents use tools safely",
     short: "AI agents",
@@ -120,7 +131,7 @@ export const TOPICS: readonly TopicMeta[] = [
 
 /** The menu: every topic in one group, in study order. A group past about 8 topics should be split. */
 export const GROUPS: ReadonlyArray<{ title: string; slugs: readonly string[] }> = [
-  { title: "Java", slugs: ["spring-boot"] },
+  { title: "Java and databases", slugs: ["spring-boot", "databases"] },
   { title: "Distributed systems", slugs: ["system-design", "microservices", "kafka", "payments", "kubernetes"] },
   { title: "AI engineering", slugs: ["llm-internals", "rag", "agents"] },
 ];

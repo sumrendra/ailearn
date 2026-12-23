@@ -7,6 +7,7 @@ import { llmCases } from "../engines/llm/cases.ts";
 import { microCases } from "../engines/micro/cases.ts";
 import { paymentCases } from "../engines/payments/cases.ts";
 import { ragCases } from "../engines/rag/cases.ts";
+import { dbCases } from "../engines/db/cases.ts";
 import { springCases } from "../engines/spring/cases.ts";
 import { systemCases } from "../engines/system/cases.ts";
 import { KINDS } from "../topics/kinds.ts";
@@ -19,7 +20,7 @@ test("every topic is in exactly one menu group", () => {
 test("every lab challenge has exactly one kind of problem", () => {
   const labs = {
     agents: agentCases, kubernetes: k8sCases, kafka: kafkaCases, "llm-internals": llmCases, microservices: microCases,
-    payments: paymentCases, rag: ragCases, "spring-boot": springCases, "system-design": systemCases,
+    payments: paymentCases, rag: ragCases, "spring-boot": springCases, databases: dbCases, "system-design": systemCases,
   };
   assert.deepEqual(Object.keys(labs).sort(), TOPICS.map((t) => t.slug).sort());
   const all = Object.entries(labs).flatMap(([slug, l]) => l.challenges.map((c) => `${slug}/${c.id}`));

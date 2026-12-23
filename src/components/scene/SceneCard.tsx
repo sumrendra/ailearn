@@ -23,6 +23,9 @@ const VIEWBOX: Record<SceneId, string> = {
   "agents-trace": "0 0 720 420",
   "spring-live": "0 0 720 420",
   "spring-story": "0 0 720 420",
+  "db-lookup": "0 0 720 420",
+  "db-story": "0 0 720 420",
+  "db-live": "0 0 720 420",
 };
 
 interface Props {

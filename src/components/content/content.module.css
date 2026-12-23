@@ -46,6 +46,7 @@
   .prose table[data-stack] td:first-child { font-weight: 600; }
   .prose table[data-stack] td:first-child::before { display: none; }
   .prose table[data-stack] td:empty { display: none; }
+  .prose table[data-stack] td code { white-space: normal; overflow-wrap: anywhere; }
 }
 
 /* the heading or term a search result pointed to */

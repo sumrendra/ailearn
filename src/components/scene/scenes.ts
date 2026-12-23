@@ -19,6 +19,10 @@ import { LiveScene, pctLabel } from "@/engines/micro/live-scene";
 import { SagaScene } from "@/engines/micro/saga-scene";
 import { LiveScene as SpringLiveScene } from "@/engines/spring/live-scene";
 import { StoryScene } from "@/engines/spring/story-scene";
+import { LookupScene } from "@/engines/db/lookup-scene";
+import { DbLiveScene } from "@/engines/db/live-scene";
+import { DbStoryScene } from "@/engines/db/story-scene";
+import { big, fmtMs } from "@/engines/db/plan";
 import type { SceneId, SceneState } from "@/topics/types";
 
 export type AnyEngine = Engine<SceneState>;
@@ -228,6 +232,43 @@ export const SCENES: Record<SceneId, SceneDef> = {
       return [
         { label: "step", value: `${m.stepIndex}/${m.totalSteps}` },
         { label: "result", value: done ? m.label : "…", tone: done && !m.ok ? "bad" : undefined },
+      ];
+    },
+  },
+  "db-lookup": {
+    create: (o) => new LookupScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as LookupScene).metrics();
+      const off = m.estimate.rows > 100 * m.estimate.est;
+      return [
+        { label: "plan", value: m.name },
+        { label: "time", value: fmtMs(m.ms), tone: m.ms >= 50 && m.name !== "hash join" ? "bad" : undefined },
+        { label: "pages read", value: big(m.pages) },
+        { label: "rows looked at", value: big(m.looked) },
+        { label: "sent", value: big(m.returned) },
+        ...(off ? [{ label: "expected", value: big(m.estimate.est), tone: "bad" as const }] : []),
+      ];
+    },
+  },
+  "db-story": {
+    create: (o) => new DbStoryScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as DbStoryScene).metrics();
+      const done = m.stepIndex >= m.totalSteps;
+      return [
+        { label: "step", value: `${m.stepIndex}/${m.totalSteps}` },
+        { label: "result", value: done ? m.label : "…", tone: done && !m.ok ? "bad" : undefined },
+      ];
+    },
+  },
+  "db-live": {
+    create: (o) => new DbLiveScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as DbLiveScene).metrics();
+      return [
+        { label: "done in time", value: pctLabel(m.ok), tone: m.ok < 0.97 ? "bad" : undefined },
+        { label: "cores in use", value: pctLabel(m.cpu), tone: m.cpu > 0.95 ? "bad" : undefined },
+        { label: "sessions waiting", value: String(m.waiting), tone: m.waiting > 5 ? "bad" : undefined },
       ];
     },
   },
