@@ -86,6 +86,7 @@ export const KINDS: readonly Kind[] = [
       kafka: ["rebalance", "schema"],
       "spring-boot": ["leak", "small-heap", "oom-killed"],
       databases: ["release", "bloat"],
+      "login-security": ["key-change"],
       "llm-production": ["bad-release", "silent-upgrade"],
     },
   },
@@ -105,6 +106,7 @@ export const KINDS: readonly Kind[] = [
     title: "Security and permissions",
     note: "Someone sees, sends or deletes what they shouldn’t.",
     items: {
+      "login-security": ["stolen-passwords", "phishing", "leaked-table", "stolen-code", "bad-script", "other-site", "forged-token", "logged-out", "stolen-refresh", "other-account", "inside", "webhook"],
       rag: ["acl", "injection"],
       agents: ["injection", "egress", "drop-table", "insist"],
       "llm-production": ["cache-leak", "card-numbers"],
@@ -119,6 +121,7 @@ export const KINDS: readonly Kind[] = [
       "spring-boot": ["ship-it"],
       "java-concurrency": ["ship-it"],
       databases: ["ship-it"],
+      "login-security": ["ship-it"],
       kafka: ["ship-it"],
       microservices: ["ship-it"],
       payments: ["ship-it"],

@@ -128,6 +128,17 @@ export const TOPICS: readonly TopicMeta[] = [
     labName: "Database Lab",
   },
   {
+    slug: "login-security",
+    title: "Login and API security",
+    short: "Login and security",
+    summary:
+      "Passwords and passkeys, sessions and JWTs, logging out, OAuth and OpenID Connect, XSS and CSRF, whose account it is, mutual TLS and SSRF: how each attack works, and what really stops it.",
+    model:
+      "Every request has to answer two questions: who are you, and may you do this with this thing? Each service checks the answers itself, because everything it receives, a token, an id, a header or a web address, could have been written by an attacker.",
+    minutes: 45,
+    labName: "Security Lab",
+  },
+  {
     slug: "llm-production",
     title: "LLM features in production",
     short: "LLM in production",
@@ -153,7 +164,7 @@ export const TOPICS: readonly TopicMeta[] = [
 
 /** The menu: every topic in one group, in study order. A group past about 8 topics should be split. */
 export const GROUPS: ReadonlyArray<{ title: string; slugs: readonly string[] }> = [
-  { title: "Java and databases", slugs: ["spring-boot", "java-concurrency", "databases"] },
+  { title: "Java, databases and security", slugs: ["spring-boot", "java-concurrency", "databases", "login-security"] },
   { title: "Distributed systems", slugs: ["system-design", "microservices", "kafka", "payments", "kubernetes"] },
   { title: "AI engineering", slugs: ["llm-internals", "rag", "agents", "llm-production"] },
 ];

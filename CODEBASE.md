@@ -31,6 +31,7 @@ src/
   engines/story.ts            Plays a scripted story step by step (Spring Boot, Databases, Java concurrency and Kafka diagrams)
   engines/threads/            Runs small Java-like programs step by step in any order of their threads (Java concurrency)
   engines/llmops/             Ten minutes of questions through a service with two model providers (LLM in production)
+  engines/auth/               One day of customers and attackers at a payments app (Login and API security)
   engines/<topic>/            Pure TypeScript simulations with tests: no React, no DOM
   components/
     player/                   Step player, predictions, quiz

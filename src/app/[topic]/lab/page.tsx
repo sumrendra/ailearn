@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { AgentsRoom, DatabaseRoom, KafkaRoom, KubernetesRoom, LlmRoom, LlmServiceRoom, PaymentsRoom, RagRoom, ServicesRoom, SpringRoom, SystemRoom, ThreadsRoom } from "@/components/lab/case/rooms";
+import { AgentsRoom, DatabaseRoom, KafkaRoom, KubernetesRoom, LlmRoom, LlmServiceRoom, PaymentsRoom, RagRoom, SecurityRoom, ServicesRoom, SpringRoom, SystemRoom, ThreadsRoom } from "@/components/lab/case/rooms";
 import { getTopic } from "@/topics/registry";
 
 type Props = PageProps<"/[topic]/lab">;
@@ -13,6 +13,7 @@ const DESCRIPTIONS: Record<string, string> = {
   microservices: "Six services you can break: a hanging bank, retry storms, a breaker that trips on the wrong thing, crashes, lost and repeated messages and failed refunds, over 60 seconds of traffic, with 13 interview-style challenges.",
   "spring-boot": "A Spring Boot service you can break: N+1 queries, a pool that locks itself, pinned virtual threads, transactions that don’t roll back, races, deadlocks, leaks and OOMKilled pods, over 60 seconds of traffic, with 14 interview-style challenges.",
   "java-concurrency": "Small Java classes you can break: lost updates, a stop flag nobody sees, double-checked locking, deadlocks, wait and notify, a pool that waits for itself, an LRU cache, a rate limiter and a booking race. Choose which thread runs next, or try every order, with 12 interview-style challenges.",
+  "login-security": "A payments app you can attack: stolen passwords, a copied login page, a leaked table, stolen codes and tokens, bad scripts, hidden forms, forged JWTs, other people’s accounts, hacked services and webhooks that point inside, across 240 requests, with 14 interview-style challenges.",
   databases: "A PostgreSQL database you can break: missing indexes, wrong column order, stale statistics, deep pages, write skew, hot rows, queues, bloat and a release that blocks the table, over 60 seconds of traffic, with 15 interview-style challenges.",
   payments: "A payment system you can break: double clicks, lost PSP responses, duplicate and stale webhooks, crashes between writes, races and float maths, across 400 checkouts, with 12 interview-style challenges.",
   rag: "A RAG pipeline you can rebuild: chunking, hybrid search, reranking, filters, prompt rules, caching and routing, scored live on 25 test questions, with 13 interview-style challenges.",
@@ -37,6 +38,7 @@ const ROOMS: Record<string, () => React.ReactNode> = {
   "spring-boot": SpringRoom,
   "java-concurrency": ThreadsRoom,
   databases: DatabaseRoom,
+  "login-security": SecurityRoom,
   agents: AgentsRoom,
   "llm-production": LlmServiceRoom,
 };

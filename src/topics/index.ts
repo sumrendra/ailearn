@@ -13,6 +13,7 @@ const LOADERS: Record<string, () => Promise<{ content: TopicContent }>> = {
   "java-concurrency": () => import("./java-concurrency/content"),
   databases: () => import("./databases/content"),
   agents: () => import("./agents/content"),
+  "login-security": () => import("./login-security/content"),
   "llm-production": () => import("./llm-production/content"),
 };
 

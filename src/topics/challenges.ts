@@ -1,4 +1,5 @@
 import { CHALLENGES as AGENTS } from "@/engines/agents/lab";
+import { CHALLENGES as AUTH } from "@/engines/auth/lab";
 import { CHALLENGES as CONSUMERS } from "@/engines/consumer/lab";
 import { CHALLENGES as K8S } from "@/engines/k8s/cluster";
 import { CHALLENGES as KAFKA } from "@/engines/kafka/cluster-lab";
@@ -24,6 +25,7 @@ export const LAB_CHALLENGES: Record<string, ReadonlyArray<{ id: string; title: s
   "spring-boot": SPRING,
   "java-concurrency": THREADS,
   databases: DATABASES,
+  "login-security": AUTH,
   agents: AGENTS,
   "llm-production": LLM_OPS,
 };

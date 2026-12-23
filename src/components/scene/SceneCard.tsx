@@ -34,6 +34,10 @@ const VIEWBOX: Record<SceneId, string> = {
   "llm-call": "0 0 720 420",
   "llm-cache": "0 0 720 420",
   "llm-limit": "0 0 720 420",
+  "auth-story": "0 0 720 420",
+  "auth-password": "0 0 720 420",
+  "auth-token": "0 0 720 420",
+  "auth-stay": "0 0 720 420",
   "llm-eval": "0 0 720 420",
   "llm-story": "0 0 720 420",
 };

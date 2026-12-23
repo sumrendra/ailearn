@@ -4,6 +4,7 @@ import { agentCases } from "../engines/agents/cases.ts";
 import { consumerCases } from "../engines/consumer/cases.ts";
 import { k8sCases } from "../engines/k8s/cases.ts";
 import { kafkaCases } from "../engines/kafka/cases.ts";
+import { authCases } from "../engines/auth/cases.ts";
 import { llmCases } from "../engines/llm/cases.ts";
 import { llmCases as llmOpsCases } from "../engines/llmops/cases.ts";
 import { microCases } from "../engines/micro/cases.ts";
@@ -23,7 +24,7 @@ test("every topic is in exactly one menu group", () => {
 test("every lab challenge has exactly one kind of problem", () => {
   const labs = {
     agents: agentCases, kubernetes: k8sCases, kafka: { challenges: [...kafkaCases.challenges, ...consumerCases.challenges] }, "llm-internals": llmCases, microservices: microCases,
-    payments: paymentCases, rag: ragCases, "spring-boot": springCases, "java-concurrency": threadCases, databases: dbCases, "system-design": systemCases, "llm-production": llmOpsCases,
+    payments: paymentCases, rag: ragCases, "spring-boot": springCases, "java-concurrency": threadCases, databases: dbCases, "login-security": authCases, "system-design": systemCases, "llm-production": llmOpsCases,
   };
   assert.deepEqual(Object.keys(labs).sort(), TOPICS.map((t) => t.slug).sort());
   const all = Object.entries(labs).flatMap(([slug, l]) => l.challenges.map((c) => `${slug}/${c.id}`));

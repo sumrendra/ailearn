@@ -3,6 +3,7 @@
 /** Every lab: its front page, its challenges as one-question screens, and its control room as free play. */
 import type { ReactNode } from "react";
 import { agentCases } from "@/engines/agents/cases";
+import { authCases } from "@/engines/auth/cases";
 import { llmCases as llmServiceCases } from "@/engines/llmops/cases";
 import type { CaseTopic } from "@/engines/cases/cases";
 import { consumerCases } from "@/engines/consumer/cases";
@@ -18,6 +19,7 @@ import { threadCases } from "@/engines/threads/cases";
 import { systemCases } from "@/engines/system/cases";
 import { AgentsLab } from "../AgentsLab";
 import { LlmServiceLab } from "../LlmServiceLab";
+import { SecurityLab } from "../SecurityLab";
 import { ArchitectureLab } from "../ArchitectureLab";
 import { ConsumerLab } from "../ConsumerLab";
 import { DatabaseLab } from "../DatabaseLab";
@@ -131,6 +133,19 @@ export function AgentsRoom() {
       freeText="the whole agent, with every setting and every fault."
       cases={agentCases}
       free={<AgentsLab />}
+    />
+  );
+}
+
+export function SecurityRoom() {
+  return (
+    <CaseRoom
+      topic="login-security"
+      name="Security Lab"
+      intro="A payments app, on a day with far too many attackers. Something gets through in each challenge. Change something, and see what it does to 240 requests, from attackers and from honest customers."
+      freeText="the whole app, with every protection and every attack."
+      cases={authCases}
+      free={<SecurityLab />}
     />
   );
 }

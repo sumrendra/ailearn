@@ -31,6 +31,10 @@ import { CallScene } from "@/engines/llmops/call-scene";
 import { CacheScene } from "@/engines/llmops/cache-scene";
 import { EvalScene } from "@/engines/llmops/eval-scene";
 import { LimitScene } from "@/engines/llmops/limit-scene";
+import { PasswordScene } from "@/engines/auth/password-scene";
+import { StayScene } from "@/engines/auth/stay-scene";
+import { AuthStoryScene } from "@/engines/auth/story-scene";
+import { TokenScene } from "@/engines/auth/token-scene";
 import { LlmStoryScene } from "@/engines/llmops/story-scene";
 import { big, fmtMs } from "@/engines/db/plan";
 import type { SceneId, SceneState } from "@/topics/types";
@@ -399,6 +403,32 @@ export const SCENES: Record<SceneId, SceneDef> = {
         { label: "result", value: done ? m.label : "…", tone: done && !m.ok ? "bad" : undefined },
       ];
     },
+  },
+  "auth-story": {
+    create: (o) => new AuthStoryScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as AuthStoryScene).metrics();
+      const done = m.stepIndex >= m.totalSteps;
+      return [
+        { label: "step", value: `${m.stepIndex}/${m.totalSteps}` },
+        { label: "result", value: done ? m.label : "…", tone: done && !m.ok ? "bad" : undefined },
+      ];
+    },
+  },
+  "auth-password": {
+    create: (o) => new PasswordScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as PasswordScene).metrics();
+      return [{ label: "guesses for one password in a day", value: `about 10^${Math.round(m.guesses)}` }];
+    },
+  },
+  "auth-token": {
+    create: (o) => new TokenScene(o) as unknown as AnyEngine,
+    bar: () => [],
+  },
+  "auth-stay": {
+    create: (o) => new StayScene(o) as unknown as AnyEngine,
+    bar: () => [],
   },
   "agents-trace": {
     create: (o) => new AgentsScene(o) as unknown as AnyEngine,
