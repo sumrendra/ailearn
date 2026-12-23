@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { mapColumns, moveId, moveNote, toggleMove, verdict, type CaseState, type CaseTopic, type Chart, type Strip, type Verdict } from "@/engines/cases/cases";
+import { mapColumns, moveId, moveNote, toggleMove, verdict, type CaseState, type CaseTopic, type Chart, type StoryStep, type Strip, type Verdict } from "@/engines/cases/cases";
 import { saveWins } from "@/lib/progress";
+import { CodePanel } from "../shell/CodePanel";
 import styles from "./case.module.css";
 
 const SAID: Record<Verdict, string> = {
@@ -95,7 +96,13 @@ export function CaseScreen({ topic, cases, id, index, nextId }: { topic: string;
       </div>
 
       <div className={styles.right}>
-        <SystemMap cases={cases} id={id} applied={applied} won={state.won} />
+        {state.code ? (
+          <div className={styles.codeBox}>
+            <CodePanel rows={state.code} />
+          </div>
+        ) : (
+          <SystemMap cases={cases} id={id} applied={applied} won={state.won} />
+        )}
         {state.strips.map((s) => (
           <Results key={s.label} strip={s} picked={who} onPick={setWho} />
         ))}
@@ -340,12 +347,39 @@ function Look({ cases, id, applied, who, example, onPick }: { cases: CaseTopic; 
         </button>
       </div>
       {story.missing ? <p className={styles.quiet}>{story.missing}</p> : null}
-      <ol className={styles.story}>
-        {story.steps.map((x, i) => (
-          <li key={i} className={x.tone === "bad" ? styles.sBad : x.tone === "fix" ? styles.sFix : ""}>
-            <span>{x.who}</span>
-            <span>{x.what}</span>
-            <span>{x.when}</span>
+      {story.lanes ? (
+        <Lanes names={story.lanes} steps={story.steps} />
+      ) : (
+        <ol className={styles.story}>
+          {story.steps.map((x, i) => (
+            <li key={i} className={x.tone === "bad" ? styles.sBad : x.tone === "fix" ? styles.sFix : ""}>
+              <span>{x.who}</span>
+              <span>{x.what}</span>
+              <span>{x.when}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+/** Things that happen side by side: a column for each, time runs down. A plain list on a phone. */
+function Lanes({ names, steps }: { names: readonly string[]; steps: readonly StoryStep[] }) {
+  return (
+    <div className={styles.lanes} style={{ "--lanes": names.length } as CSSProperties}>
+      <div className={styles.laneHead} aria-hidden="true">
+        {names.map((n) => (
+          <b key={n}>{n}</b>
+        ))}
+      </div>
+      <ol>
+        {steps.map((x, i) => (
+          <li key={i} className={`${x.lane === undefined ? styles.between : ""}${x.tone === "bad" ? ` ${styles.sBad}` : x.tone === "fix" ? ` ${styles.sFix}` : ""}`}>
+            <div style={x.lane === undefined ? undefined : ({ "--lane-at": x.lane + 1 } as CSSProperties)}>
+              <small>{x.who}</small>
+              {x.what}
+            </div>
           </li>
         ))}
       </ol>

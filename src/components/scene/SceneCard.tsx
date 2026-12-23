@@ -28,6 +28,9 @@ const VIEWBOX: Record<SceneId, string> = {
   "db-live": "0 0 720 420",
   "kafka-group": "0 0 720 420",
   "kafka-story": "0 0 720 420",
+  "threads-run": "0 0 720 420",
+  "threads-pool": "0 0 720 420",
+  "threads-story": "0 0 720 420",
 };
 
 interface Props {

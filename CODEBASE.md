@@ -28,7 +28,8 @@ src/
     <slug>/content.tsx        Steps, lab blurb, quiz; reference.tsx and interview.tsx beside it
     challenges.ts             Every lab's challenges, by topic (server only)
   engines/problems/           Groups a lab's incidents into a short list of different problems (Payments, Microservices, Spring Boot, Databases, Kafka's consumers, AI agents)
-  engines/story.ts            Plays a scripted story step by step (Spring Boot, Databases and Kafka diagrams)
+  engines/story.ts            Plays a scripted story step by step (Spring Boot, Databases, Java concurrency and Kafka diagrams)
+  engines/threads/            Runs small Java-like programs step by step in any order of their threads (Java concurrency)
   engines/<topic>/            Pure TypeScript simulations with tests: no React, no DOM
   components/
     player/                   Step player, predictions, quiz
@@ -65,6 +66,8 @@ The board behind free play is an engine (a class with `update(dt)`, `snapshot()`
 - `ChallengesButton`, `ChallengeList` and `ActiveChallengeCard` show challenges; wins are saved through `useSavedWins`.
 - `ByHandCard` shows the challenge being solved by hand; `useChallengeHash` loads the one in `/lab#free&do=<challenge id>` on the board.
 - A diagnosis function next to the engine says what is wrong and carries the fix. Kafka, Kubernetes and System Design have a test that follows the diagnosis and must win every challenge.
+
+The Threads Lab has no clock, so it doesn't use `useLabDriver`. Its state is a program, its settings and a list of choices (which thread goes next); `replay` in `engines/threads/vm.ts` turns that into what's on screen. `report` runs 240 random orders, `tryAll` every order there is. A challenge can show code instead of a map (`CaseState.code`) and a story with a column per thread (`Story.lanes`).
 
 The LLM Playground is a simpler page without `LabFrame`, but uses the same challenge cards.
 

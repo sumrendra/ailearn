@@ -28,6 +28,7 @@ export const KINDS: readonly Kind[] = [
     note: "Nothing has crashed, but everyone is waiting. Find out for what.",
     items: {
       "spring-boot": ["n-plus-one", "payment-in-tx", "pool-lock", "bigger-pool", "waiting-threads", "pinned"],
+      "java-concurrency": ["stop", "transfer", "queue", "pool"],
       databases: ["missing-index", "column-order", "function", "covering", "stale-stats", "deep-page", "queue"],
       "system-design": ["no-wait", "one-slow"],
       kafka: ["poll-limit", "poison"],
@@ -64,6 +65,7 @@ export const KINDS: readonly Kind[] = [
     note: "Two things happened at once, or only half of the work was done.",
     items: {
       "spring-boot": ["checked", "self-call", "oversold", "deadlock"],
+      "java-concurrency": ["count", "create", "publish", "turns", "lru", "limit", "booking"],
       databases: ["retry", "write-skew", "report"],
       kafka: ["retry-order"],
       "system-design": ["missing-comment"],
@@ -109,6 +111,7 @@ export const KINDS: readonly Kind[] = [
     items: {
       "system-design": ["url-shortener", "news-feed", "notifications"],
       "spring-boot": ["ship-it"],
+      "java-concurrency": ["ship-it"],
       databases: ["ship-it"],
       kafka: ["ship-it"],
       microservices: ["ship-it"],

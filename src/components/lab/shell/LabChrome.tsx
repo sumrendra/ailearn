@@ -38,6 +38,9 @@ export function LabFrame({
   bottomName = "log",
   sidebar,
   hasNext = true,
+  nextLabel = "Next incident",
+  playLabels = ["Pause", "Resume"],
+  moreKeys,
 }: {
   rootRef: RefObject<HTMLDivElement | null>;
   title: string;
@@ -58,6 +61,12 @@ export function LabFrame({
   sidebar: ReactNode;
   /** The lab has a "Next incident" button, so N does something outside a won challenge too. */
   hasNext?: boolean;
+  /** What the N key's button is called. */
+  nextLabel?: string;
+  /** The words for stop and go, on a board that doesn't run by itself. */
+  playLabels?: readonly [stop: string, go: string];
+  /** Shortcuts only this lab has. */
+  moreKeys?: ReadonlyArray<LabKey>;
 }) {
   const open = usePanelOpen();
   const panelId = useId();
@@ -65,15 +74,16 @@ export function LabFrame({
   // The handlers change on every render; the key list only needs the current ones when a key is pressed.
   const keys = useMemo<LabKey[]>(
     () => [
-      { key: " ", label: paused ? "Resume" : "Pause", run: onTogglePause },
+      { key: " ", label: paused ? playLabels[1] : playLabels[0], run: onTogglePause },
       { key: "f", label: "Do what the box above the board suggests", run: () => pressMarked(rootRef, "data-lab-fix") },
-      { key: "n", label: hasNext ? "Next incident" : "Next challenge, once you win", run: () => pressMarked(rootRef, "data-next-challenge", "data-lab-next") },
+      { key: "n", label: hasNext ? nextLabel : "Next challenge, once you win", run: () => pressMarked(rootRef, "data-next-challenge", "data-lab-next") },
       { key: "l", label: `Show or hide the ${bottomName}`, run: togglePanel },
+      ...(moreKeys ?? []),
       { key: "r", shift: true, label: "Reset, or restart the challenge", run: onReset },
       { key: "?", label: "Show these shortcuts", run: () => setHelp((h) => !h) },
       { key: "escape", label: "", run: () => setHelp(false) },
     ],
-    [paused, onTogglePause, rootRef, hasNext, bottomName, onReset],
+    [paused, onTogglePause, rootRef, hasNext, nextLabel, playLabels, moreKeys, bottomName, onReset],
   );
   useLabKeys(keys);
   return (
@@ -90,7 +100,7 @@ export function LabFrame({
         {extraTools}
         <SpeedButton className={shell.iconBtn} />
         <button type="button" className="btn" onClick={onTogglePause}>
-          {paused ? "Resume" : "Pause"}
+          {paused ? playLabels[1] : playLabels[0]}
         </button>
         <button type="button" className="btn" onClick={onReset}>
           Reset
@@ -120,6 +130,8 @@ export function LabFrame({
   );
 }
 
+const KEY_NAMES: Record<string, string> = { " ": "Space", arrowleft: "←", arrowright: "→" };
+
 function KeyHelp({ keys }: { keys: ReadonlyArray<LabKey> }) {
   return (
     <div className={shell.keysPop} role="region" aria-label="Keyboard shortcuts">
@@ -128,7 +140,7 @@ function KeyHelp({ keys }: { keys: ReadonlyArray<LabKey> }) {
           k.label ? (
             <div key={k.key}>
               <dt>
-                <kbd>{k.key === " " ? "Space" : `${k.shift ? "Shift " : ""}${k.key.toUpperCase()}`}</kbd>
+                <kbd>{KEY_NAMES[k.key] ?? `${k.shift ? "Shift " : ""}${k.key.toUpperCase()}`}</kbd>
               </dt>
               <dd>{k.label}</dd>
             </div>

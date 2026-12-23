@@ -13,6 +13,7 @@ import { microCases } from "@/engines/micro/cases";
 import { paymentCases } from "@/engines/payments/cases";
 import { ragCases } from "@/engines/rag/cases";
 import { springCases } from "@/engines/spring/cases";
+import { threadCases } from "@/engines/threads/cases";
 import { systemCases } from "@/engines/system/cases";
 import { AgentsLab } from "../AgentsLab";
 import { ArchitectureLab } from "../ArchitectureLab";
@@ -25,6 +26,7 @@ import { PaymentsLab } from "../PaymentsLab";
 import { RagLab } from "../RagLab";
 import { ServicesLab } from "../ServicesLab";
 import { SpringLab } from "../SpringLab";
+import { ThreadsLab } from "../ThreadsLab";
 import { CaseScreen } from "./CaseScreen";
 import { LabRoom, useHash } from "./LabRoom";
 import styles from "./case.module.css";
@@ -62,6 +64,19 @@ export function SpringRoom() {
       freeText="the whole service, with every setting and every fault."
       cases={springCases}
       free={<SpringLab />}
+    />
+  );
+}
+
+export function ThreadsRoom() {
+  return (
+    <CaseRoom
+      topic="java-concurrency"
+      name="Threads Lab"
+      intro="Small Java classes that several threads use at once. Each works most of the time. Change the code, and see how it does in 240 different orders of the threads."
+      freeText="every class, with every way to write it. You are the scheduler, and choose which thread goes next."
+      cases={threadCases}
+      free={<ThreadsLab />}
     />
   );
 }

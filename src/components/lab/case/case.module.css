@@ -625,6 +625,81 @@ button.line[aria-pressed="true"] {
   color: var(--ok);
 }
 
+/* threads side by side, time runs down */
+.lanes {
+  margin-top: 10px;
+  max-height: 340px;
+  overflow: auto;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.laneHead,
+.lanes li {
+  display: grid;
+  grid-template-columns: repeat(var(--lanes), minmax(116px, 1fr));
+  gap: 0 8px;
+  min-width: max-content;
+}
+
+.laneHead {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.lanes ol {
+  list-style: none;
+  margin: 0;
+  padding: 6px 0 0;
+}
+
+.lanes li {
+  padding: 2px 0;
+}
+
+.lanes li > div {
+  grid-column: var(--lane-at, 1);
+  width: 0;
+  min-width: 100%;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--sunken);
+}
+
+.lanes li small {
+  display: none;
+}
+
+.lanes .between > div {
+  grid-column: 1 / -1;
+  background: none;
+  color: var(--muted);
+}
+
+.lanes .between small {
+  display: inline;
+  font-size: inherit;
+  font-weight: 600;
+  margin-right: 8px;
+}
+
+.lanes .sBad > div {
+  color: var(--bad);
+  background: var(--bad-soft);
+}
+
+.lanes .sFix > div {
+  color: var(--ok);
+  background: var(--ok-soft);
+}
+
+.codeBox {
+  margin-bottom: 22px;
+}
+
 .srOnly {
   position: absolute;
   width: 1px;
@@ -708,6 +783,25 @@ button.line[aria-pressed="true"] {
 
   .dots {
     gap: 2px;
+  }
+
+  .laneHead {
+    display: none;
+  }
+
+  .lanes li {
+    display: block;
+    min-width: 0;
+  }
+
+  .lanes li > div {
+    width: auto;
+  }
+
+  .lanes li small {
+    display: block;
+    font-size: inherit;
+    font-weight: 600;
   }
 
   .story li {

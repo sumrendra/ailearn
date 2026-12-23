@@ -1,6 +1,6 @@
 # Courses and menu: review (2026-12-23)
 
-> Status: the menu (section 2) is built, 2026-12-23. Of the courses (section 1), Databases and the deeper Kafka course are built; the rest is a proposal.
+> Status: the menu (section 2) is built, 2026-12-23. Of the courses (section 1), Databases, the deeper Kafka course and Java concurrency are built; the rest is a proposal.
 
 Written for the owner's target: senior, SDE-3 or staff backend roles (Java/Spring, Kafka, Kubernetes, fintech) with production GenAI.
 
@@ -21,7 +21,7 @@ No. The nine are deep enough for most of what they cover, but whole interview su
 
 1. **New: Databases: transactions and indexes.** The largest gap. *Built 2026-12-23: 24 steps, a lab with 15 challenges, 14 drill questions. The first row of the table above is covered by it.*
 2. **Deepen Kafka.** Transactions, retry and dead-letter topics, rebalance protocols, schemas, reading lag. The owner's CV leads with Kafka, and this is the oldest course, with 7 challenges. *Built 2026-12-23: 36 steps (18 new), a second lab board with 11 new challenges, 6 new reference sections, 15 drill questions, 12 quiz questions.*
-3. **New: Java concurrency.** Ends in the classics of coding rounds: a thread-safe LRU cache, a rate limiter, a booking race.
+3. **New: Java concurrency.** Ends in the classics of coding rounds: a thread-safe LRU cache, a rate limiter, a booking race. *Built 2026-12-23 as `java-concurrency`: 28 steps, a lab with 12 challenges in which you are the scheduler, 12 drill questions. The “Java memory model” row above is covered by it.*
 4. **New: LLM features in production.** Evals, routing, caching, fallback, streaming, traces and cost.
 5. **New: Login and API security.** Short.
 
@@ -50,7 +50,7 @@ Leave the other courses as they are. Low-level design is best practised in an ID
 
 - **Header, everywhere:** Courses, Labs, Interview, then search. It never grows.
 - **Courses** opens a panel with three groups, each course with its progress:
-  - *Java and databases*: Spring Boot, Databases (then Java concurrency, and login and API security)
+  - *Java and databases*: Spring Boot, Java concurrency, Databases (then login and API security)
   - *Distributed systems*: System design, Microservices, Kafka, Payments, Kubernetes
   - *AI engineering*: LLM internals, RAG, AI agents (then LLM in production)
 - **Labs:** all challenges on one page, by course and by kind of problem, with what's solved.

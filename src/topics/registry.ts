@@ -106,6 +106,17 @@ export const TOPICS: readonly TopicMeta[] = [
     labName: "Spring Lab",
   },
   {
+    slug: "java-concurrency",
+    title: "Java concurrency",
+    short: "Java concurrency",
+    summary:
+      "Races, visibility and happens-before, locks and deadlocks, wait and notify, thread pools, CompletableFuture and structured concurrency, up to the coding-round classics: an LRU cache, a rate limiter and a booking race.",
+    model:
+      "Your code has to be right in every order the threads can run in, not only in the one you tested. For each piece of data that threads share, say what protects it: one lock, one atomic step, or that it never changes.",
+    minutes: 40,
+    labName: "Threads Lab",
+  },
+  {
     slug: "databases",
     title: "Inside a database",
     short: "Databases",
@@ -131,7 +142,7 @@ export const TOPICS: readonly TopicMeta[] = [
 
 /** The menu: every topic in one group, in study order. A group past about 8 topics should be split. */
 export const GROUPS: ReadonlyArray<{ title: string; slugs: readonly string[] }> = [
-  { title: "Java and databases", slugs: ["spring-boot", "databases"] },
+  { title: "Java and databases", slugs: ["spring-boot", "java-concurrency", "databases"] },
   { title: "Distributed systems", slugs: ["system-design", "microservices", "kafka", "payments", "kubernetes"] },
   { title: "AI engineering", slugs: ["llm-internals", "rag", "agents"] },
 ];

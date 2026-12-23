@@ -24,6 +24,9 @@ import { GroupScene } from "@/engines/consumer/group-scene";
 import { ConsumerStoryScene } from "@/engines/consumer/story-scene";
 import { DbLiveScene } from "@/engines/db/live-scene";
 import { DbStoryScene } from "@/engines/db/story-scene";
+import { PoolScene } from "@/engines/threads/pool-scene";
+import { RunScene } from "@/engines/threads/run-scene";
+import { ThreadStoryScene } from "@/engines/threads/story-scene";
 import { big, fmtMs } from "@/engines/db/plan";
 import type { SceneId, SceneState } from "@/topics/types";
 
@@ -289,6 +292,39 @@ export const SCENES: Record<SceneId, SceneDef> = {
     create: (o) => new ConsumerStoryScene(o) as unknown as AnyEngine,
     bar: (e) => {
       const m = (e as unknown as ConsumerStoryScene).metrics();
+      const done = m.stepIndex >= m.totalSteps;
+      return [
+        { label: "step", value: `${m.stepIndex}/${m.totalSteps}` },
+        { label: "result", value: done ? m.label : "…", tone: done && !m.ok ? "bad" : undefined },
+      ];
+    },
+  },
+  "threads-run": {
+    create: (o) => new RunScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as RunScene).metrics();
+      return [
+        { label: "step", value: `${m.step}/${m.steps}` },
+        { label: "this order", value: m.done ? (m.ok ? "right" : "wrong") : "…", tone: m.done && !m.ok ? "bad" : undefined },
+        { label: "wrong in", value: m.done ? `${m.broken} of 240 orders` : "…", tone: m.done && m.broken ? "bad" : undefined },
+      ];
+    },
+  },
+  "threads-pool": {
+    create: (o) => new PoolScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as PoolScene).metrics();
+      return [
+        { label: "threads", value: String(m.threads) },
+        { label: "waiting", value: String(m.queue), tone: m.queue > 100 ? "bad" : undefined },
+        { label: "refused", value: String(m.rejected), tone: m.rejected ? "bad" : undefined },
+      ];
+    },
+  },
+  "threads-story": {
+    create: (o) => new ThreadStoryScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as ThreadStoryScene).metrics();
       const done = m.stepIndex >= m.totalSteps;
       return [
         { label: "step", value: `${m.stepIndex}/${m.totalSteps}` },

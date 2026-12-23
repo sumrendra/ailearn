@@ -61,6 +61,15 @@ export interface StoryStep {
   what: string;
   tone: "" | "bad" | "fix";
   when?: string;
+  /** Which of the story's lanes it belongs to; none for something between them. */
+  lane?: number;
+}
+export interface Story {
+  title: string;
+  steps: StoryStep[];
+  missing?: string;
+  /** Things that happen side by side, such as threads: a column for each. */
+  lanes?: readonly string[];
 }
 
 export interface CaseState {
@@ -69,6 +78,8 @@ export interface CaseState {
   checks: ReadonlyArray<{ label: string; ok: boolean; now?: string }>;
   strips: readonly Strip[];
   chart?: Chart;
+  /** The code this problem is about, shown instead of the map. `changed`: not how it was at the start. */
+  code?: ReadonlyArray<{ text: string; changed: boolean }>;
   /** What still goes wrong, in one or two sentences. */
   why: string | null;
   /** What to do about it, and the move on offer that does it. */
@@ -88,7 +99,7 @@ export interface CaseTopic {
   log?: true;
   run: (id: string, applied: readonly string[]) => CaseState;
   /** What happened to one of them, step by step; or why nobody can tell. */
-  story: (id: string, applied: readonly string[], who: number) => { title: string; steps: StoryStep[]; missing?: string };
+  story: (id: string, applied: readonly string[], who: number) => Story;
 }
 
 /** Rounded down, so 98.9% never reads as the 99% it missed. */

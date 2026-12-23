@@ -8,6 +8,7 @@ import { CHALLENGES as PAYMENTS } from "@/engines/payments/lab";
 import { CHALLENGES as RAG } from "@/engines/rag/lab";
 import { CHALLENGES as DATABASES } from "@/engines/db/lab";
 import { CHALLENGES as SPRING } from "@/engines/spring/lab";
+import { CHALLENGES as THREADS } from "@/engines/threads/lab";
 import { CHALLENGES as SYSTEM } from "@/engines/system/architecture";
 
 /** Every topic's lab challenges. Server-side only: it pulls in all the engines. */
@@ -20,6 +21,7 @@ export const LAB_CHALLENGES: Record<string, ReadonlyArray<{ id: string; title: s
   payments: PAYMENTS,
   microservices: MICRO,
   "spring-boot": SPRING,
+  "java-concurrency": THREADS,
   databases: DATABASES,
   agents: AGENTS,
 };
