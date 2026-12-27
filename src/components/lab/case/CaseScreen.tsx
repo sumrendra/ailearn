@@ -168,15 +168,23 @@ function Said({ state, last, note, win, left, nextId, hint, hintText, always }: 
 
 /** What your last change did to the numbers. */
 function Delta({ from, to }: { from?: CaseState; to: CaseState }) {
-  const changed = to.strips.filter((s, i) => from && from.strips[i]?.good !== s.good);
+  const changed = to.strips.filter((s, i) => from && (s.value ? from.strips[i]?.value !== s.value : from.strips[i]?.good !== s.good));
   if (!from || !changed.length) return null;
   const before = (s: Strip) => from.strips[to.strips.indexOf(s)];
   return (
     <p className={styles.delta}>
       {changed.map((s) => (
         <span key={s.label}>
-          {s.label}: {num(before(s).good)}
-          {before(s).total === s.total ? "" : ` of ${num(before(s).total)}`} → <strong>{num(s.good)}</strong> of {num(s.total)}
+          {s.value ? (
+            <>
+              {s.label}: {before(s).value} → <strong>{s.value}</strong>
+            </>
+          ) : (
+            <>
+              {s.label}: {num(before(s).good)}
+              {before(s).total === s.total ? "" : ` of ${num(before(s).total)}`} → <strong>{num(s.good)}</strong> of {num(s.total)}
+            </>
+          )}
         </span>
       ))}
     </p>
@@ -236,9 +244,7 @@ function Results(p: { strip: Strip; picked: number | null; onPick: (id: number) 
     <div className={styles.strip}>
       <div className={styles.stripHead}>
         {s.label}
-        <b>
-          {num(s.good)} of {num(s.total)}
-        </b>
+        <b>{s.value ?? `${num(s.good)} of ${num(s.total)}`}</b>
       </div>
       <ul className={styles.rows}>
         {s.rows.map((r) => (

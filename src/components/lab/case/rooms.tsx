@@ -8,6 +8,8 @@ import { llmCases as llmServiceCases } from "@/engines/llmops/cases";
 import type { CaseTopic } from "@/engines/cases/cases";
 import { consumerCases } from "@/engines/consumer/cases";
 import { dbCases } from "@/engines/db/cases";
+import { cloudCases } from "@/engines/cloud/cases";
+import { designCases } from "@/engines/design/cases";
 import { k8sCases } from "@/engines/k8s/cases";
 import { kafkaCases } from "@/engines/kafka/cases";
 import { llmCases } from "@/engines/llm/cases";
@@ -23,6 +25,8 @@ import { SecurityLab } from "../SecurityLab";
 import { ArchitectureLab } from "../ArchitectureLab";
 import { ConsumerLab } from "../ConsumerLab";
 import { DatabaseLab } from "../DatabaseLab";
+import { CloudLab } from "../CloudLab";
+import { DesignLab } from "../DesignLab";
 import { K8sClusterLab } from "../K8sClusterLab";
 import { KafkaClusterLab } from "../KafkaClusterLab";
 import { LlmPlayground } from "../LlmPlayground";
@@ -81,6 +85,32 @@ export function ThreadsRoom() {
       freeText="every class, with every way to write it. You are the scheduler, and choose which thread goes next."
       cases={threadCases}
       free={<ThreadsLab />}
+    />
+  );
+}
+
+export function CloudRoom() {
+  return (
+    <CaseRoom
+      topic="cloud"
+      name="Cloud Lab"
+      intro="Eleven set-ups on AWS and Google Cloud, each with one weak spot that interviews like to ask about. Change it, and see how 240 cases end, and what it costs."
+      freeText="every set-up, with every way to build it, and its bill."
+      cases={cloudCases}
+      free={<CloudLab />}
+    />
+  );
+}
+
+export function DesignRoom() {
+  return (
+    <CaseRoom
+      topic="low-level-design"
+      name="Design Lab"
+      intro="Small Java designs from machine coding rounds. Each has a weak spot. Change it, and see how it does in 240 test cases, and what the interviewer’s next wish would cost."
+      freeText="every design, with every way to write it, today and with the next wish."
+      cases={designCases}
+      free={<DesignLab />}
     />
   );
 }

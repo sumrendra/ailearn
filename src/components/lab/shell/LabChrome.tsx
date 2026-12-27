@@ -46,8 +46,9 @@ export function LabFrame({
   title: string;
   addButtons?: ReactNode;
   extraTools?: ReactNode;
-  paused: boolean;
-  onTogglePause: () => void;
+  paused?: boolean;
+  /** Left out on a board where nothing runs by itself: then there’s no speed and no Pause. */
+  onTogglePause?: () => void;
   onReset: () => void;
   board: ReactNode;
   logs: LogEntry[];
@@ -74,7 +75,7 @@ export function LabFrame({
   // The handlers change on every render; the key list only needs the current ones when a key is pressed.
   const keys = useMemo<LabKey[]>(
     () => [
-      { key: " ", label: paused ? playLabels[1] : playLabels[0], run: onTogglePause },
+      ...(onTogglePause ? [{ key: " ", label: paused ? playLabels[1] : playLabels[0], run: onTogglePause }] : []),
       { key: "f", label: "Do what the box above the board suggests", run: () => pressMarked(rootRef, "data-lab-fix") },
       { key: "n", label: hasNext ? nextLabel : "Next challenge, once you win", run: () => pressMarked(rootRef, "data-next-challenge", "data-lab-next") },
       { key: "l", label: `Show or hide the ${bottomName}`, run: togglePanel },
@@ -98,10 +99,14 @@ export function LabFrame({
         {addButtons}
         <span className={shell.sp} />
         {extraTools}
-        <SpeedButton className={shell.iconBtn} />
-        <button type="button" className="btn" onClick={onTogglePause}>
-          {paused ? playLabels[1] : playLabels[0]}
-        </button>
+        {onTogglePause ? (
+          <>
+            <SpeedButton className={shell.iconBtn} />
+            <button type="button" className="btn" onClick={onTogglePause}>
+              {paused ? playLabels[1] : playLabels[0]}
+            </button>
+          </>
+        ) : null}
         <button type="button" className="btn" onClick={onReset}>
           Reset
         </button>

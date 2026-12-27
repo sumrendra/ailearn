@@ -27,6 +27,12 @@ import { DbStoryScene } from "@/engines/db/story-scene";
 import { PoolScene } from "@/engines/threads/pool-scene";
 import { RunScene } from "@/engines/threads/run-scene";
 import { ThreadStoryScene } from "@/engines/threads/story-scene";
+import { CloudCardsScene } from "@/engines/cloud/cards-scene";
+import { CostScene } from "@/engines/cloud/cost-scene";
+import { CloudStoryScene } from "@/engines/cloud/story-scene";
+import { CardsScene } from "@/engines/design/cards-scene";
+import { PlanScene } from "@/engines/design/plan-scene";
+import { DesignStoryScene } from "@/engines/design/story-scene";
 import { CallScene } from "@/engines/llmops/call-scene";
 import { CacheScene } from "@/engines/llmops/cache-scene";
 import { EvalScene } from "@/engines/llmops/eval-scene";
@@ -334,6 +340,62 @@ export const SCENES: Record<SceneId, SceneDef> = {
     create: (o) => new ThreadStoryScene(o) as unknown as AnyEngine,
     bar: (e) => {
       const m = (e as unknown as ThreadStoryScene).metrics();
+      const done = m.stepIndex >= m.totalSteps;
+      return [
+        { label: "step", value: `${m.stepIndex}/${m.totalSteps}` },
+        { label: "result", value: done ? m.label : "…", tone: done && !m.ok ? "bad" : undefined },
+      ];
+    },
+  },
+  "cloud-cards": { create: (o) => new CloudCardsScene(o) as unknown as AnyEngine, bar: () => [] },
+  "cloud-story": {
+    create: (o) => new CloudStoryScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as CloudStoryScene).metrics();
+      const done = m.stepIndex >= m.totalSteps;
+      return [
+        { label: "step", value: `${m.stepIndex}/${m.totalSteps}` },
+        { label: "result", value: done ? m.label : "…", tone: done && !m.ok ? "bad" : undefined },
+      ];
+    },
+  },
+  "cloud-cost": {
+    create: (o) => new CostScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as CostScene).metrics();
+      return [
+        { label: "requests/s", value: String(m.rate) },
+        { label: "Lambda", value: `$${m.lambda}` },
+        { label: "containers", value: `$${m.fargate}` },
+      ];
+    },
+  },
+  "design-plan": {
+    create: (o) => new PlanScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as PlanScene).metrics();
+      return [
+        { label: "minute", value: String(m.minute) },
+        { label: "steps done", value: `${m.done}/${m.of}` },
+        { label: "it runs", value: m.runsAt !== null && m.minute >= m.runsAt ? `since minute ${m.runsAt}` : m.over ? "never" : "not yet", tone: m.over && m.runsAt === null ? "bad" : undefined },
+      ];
+    },
+  },
+  "design-cards": {
+    create: (o) => new CardsScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as CardsScene).metrics();
+      if (!m.wish) return [];
+      return [
+        { label: "old classes opened", value: m.settled ? String(m.opened) : "…", tone: m.settled && m.opened ? "bad" : undefined },
+        { label: "new classes", value: m.settled ? String(m.added) : "…" },
+      ];
+    },
+  },
+  "design-story": {
+    create: (o) => new DesignStoryScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as DesignStoryScene).metrics();
       const done = m.stepIndex >= m.totalSteps;
       return [
         { label: "step", value: `${m.stepIndex}/${m.totalSteps}` },

@@ -1,0 +1,49 @@
+/* What the Cloud Lab adds to the look of the Design Lab: the bill, and the note about the other cloud. */
+.bill {
+  width: 100%;
+  margin-top: 18px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.bill caption {
+  text-align: left;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.bill th {
+  font-weight: 400;
+  text-align: left;
+  color: var(--ink-2);
+}
+
+.bill th,
+.bill td {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.bill td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding-left: 10px;
+}
+
+.google {
+  margin-top: 22px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.google h4 {
+  margin: 0 0 4px;
+  font: 600 13.5px/1.4 var(--sans);
+}
+
+.google p {
+  margin: 0;
+  color: var(--ink-2);
+}

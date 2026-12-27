@@ -20,6 +20,7 @@ export const KINDS: readonly Kind[] = [
       kafka: ["blackfriday", "idle", "hotkey", "slow-lag", "share-group"],
       databases: ["hot-row", "too-many"],
       kubernetes: ["spike", "fit-it"],
+      cloud: ["burst", "hot", "upload"],
       "llm-production": ["rate-limit", "night-job"],
     },
   },
@@ -35,6 +36,7 @@ export const KINDS: readonly Kind[] = [
       kafka: ["poll-limit", "poison"],
       microservices: ["cascade", "bulkhead", "storm", "declines", "which-service"],
       payments: ["storm"],
+      cloud: ["cold"],
       "llm-production": ["slow-start", "hang"],
     },
   },
@@ -44,6 +46,7 @@ export const KINDS: readonly Kind[] = [
     note: "A server, a broker, a zone or another service goes down. Keep working.",
     items: {
       "system-design": ["lose-one", "db-failover", "no-spof", "lose-zone"],
+      cloud: ["standby"],
       microservices: ["email-down"],
       kafka: ["lose", "failsafe", "twodown", "outage"],
       kubernetes: ["node-failure"],
@@ -59,6 +62,7 @@ export const KINDS: readonly Kind[] = [
       payments: ["double-click", "timeout", "webhook-dup", "outbox", "consumers", "stuck"],
       microservices: ["half-way", "twice"],
       kafka: ["replay", "commit", "fees"],
+      cloud: ["twice", "poison"],
       agents: ["double-refund"],
     },
   },
@@ -69,6 +73,7 @@ export const KINDS: readonly Kind[] = [
     items: {
       "spring-boot": ["checked", "self-call", "oversold", "deadlock"],
       "java-concurrency": ["count", "create", "publish", "turns", "lru", "limit", "booking"],
+      "low-level-design": ["split", "status", "rule", "key", "win", "gate", "settle"],
       databases: ["retry", "write-skew", "report"],
       kafka: ["retry-order"],
       "system-design": ["missing-comment"],
@@ -91,14 +96,31 @@ export const KINDS: readonly Kind[] = [
     },
   },
   {
+    id: "cost",
+    title: "The bill is too high",
+    note: "Everything works. Find out what you pay for, and what you could leave out.",
+    items: {
+      cloud: ["nat", "scan"],
+      "llm-production": ["prompt-cache"],
+    },
+  },
+  {
     id: "ai-answers",
     title: "AI gets it wrong",
-    note: "The answer is made up, out of date or too expensive.",
+    note: "The answer is made up, out of date or in the wrong shape.",
     items: {
       "llm-internals": ["greedy", "confident", "tail", "nucleus", "surprise"],
       rag: ["exact-ids", "boundaries", "ranked-low", "lost-middle", "abstain", "versions", "multihop", "aggregate", "cache", "freshness"],
       agents: ["loop", "tool-choice", "bad-args", "big-output", "router"],
-      "llm-production": ["prompt-cache", "wrong-cache", "bad-json"],
+      "llm-production": ["wrong-cache", "bad-json"],
+    },
+  },
+  {
+    id: "code",
+    title: "Code that’s hard to change",
+    note: "It works today. Then a new wish comes, or a test, and too much has to be opened.",
+    items: {
+      "low-level-design": ["fee", "extras", "tell", "clock", "single"],
     },
   },
   {
@@ -107,6 +129,7 @@ export const KINDS: readonly Kind[] = [
     note: "Someone sees, sends or deletes what they shouldn’t.",
     items: {
       "login-security": ["stolen-passwords", "phishing", "leaked-table", "stolen-code", "bad-script", "other-site", "forged-token", "logged-out", "stolen-refresh", "other-account", "inside", "webhook"],
+      cloud: ["keys"],
       rag: ["acl", "injection"],
       agents: ["injection", "egress", "drop-table", "insist"],
       "llm-production": ["cache-leak", "card-numbers"],
@@ -118,6 +141,8 @@ export const KINDS: readonly Kind[] = [
     note: "Everything at once. Do these last, or as a mock interview.",
     items: {
       "system-design": ["url-shortener", "news-feed", "notifications"],
+      cloud: ["ship-it"],
+      "low-level-design": ["plan", "ship-it"],
       "spring-boot": ["ship-it"],
       "java-concurrency": ["ship-it"],
       databases: ["ship-it"],

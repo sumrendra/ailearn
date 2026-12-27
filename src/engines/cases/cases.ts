@@ -41,6 +41,8 @@ export interface Strip {
   pick?: false;
   /** Labels under the first and the last dot. */
   axis?: readonly [string, string];
+  /** Shown instead of “good of total”, such as a sum of money. */
+  value?: string;
 }
 
 /** One value over time, for the few problems where its shape is the answer. */

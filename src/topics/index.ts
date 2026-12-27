@@ -11,6 +11,8 @@ const LOADERS: Record<string, () => Promise<{ content: TopicContent }>> = {
   microservices: () => import("./microservices/content"),
   "spring-boot": () => import("./spring-boot/content"),
   "java-concurrency": () => import("./java-concurrency/content"),
+  cloud: () => import("./cloud/content"),
+  "low-level-design": () => import("./low-level-design/content"),
   databases: () => import("./databases/content"),
   agents: () => import("./agents/content"),
   "login-security": () => import("./login-security/content"),

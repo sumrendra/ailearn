@@ -1,0 +1,193 @@
+/* The design board: the code, today or with the next wish, beside 240 test cases. */
+.board {
+  display: block;
+  padding-top: 0;
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px 14px;
+  margin-bottom: 14px;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 10px;
+}
+
+.bar p {
+  margin: 0;
+  flex: 1 1 220px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+.toggle {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+.toggle button {
+  border: 0;
+  padding: 7px 13px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font: 500 13px var(--sans);
+  cursor: pointer;
+}
+
+.toggle button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.toggle button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.toggle button[aria-pressed="true"]:focus-visible {
+  outline-color: var(--on-accent);
+}
+
+.main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(210px, 270px);
+  gap: 18px;
+  align-items: start;
+}
+
+.sub {
+  margin: 0 0 8px;
+  font: 600 13.5px/1.4 var(--sans);
+}
+
+.cases {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13px, 1fr));
+  gap: 3px;
+  margin-bottom: 12px;
+}
+
+.cases button {
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: var(--ok);
+  opacity: 0.55;
+  cursor: pointer;
+}
+
+.cases .red {
+  background: var(--bad);
+  opacity: 1;
+}
+
+.cases button:hover {
+  opacity: 1;
+}
+
+.cases button[aria-pressed="true"],
+.cases button:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.story {
+  padding: 12px 16px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.story ol {
+  margin: 6px 0;
+  padding-left: 20px;
+}
+
+.story li {
+  padding: 1px 0;
+}
+
+.story p {
+  margin: 6px 0 0;
+}
+
+.bad {
+  color: var(--bad);
+}
+
+.ok {
+  color: var(--ok);
+}
+
+.endBad,
+.endOk {
+  padding: 8px 12px;
+  border-radius: 9px;
+}
+
+.endBad {
+  background: var(--bad-soft);
+}
+
+.endOk {
+  background: var(--ok-soft);
+}
+
+.how {
+  margin-top: 26px;
+}
+
+.options {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.options legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.options label {
+  display: flex;
+  justify-content: flex-start;
+  align-items: baseline;
+  gap: 9px;
+  margin: 0;
+  padding: 5px 0;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.options input {
+  accent-color: var(--accent);
+}
+
+.options small {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .kpis {
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  }
+
+  .main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

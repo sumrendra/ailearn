@@ -51,6 +51,17 @@ export const TOPICS: readonly TopicMeta[] = [
     labName: "Architecture Lab",
   },
   {
+    slug: "cloud",
+    title: "Cloud services: AWS and GCP",
+    short: "AWS and GCP",
+    summary:
+      "The cloud part of a backend interview: roles instead of keys, Lambda or containers, SQS and dead-letter queues, S3 uploads, Multi-AZ and read replicas, DynamoDB keys, private networks and the bill. With the Google Cloud name for each.",
+    model:
+      "Every cloud service is a building block you know already, with a limit and a price on it. Say which block you need and why, then name the service, then its limit, what happens when it’s reached, and what it costs.",
+    minutes: 35,
+    labName: "Cloud Lab",
+  },
+  {
     slug: "kubernetes",
     title: "How Kubernetes runs your app",
     short: "Kubernetes",
@@ -117,6 +128,17 @@ export const TOPICS: readonly TopicMeta[] = [
     labName: "Threads Lab",
   },
   {
+    slug: "low-level-design",
+    title: "Low-level design",
+    short: "Low-level design",
+    summary:
+      "The machine coding round: from half a page of text to Java classes that run. Who owns which rule, the patterns that pay off, states, money, tests, and what a new wish costs.",
+    model:
+      "Give every rule one home, next to the data it guards, and put an interface only where a second version is coming. Then a new wish is a new class, and nothing that works has to be opened. In the round itself, get one small flow running first and add to it.",
+    minutes: 45,
+    labName: "Design Lab",
+  },
+  {
     slug: "databases",
     title: "Inside a database",
     short: "Databases",
@@ -164,8 +186,8 @@ export const TOPICS: readonly TopicMeta[] = [
 
 /** The menu: every topic in one group, in study order. A group past about 8 topics should be split. */
 export const GROUPS: ReadonlyArray<{ title: string; slugs: readonly string[] }> = [
-  { title: "Java, databases and security", slugs: ["spring-boot", "java-concurrency", "databases", "login-security"] },
-  { title: "Distributed systems", slugs: ["system-design", "microservices", "kafka", "payments", "kubernetes"] },
+  { title: "Java, databases and security", slugs: ["spring-boot", "java-concurrency", "low-level-design", "databases", "login-security"] },
+  { title: "Distributed systems", slugs: ["system-design", "cloud", "microservices", "kafka", "payments", "kubernetes"] },
   { title: "AI engineering", slugs: ["llm-internals", "rag", "agents", "llm-production"] },
 ];
 

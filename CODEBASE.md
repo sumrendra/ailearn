@@ -32,6 +32,9 @@ src/
   engines/threads/            Runs small Java-like programs step by step in any order of their threads (Java concurrency)
   engines/llmops/             Ten minutes of questions through a service with two model providers (LLM in production)
   engines/auth/               One day of customers and attackers at a payments app (Login and API security)
+  engines/cards.ts            Draws boxes, links and a verdict from data (Low-level design and Cloud diagrams)
+  engines/design/             Small Java problems, each solved in several ways, and what the next wish costs (Low-level design)
+  engines/cloud/              Small AWS and GCP set-ups: 240 cases each, and the bill for a month (Cloud services)
   engines/<topic>/            Pure TypeScript simulations with tests: no React, no DOM
   components/
     player/                   Step player, predictions, quiz
@@ -56,7 +59,7 @@ The first row is the same everywhere: Courses, Labs, Interview, search, theme. I
 
 A lab opens on a front page (`LabRoom`); each challenge is one question on its own screen (`CaseScreen`); the full board is "the full lab". The address says which: nothing, `#c=<id>`, `#free`, or `#free&do=<id>` for a challenge by hand. Design and reasons: `docs/LAB-REDESIGN.md`.
 
-- `engines/<lab>/cases.ts` describes each challenge's screen: the map, what hurts, the moves on offer and what each lacks. `engines/cases/cases.ts` has the shared types and helpers.
+- `engines/<lab>/cases.ts` describes each challenge's screen: the map, what hurts, the moves on offer and what each lacks. `engines/cases/cases.ts` has the shared types and helpers. A strip can show a `value` (a bill) instead of "good of total".
 - Kafka has two boards and one list of challenges: the cluster (`engines/kafka`) and the consumers (`engines/consumer`, `#free&board=consumer`).
 - `lab/case/rooms.tsx` puts a lab's front page, cases and board together; `[topic]/lab/page.tsx` picks the room.
 - `engines/<lab>/cases.test.ts` plays every challenge to the end, so a new one can't ship unsolvable.

@@ -154,7 +154,7 @@ This is a self-contained, well-specified engine, so it's a **good task to delega
 
 ## 5. Topics after that (re-ranked 2026-12-15, research-based)
 
-Ranked for the owner's profile: 8 years of backend in banking and fintech (Java/Spring, Python), Kafka, Kubernetes, and production GenAI (Gemini ADK, MCP, text-to-SQL). The target is senior, SDE-3 or staff backend roles at product companies. That profile is common among the site's intended readers.
+Ranked for this reader: a backend engineer with Java/Spring, Python, Kafka, Kubernetes and production GenAI. The target is senior, SDE-3 or staff backend roles at product companies. That profile is common among the site's intended readers.
 
 **What 2026 loops test, per the research:**
 - System design is the main filter: 2–3 rounds at senior level, centred on failure handling (partial failures, idempotency, retries, sagas).
@@ -165,14 +165,14 @@ Ranked for the owner's profile: 8 years of backend in banking and fintech (Java/
 
 | # | Topic | Why it's ranked here | Diagram + lab |
 |---|---|---|---|
-| 1 | **RAG: how retrieval makes LLMs useful** (deployed 2026-12-15 at `82d162a`) | The most common GenAI design question. "RAG patterns" is on the CV with nothing to back it. Follows on from LLM internals. | Query → embedding → nearest neighbours in a 2-D vector space → chunks → prompt → cited answer. Lab: chunk size, top-k, hybrid search, reranker, and live recall/faithfulness scores on a small corpus. |
-| 2 | **Payments: idempotency, sagas, outbox, ledgers** (deployed 2026-12-16 at `883b17b`) | The classic senior design question and the owner's home domain. The CV claims "distributed transaction patterns, zero data loss", which deep-dive rounds will probe. | A payment flowing through API → ledger → PSP. Lab: inject timeouts, duplicate retries, and a crash between commit and publish; toggle idempotency keys, outbox, saga compensation; run reconciliation. |
-| 3 | **AI agents: tools, MCP, guardrails** (deployed 2026-12-16 at `0d72020`) | Agent design questions (tool safety, budgets, MCP vs function calling, evals) are now standard. MCP and ADK are on the CV. | The agent loop (plan → call tool → observe) with MCP servers. Lab: tasks, step/cost budgets, tool failures, prompt injection hidden in tool output, retry-safe write tools, a trace view. |
+| 1 | **RAG: how retrieval makes LLMs useful** (deployed 2026-12-15 at `82d162a`) | The most common GenAI design question. Follows on from LLM internals. | Query → embedding → nearest neighbours in a 2-D vector space → chunks → prompt → cited answer. Lab: chunk size, top-k, hybrid search, reranker, and live recall/faithfulness scores on a small corpus. |
+| 2 | **Payments: idempotency, sagas, outbox, ledgers** (deployed 2026-12-16 at `883b17b`) | The classic senior design question. Deep-dive rounds probe claims about consistency and lost data. | A payment flowing through API → ledger → PSP. Lab: inject timeouts, duplicate retries, and a crash between commit and publish; toggle idempotency keys, outbox, saga compensation; run reconciliation. |
+| 3 | **AI agents: tools, MCP, guardrails** (deployed 2026-12-16 at `0d72020`) | Agent design questions (tool safety, budgets, MCP vs function calling, evals) are now standard. | The agent loop (plan → call tool → observe) with MCP servers. Lab: tasks, step/cost budgets, tool failures, prompt injection hidden in tool output, retry-safe write tools, a trace view. |
 | 4 | **Database transactions and indexes** (built 2026-12-23 as `databases`) | Isolation anomalies (lost update, write skew), MVCC, B-tree vs LSM and query plans come up in DB rounds and deep dives. Fintech ledgers make it concrete. | Two transactions interleaving on a timeline. Pick an isolation level and watch which anomalies happen. Index lab: scan vs B-tree lookup. |
 | 5 | **Java concurrency, visually** (built 2026-12-23 as `java-concurrency`) | SDE-3 loops in India (Walmart, Flipkart, PhonePe…) test threads, locks, CAS, ConcurrentHashMap, executors and virtual threads, including in machine coding. | Threads interleaving over shared state. Race → lock → deadlock → CAS. Lab: thread pool size, contention, virtual vs platform threads. |
 | 6 | **LLM features in production** (built 2026-12-23 as `llm-production`) | The second half of GenAI design: latency (time to first token, streaming), semantic caching, model routing, rate limits, cost, evals, guardrails. | A request path with model router, cache and guard. Lab: traffic, model mix and cache hit rate vs p95, cost and quality. |
 | 7 | **Login and API security** (built 2026-12-23 as `login-security`) | “How do you secure this?” comes up in every design round: JWTs and logging out, OAuth and PKCE, XSS and CSRF, whose data it is, services among themselves. | One conversation at a time, plus password cracking, token checks and time until a thief is out. Lab: a day of attackers and customers vs 19 protections. |
-| 8 | **Resilience: timeouts, retries, circuit breakers, rate limiting** | Every design round's failure questions. The CV claims Hystrix and 99.9%+ uptime. Includes the rate-limiter algorithms (a classic HLD prompt). | A call chain under a slow dependency: retry storms, backoff with jitter, breaker states, token bucket vs sliding window. |
+| 8 | **Resilience: timeouts, retries, circuit breakers, rate limiting** | Every design round's failure questions. Includes the rate-limiter algorithms (a classic HLD prompt). | A call chain under a slow dependency: retry storms, backoff with jitter, breaker states, token bucket vs sliding window. |
 | 9 | **Consensus and replication (Raft, quorums)** | Staff-level depth, and links to Kafka's KRaft. Asked less often than 1–7. | Raft leader election and log replication under partitions. |
 
 **After that:**
@@ -183,11 +183,11 @@ Ranked for the owner's profile: 8 years of backend in banking and fintech (Java/
 **Dropped from the old list:** "How a web request travels" (rarely asked at senior level). "Event-driven patterns" (outbox and saga move into topic 2).
 
 **Not courses, but interview edge:**
-- **Know your CV mechanisms.** For "zero data loss", "guaranteed delivery", "99.99% uptime", "26M daily transactions" and the MCP/text-to-SQL work, be able to explain how each was achieved and its trade-offs. Topics 2, 3 and 4 map onto these claims.
+- **Know your CV mechanisms.** For every number and guarantee on your CV, be able to explain how each was achieved and its trade-offs. Topics 2, 3 and 4 map onto these claims.
 - **Practise AI-assisted coding.** Solve problems with an assistant while narrating, verifying and testing its output. That's what the new rounds grade.
 - **Keep Java current.** Java 17/21 (records, sealed types, virtual threads), given the Java 8-heavy history.
 - **Keep one DSA round warm.** Every loop still has at least one coding round without AI.
-- **Prepare leadership stories.** 3–4 STAR stories for the Newgen team-lead role and the Wayfair GenAI work.
+- **Prepare leadership stories.** 3–4 STAR stories about leading a team and about GenAI work.
 
 ## 6. Decisions needed
 
