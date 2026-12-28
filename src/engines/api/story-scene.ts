@@ -1,0 +1,325 @@
+/** Explain diagram of the API course: who calls whom, in which order, and how it ends. */
+import type { SeqStep } from "../sequence.ts";
+import { StoryPlayer, type Story } from "../story.ts";
+import type { EngineOptions } from "../types.ts";
+
+type Lane = "app" | "api" | "db" | "asha" | "ben" | "gate" | "worker" | "monitor" | "courier" | "phone" | "orders" | "food" | "stranger" | "loader";
+const LABELS: Readonly<Record<Lane, string>> = {
+  app: "App",
+  api: "API",
+  db: "Database",
+  asha: "Asha",
+  ben: "Ben",
+  gate: "Gateway",
+  worker: "Worker",
+  monitor: "Monitoring",
+  courier: "Courier",
+  phone: "Phone",
+  orders: "Orders",
+  food: "Restaurants",
+  stranger: "Stranger",
+  loader: "DataLoader",
+};
+const s = (from: Lane, to: Lane, label: string, kind: SeqStep["kind"] = "call"): SeqStep => ({ from, to, label, kind });
+
+const STORIES = {
+  "ok-first": {
+    title: "The restaurant has just closed, and the answer says so",
+    lanes: ["app", "api", "monitor"],
+    steps: [s("app", "api", "POST /v1/orders"), s("api", "app", "200 { “error”: “closed” }", "reply")],
+    end: { ok: true, label: "Answered", place: "status", db: "200 OK", text: "The body has a clear sentence about the error. What does the app show?" },
+  },
+  ok: {
+    title: "200 OK, with an error inside",
+    lanes: ["app", "api", "monitor"],
+    steps: [
+      s("app", "api", "POST /v1/orders"),
+      s("api", "app", "200 { “error”: “closed” }", "reply"),
+      s("app", "app", "200, so it worked", "fail"),
+      s("app", "app", "“Thank you for your order!”", "fail"),
+      s("api", "monitor", "0 errors today", "fail"),
+    ],
+    end: { ok: false, label: "Nobody notices", place: "status", db: "200 OK", text: "Libraries, retries, caches and monitoring read the status code. They don’t read your sentence." },
+  },
+  codes: {
+    title: "The code says whose turn it is, the type says what happened",
+    lanes: ["app", "api", "monitor"],
+    steps: [
+      s("app", "api", "POST /v1/orders"),
+      s("api", "app", "422, type: restaurant-closed", "fix"),
+      s("app", "app", "shows “opens at 17:00”", "fix"),
+      s("app", "api", "POST /v1/orders, another one"),
+      s("api", "app", "503, Retry-After: 5", "note"),
+      s("api", "monitor", "1 error, and it’s ours", "event"),
+      s("app", "api", "again, after 5 seconds"),
+      s("api", "app", "201 Created", "reply"),
+    ],
+    end: { ok: true, label: "Everybody knows what to do", place: "4xx / 5xx", db: "the caller / us", text: "4xx: change something first. 5xx: try again later. And the type is for programs, the detail for people." },
+  },
+  "twice-first": {
+    title: "A customer taps “Order”, and the network is bad",
+    lanes: ["app", "api", "db"],
+    steps: [s("app", "api", "POST /v1/orders"), s("app", "app", "no answer after 10 seconds", "note")],
+    end: { ok: true, label: "Timeout", place: "the app knows", db: "nothing", text: "Did the request get lost, or the answer? The app can’t see the difference. It sends the order again." },
+  },
+  twice: {
+    title: "The answer got lost, not the order",
+    lanes: ["app", "api", "db"],
+    steps: [
+      s("app", "api", "POST /v1/orders"),
+      s("api", "db", "INSERT order 7714"),
+      s("api", "app", "201, lost on the way", "fail"),
+      s("app", "api", "POST /v1/orders, again"),
+      s("api", "db", "INSERT order 7715", "fail"),
+      s("api", "app", "201 Created", "reply"),
+    ],
+    end: { ok: false, label: "Two pizzas", place: "database", db: "orders 7714 and 7715", text: "Each request was fine on its own. But nothing told the server that they were the same one." },
+  },
+  key: {
+    title: "The app names its request, and the server remembers the name",
+    lanes: ["app", "api", "db"],
+    steps: [
+      s("app", "app", "one tap, one key: 9f2c", "note"),
+      s("app", "api", "POST, Idempotency-Key: 9f2c", "fix"),
+      s("api", "db", "order 7714 + key 9f2c, together", "fix"),
+      s("api", "app", "201, lost on the way", "fail"),
+      s("app", "api", "again, with the same key 9f2c"),
+      s("api", "db", "9f2c? I know that one", "note"),
+      s("api", "app", "201, order 7714", "fix"),
+    ],
+    end: { ok: true, label: "One pizza", place: "database", db: "order 7714, key 9f2c", text: "The second try gets the first answer. The order and the key are saved in one transaction, so one never exists without the other." },
+  },
+  repeat: {
+    title: "What happens if this call arrives twice?",
+    lanes: ["app", "api", "db"],
+    steps: [
+      s("app", "api", "GET /orders/7714, twice"),
+      s("api", "db", "reads twice, changes nothing", "reply"),
+      s("app", "api", "PUT price 950, twice"),
+      s("api", "db", "950, and still 950", "reply"),
+      s("app", "api", "DELETE /orders/7714, twice"),
+      s("api", "db", "gone, and still gone", "reply"),
+      s("app", "api", "POST /orders, twice"),
+      s("api", "db", "two orders", "fail"),
+    ],
+    end: { ok: true, label: "Only POST needs help", place: "idempotent", db: "GET, PUT, DELETE", text: "Idempotent: doing it twice leaves the same state as doing it once. PATCH isn’t promised to be, POST isn’t either." },
+  },
+  "lost-first": {
+    title: "Asha and Ben manage the same restaurant",
+    lanes: ["asha", "ben", "api"],
+    steps: [s("asha", "api", "GET /dishes/7"), s("ben", "api", "GET /dishes/7"), s("asha", "api", "PUT, price 950 instead of 900"), s("ben", "api", "PUT, not spicy any more")],
+    end: { ok: true, label: "Both saved", place: "both got", db: "200 OK", text: "Each of them sent the whole dish, as they saw it, with their own change. What’s the price now?" },
+  },
+  lost: {
+    title: "The second one saves an old price without knowing it",
+    lanes: ["asha", "ben", "api"],
+    steps: [
+      s("asha", "api", "GET: price 900, spicy"),
+      s("ben", "api", "GET: price 900, spicy"),
+      s("asha", "api", "PUT: price 950, spicy"),
+      s("ben", "api", "PUT: price 900, not spicy", "fail"),
+      s("api", "ben", "200 OK", "reply"),
+    ],
+    end: { ok: false, label: "Asha’s price is gone", place: "database", db: "900, not spicy", text: "Nobody made a mistake and nobody got an error. Interviewers call this a lost update." },
+  },
+  etag: {
+    title: "Whoever saves says which version they saw",
+    lanes: ["asha", "ben", "api"],
+    steps: [
+      s("asha", "api", "GET → ETag “v41”"),
+      s("ben", "api", "GET → ETag “v41”"),
+      s("asha", "api", "PATCH price, If-Match “v41”"),
+      s("api", "asha", "200, now it’s “v42”", "reply"),
+      s("ben", "api", "PATCH spicy, If-Match “v41”"),
+      s("api", "ben", "412: it has changed", "fix"),
+      s("ben", "api", "GET → price 950, “v42”"),
+      s("ben", "api", "PATCH spicy, If-Match “v42”", "fix"),
+    ],
+    end: { ok: true, label: "Both changes are in", place: "database", db: "950, not spicy", text: "Nobody waits, and nothing is lost unseen. Only when two people really clash, the later one has to look again." },
+  },
+  "long-first": {
+    title: "“Give me all orders of December.” That takes four minutes",
+    lanes: ["app", "gate", "api"],
+    steps: [s("app", "gate", "GET /reports/2026-12"), s("gate", "api", "GET /reports/2026-12"), s("api", "api", "adds up 91,204 orders", "note")],
+    end: { ok: true, label: "Working", place: "gateway", db: "waits 30 s at most", text: "On the developer’s laptop it worked: there’s no gateway in between." },
+  },
+  long: {
+    title: "The gateway doesn’t wait for four minutes",
+    lanes: ["app", "gate", "api"],
+    steps: [
+      s("app", "gate", "GET /reports/2026-12"),
+      s("gate", "api", "GET /reports/2026-12"),
+      s("gate", "app", "504 after 30 seconds", "fail"),
+      s("app", "gate", "again"),
+      s("gate", "api", "a second report starts", "fail"),
+      s("api", "api", "builds two, for nobody", "fail"),
+    ],
+    end: { ok: false, label: "No report", place: "the server", db: "busy with two of them", text: "The gateway hangs up, but the server doesn’t notice. And each new try makes it slower." },
+  },
+  job: {
+    title: "“Got it. Ask me here.”",
+    lanes: ["app", "api", "worker"],
+    steps: [
+      s("app", "api", "POST /reports"),
+      s("api", "worker", "job r-88", "event"),
+      s("api", "app", "202, Location: /jobs/r-88", "fix"),
+      s("app", "api", "GET /jobs/r-88"),
+      s("api", "app", "60 %, Retry-After: 20", "reply"),
+      s("worker", "api", "done", "event"),
+      s("app", "api", "GET /jobs/r-88"),
+      s("api", "app", "done, and a link to the file", "fix"),
+    ],
+    end: { ok: true, label: "Four short calls", place: "longest call", db: "40 ms", text: "202 means “accepted, not done yet”. The phone may lose its network now: the job goes on, and has an address." },
+  },
+  news: {
+    title: "Ask again and again, or keep one line open?",
+    lanes: ["app", "api", "courier"],
+    steps: [
+      s("app", "api", "any news?"),
+      s("api", "app", "no", "reply"),
+      s("app", "api", "any news?"),
+      s("api", "app", "no", "reply"),
+      s("app", "api", "GET /orders/7714/events", "fix"),
+      s("courier", "api", "has moved", "event"),
+      s("api", "app", "event 117: moved", "fix"),
+      s("courier", "api", "is at the door", "event"),
+      s("api", "app", "event 118: at the door", "fix"),
+    ],
+    end: { ok: true, label: "News at once", place: "requests", db: "one, that stays open", text: "Server-sent events are a normal GET whose answer never ends. The server writes a few lines whenever something happens." },
+  },
+  "tunnel-first": {
+    title: "The phone goes through a tunnel for 40 seconds",
+    lanes: ["phone", "api", "courier"],
+    steps: [s("api", "phone", "event: moved"), s("phone", "phone", "no network", "note"), s("courier", "api", "is at the door", "event"), s("phone", "api", "connects again, by itself")],
+    end: { ok: true, label: "Connected again", place: "browser", db: "does that by itself", text: "The connection is back after a few seconds. So far, our events don’t have a number." },
+  },
+  tunnel: {
+    title: "The new connection starts with whatever comes next",
+    lanes: ["phone", "api", "courier"],
+    steps: [
+      s("api", "phone", "event: moved"),
+      s("phone", "phone", "no network", "note"),
+      s("courier", "api", "is at the door", "event"),
+      s("api", "phone", "at the door, to nobody", "fail"),
+      s("phone", "api", "connects again"),
+      s("api", "phone", "nothing new", "fail"),
+    ],
+    end: { ok: false, label: "News missed", place: "the app shows", db: "“on the way”", text: "The server doesn’t know what this phone has seen, and the phone doesn’t know that something is missing." },
+  },
+  resume: {
+    title: "Each event has a number, and the browser remembers the last one",
+    lanes: ["phone", "api", "courier"],
+    steps: [
+      s("api", "phone", "id 117: moved"),
+      s("phone", "phone", "no network", "note"),
+      s("courier", "api", "is at the door", "event"),
+      s("api", "api", "keeps it as 118", "note"),
+      s("phone", "api", "Last-Event-ID: 117", "fix"),
+      s("api", "phone", "id 118: at the door", "fix"),
+    ],
+    end: { ok: true, label: "Nothing missed", place: "server keeps", db: "the last few minutes", text: "The browser sends the number by itself. You have to keep the last events somewhere that every server can read." },
+  },
+  "home-first": {
+    title: "The app starts. Each trip to the server and back takes 300 ms here",
+    lanes: ["phone", "api"],
+    steps: [s("phone", "api", "GET /me"), s("phone", "api", "GET /me/addresses"), s("phone", "api", "GET /restaurants?near=me"), s("phone", "api", "… and four more")],
+    end: { ok: true, label: "Seven calls", place: "each one", db: "waits for the one before", text: "The server answers each of them within 50 ms, which is fast. When does the customer see the screen?" },
+  },
+  home: {
+    title: "Seven fast calls make one slow screen",
+    lanes: ["phone", "api"],
+    steps: [
+      s("phone", "api", "GET /me: 350 ms"),
+      s("phone", "api", "GET /me/addresses: 700 ms"),
+      s("phone", "api", "GET /restaurants: 1,050 ms"),
+      s("phone", "api", "GET /orders?limit=1: 1,400 ms"),
+      s("phone", "api", "GET /restaurants/12: 1,750 ms"),
+      s("phone", "api", "GET /couriers/88: 2,100 ms"),
+      s("phone", "api", "GET /offers: 2,450 ms", "fail"),
+    ],
+    end: { ok: false, label: "2.5 seconds", place: "loaded", db: "310 KB, 24 KB of it shown", text: "Six sevenths of the time is the way there and back. And each answer has 40 fields, of which the screen shows three." },
+  },
+  graph: {
+    title: "One question, and the answer has the same shape",
+    lanes: ["phone", "api", "food", "orders"],
+    steps: [
+      s("phone", "api", "{ me { name lastOrder }", "fix"),
+      s("phone", "api", "  restaurants { stars } }", "fix"),
+      s("api", "orders", "last order of Mia"),
+      s("api", "food", "20 near them"),
+      s("orders", "api", "cooking", "reply"),
+      s("food", "api", "20 restaurants", "reply"),
+      s("api", "phone", "one answer, 24 KB", "fix"),
+    ],
+    end: { ok: true, label: "0.5 seconds", place: "trips", db: "one", text: "The server makes the short trips, side by side and close to the data. The phone makes one long one." },
+  },
+  "nplus-first": {
+    title: "“20 restaurants, with their reviews”",
+    lanes: ["phone", "api", "db"],
+    steps: [s("phone", "api", "{ restaurants { name reviews } }"), s("api", "db", "SELECT 20 restaurants"), s("api", "api", "reviews(restaurant), for each", "note")],
+    end: { ok: true, label: "One query so far", place: "our code", db: "one method per field", text: "GraphQL calls the method for “reviews” once per restaurant. The method runs one SELECT." },
+  },
+  nplus: {
+    title: "1 query for the list, and N more for its rows",
+    lanes: ["phone", "api", "db"],
+    steps: [
+      s("phone", "api", "{ restaurants { name reviews } }"),
+      s("api", "db", "SELECT 20 restaurants"),
+      s("api", "db", "reviews of restaurant 1", "fail"),
+      s("api", "db", "reviews of restaurant 2", "fail"),
+      s("api", "db", "reviews of restaurant 3", "fail"),
+      s("api", "db", "… 17 more", "fail"),
+      s("api", "phone", "here they are", "reply"),
+    ],
+    end: { ok: false, label: "21 queries", place: "database", db: "21 trips for one request", text: "Every method on its own is fine. Together they are the N+1 problem, and it grows with the length of the list." },
+  },
+  batch: {
+    title: "Collect first, then ask once",
+    lanes: ["phone", "api", "loader", "db"],
+    steps: [
+      s("phone", "api", "the same query"),
+      s("api", "db", "SELECT 20 restaurants"),
+      s("api", "loader", "I need reviews of 1"),
+      s("api", "loader", "… of 2, 3, 4 … 20"),
+      s("loader", "db", "reviews IN (1, … 20)", "fix"),
+      s("db", "loader", "all of them", "reply"),
+      s("loader", "api", "each gets its own", "fix"),
+    ],
+    end: { ok: true, label: "2 queries", place: "loader", db: "lives for one request", text: "Also with 100 restaurants. And if nobody asks for reviews, the second query never runs." },
+  },
+  flood: {
+    title: "Three lines, one million rows",
+    lanes: ["stranger", "api", "db"],
+    steps: [
+      s("stranger", "api", "100 restaurants, 100 orders each,"),
+      s("stranger", "api", "100 dishes each"),
+      s("api", "db", "reads 1,000,000 rows", "fail"),
+      s("stranger", "api", "again, now with a limit"),
+      s("api", "api", "100 × 100 × 100 is over 10,000", "fix"),
+      s("api", "stranger", "refused, before it runs", "fix"),
+    ],
+    end: { ok: true, label: "Refused", place: "limit", db: "10,000 rows per query", text: "A limit of calls per minute doesn’t help here, because it’s only one call. Count what a query could return, not how many there are." },
+  },
+  field: {
+    title: "One question, two answers: a name, and a no",
+    lanes: ["app", "api", "food", "orders"],
+    steps: [
+      s("app", "api", "{ name revenue }"),
+      s("api", "food", "name"),
+      s("food", "api", "Spice Garden", "reply"),
+      s("api", "orders", "revenue, for this customer?"),
+      s("orders", "api", "no, owners only", "fix"),
+      s("api", "app", "200: revenue is null", "reply"),
+    ],
+    end: { ok: true, label: "Half an answer", place: "errors", db: "path: restaurant.revenue", text: "All queries go to one address, so a rule for the address protects nothing. The check belongs to the thing itself." },
+  },
+} satisfies Record<string, Story<Lane>>;
+
+export type StoryId = keyof typeof STORIES;
+export const STORY_IDS = Object.keys(STORIES) as StoryId[];
+
+export class ApiStoryScene extends StoryPlayer<StoryId, Lane> {
+  constructor(options?: EngineOptions) {
+    super(STORIES, LABELS, "ok", options);
+  }
+}

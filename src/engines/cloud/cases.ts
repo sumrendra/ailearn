@@ -1,10 +1,7 @@
 /** The Cloud Lab challenges as questions with a few moves. What a move does was read off the runs. */
-import { advise, stripOf, type CaseSpec, type CaseTopic, type Move, type Strip } from "../cases/cases.ts";
-import { usd, type Cfg } from "./kit.ts";
-import { CHALLENGES, RUNS, report, rowsOf, stepsOf, troublesLeft } from "./lab.ts";
-import { problem, startCfg } from "./problems.ts";
-
-const move = (key: string, value: string, label: string): Move<object> => ({ label, patch: { [key]: value }, on: "code", chip: value });
+import type { CaseSpec, Move } from "../cases/cases.ts";
+import { move, setupCases, spec } from "../setups/cases.ts";
+import { cloudLab } from "./lab.ts";
 
 const MOVES: Record<string, Move<object>> = {
   loginStore: move("login", "store", "Move the key into a secret store"),
@@ -49,7 +46,6 @@ const MOVES: Record<string, Move<object>> = {
   capBytes: move("cap", "100", "Limit each query to 100 GB"),
 };
 
-const spec = (hurt: string, moves: CaseSpec["moves"], left?: string): CaseSpec => ({ map: "code", hurt: { code: hurt }, moves, left });
 const SPECS: Record<string, CaseSpec> = {
   keys: spec("a key in the repository", [
     ["loginStore", "Good for new secrets. But this key is still in the old commit, and it still works."],
@@ -119,54 +115,4 @@ const SPECS: Record<string, CaseSpec> = {
   ),
 };
 
-const cfgOf = (id: string, applied: readonly string[]): Cfg => Object.assign({}, startCfg(problem(id)), ...applied.map((m) => MOVES[m].patch));
-const ALL = Array.from({ length: RUNS }, (_, i) => i + 1);
-/** Lines of the bill come after the cases. */
-const BILL_ROW = 1000;
-
-function billStrip(id: string, cfg: Cfg): Strip | null {
-  const p = problem(id);
-  if (!p.bill) return null;
-  const sum = report(id, cfg).bill!;
-  const over = sum > (p.maxBill ?? Infinity);
-  const lines = p.bill(cfg);
-  const top = Math.max(...lines.map((l) => l.usd));
-  const rows = lines.map((l, i) => ({ id: BILL_ROW + i, ok: !over || l.usd < top, text: l.what, note: l.usd ? usd(l.usd) : "free" }));
-  return { label: "The bill for a month", good: rows.filter((r) => r.ok).length, total: rows.length, cells: [], rows, value: usd(sum) };
-}
-
-export const cloudCases: CaseTopic = {
-  noun: "case",
-  plural: "cases",
-  nodes: { code: "The set-up" },
-  challenges: CHALLENGES,
-  specs: SPECS,
-  moves: MOVES,
-  run(id, applied) {
-    const cfg = cfgOf(id, applied);
-    const r = report(id, cfg);
-    const bad = new Set(r.cases.flatMap((x, i) => (x ? [i + 1] : [])));
-    const bill = billStrip(id, cfg);
-    const why = troublesLeft(id, cfg);
-    return {
-      won: r.won,
-      checks: r.goals.map((g) => ({ ...g, now: g.ok ? undefined : g.now })),
-      strips: [stripOf(`${RUNS} ${problem(id).cases}`, ALL, bad, RUNS), ...(bill?.rows?.length ? [bill] : [])],
-      code: rowsOf(id, cfg),
-      ...advise(SPECS[id], MOVES, applied, why),
-      example: why.find((t) => t.n !== null)?.n ?? r.troubles[0]?.n ?? null,
-    };
-  },
-  story(id, applied, who) {
-    const cfg = cfgOf(id, applied);
-    if (who >= BILL_ROW) {
-      const l = problem(id).bill!(cfg)[who - BILL_ROW];
-      return { title: l.what, steps: [{ who: "In a month", what: l.usd ? `${usd(l.usd)} of ${usd(report(id, cfg).bill!)}` : "Free", tone: "" }] };
-    }
-    const { steps, bad } = stepsOf(id, cfg, who);
-    return {
-      title: `Case ${who}, ${bad ? "which goes wrong" : "which ends well"}`,
-      steps: [...steps.map((s) => ({ who: s.who, what: s.what, tone: s.tone ?? ("" as const) })), { who: "In the end", what: bad?.text ?? "Everything is right.", tone: bad ? ("bad" as const) : ("fix" as const) }],
-    };
-  },
-};
+export const cloudCases = setupCases(cloudLab, MOVES, SPECS);

@@ -8,7 +8,7 @@ import type { TopicMeta } from "./registry";
  */
 
 /** Diagrams the step player can mount (see src/components/scene/scenes.ts). */
-export type SceneId = "kafka-flow" | "kafka-replication" | "llm-generation" | "system-scaling" | "system-edge" | "system-data" | "system-zones" | "k8s-cluster" | "rag-pipeline" | "payments-sequence" | "micro-live" | "micro-saga" | "agents-trace" | "spring-live" | "spring-story" | "db-lookup" | "db-story" | "db-live" | "kafka-group" | "kafka-story" | "threads-run" | "threads-pool" | "threads-story" | "auth-story" | "auth-password" | "auth-token" | "auth-stay" | "cloud-cards" | "cloud-story" | "cloud-cost" | "design-plan" | "design-cards" | "design-story" | "llm-call" | "llm-cache" | "llm-limit" | "llm-eval" | "llm-story";
+export type SceneId = "api-cards" | "api-pages" | "api-story" | "kafka-flow" | "kafka-replication" | "llm-generation" | "system-scaling" | "system-edge" | "system-data" | "system-zones" | "k8s-cluster" | "rag-pipeline" | "payments-sequence" | "micro-live" | "micro-saga" | "agents-trace" | "spring-live" | "spring-story" | "db-lookup" | "db-story" | "db-live" | "kafka-group" | "kafka-story" | "threads-run" | "threads-pool" | "threads-story" | "auth-story" | "auth-password" | "auth-token" | "auth-stay" | "cloud-cards" | "cloud-story" | "cloud-cost" | "design-plan" | "design-cards" | "design-story" | "llm-call" | "llm-cache" | "llm-limit" | "llm-eval" | "llm-story";
 
 /** A diagram state passed to the engine's setState(). Keys depend on the scene. */
 export type SceneState = Record<string, unknown>;

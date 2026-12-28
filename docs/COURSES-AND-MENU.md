@@ -1,6 +1,6 @@
 # Courses and menu: review (2026-12-23)
 
-> Status: the menu (section 2) is built, 2026-12-23. Of the courses (section 1), Databases, the deeper Kafka course, Java concurrency and LLM features in production are built; login and API security followed the same day. Low-level design and Cloud services were added 2026-12-28 after a second gap analysis, GAPS-2026-12.
+> Status: the menu (section 2) is built, 2026-12-23. Of the courses (section 1), Databases, the deeper Kafka course, Java concurrency and LLM features in production are built; login and API security followed the same day. Low-level design, Cloud services and API design were added 2026-12-28 after a second gap analysis, GAPS-2026-12.
 
 Written for: senior, SDE-3 or staff backend roles (Java/Spring, Kafka, Kubernetes, fintech) with production GenAI.
 

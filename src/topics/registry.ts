@@ -51,6 +51,17 @@ export const TOPICS: readonly TopicMeta[] = [
     labName: "Architecture Lab",
   },
   {
+    slug: "api-design",
+    title: "API design: REST, GraphQL and gRPC",
+    short: "API design",
+    summary:
+      "The API round of a backend interview: status codes, idempotency keys, ETags, cursor paging, changes that don’t break old apps, long work and live updates. Then GraphQL with N+1 and query limits, and gRPC with field numbers and deadlines.",
+    model:
+      "An API is a promise to programs that you can’t see. Decide what a repeated call does, what an old client sees after your change, and how much one call may cost. The style, REST, GraphQL or gRPC, comes last.",
+    minutes: 40,
+    labName: "API Lab",
+  },
+  {
     slug: "cloud",
     title: "Cloud services: AWS and GCP",
     short: "AWS and GCP",
@@ -187,7 +198,7 @@ export const TOPICS: readonly TopicMeta[] = [
 /** The menu: every topic in one group, in study order. A group past about 8 topics should be split. */
 export const GROUPS: ReadonlyArray<{ title: string; slugs: readonly string[] }> = [
   { title: "Java, databases and security", slugs: ["spring-boot", "java-concurrency", "low-level-design", "databases", "login-security"] },
-  { title: "Distributed systems", slugs: ["system-design", "cloud", "microservices", "kafka", "payments", "kubernetes"] },
+  { title: "Distributed systems", slugs: ["system-design", "api-design", "cloud", "microservices", "kafka", "payments", "kubernetes"] },
   { title: "AI engineering", slugs: ["llm-internals", "rag", "agents", "llm-production"] },
 ];
 

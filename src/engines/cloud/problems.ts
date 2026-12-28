@@ -4,7 +4,7 @@
  * Limits and prices are the documented ones (docs/CLOUD-TOPIC.md); loads and start times are examples.
  */
 import { dice } from "../design/kit.ts";
-import { HOURS, MONTH_S, PRICE, good, total, usd, wrong, type BillLine, type Cfg, type CloudProblem, type Outcome, type Setting, type Step } from "./kit.ts";
+import { HOURS, MONTH_S, PRICE, good, opts, text, usd, wrong, type BillLine, type Cfg, type CloudProblem, type Outcome, type Setting, type Step } from "./kit.ts";
 
 const S = {
   login: { key: "login", label: "How the service proves who it is", options: [["key", "an access key in the code"], ["store", "the same key, in a secret store"], ["rotate", "a new key every 90 days"], ["role", "a role, no key at all"]] },
@@ -32,17 +32,6 @@ const S = {
   cap: { key: "cap", label: "A limit per query", options: [["none", "none"], ["100", "at most 100 GB"]] },
 } satisfies Record<string, Setting>;
 
-/** The text with some lines only there when a condition holds: “?name|text”. */
-const text = (source: string, on: Readonly<Record<string, boolean>>): string =>
-  source
-    .replace(/^\n+|\s+$/g, "")
-    .split("\n")
-    .flatMap((l) => {
-      const m = /^\?([\w-]+)\|(.*)$/.exec(l);
-      return m ? (on[m[1]] ? [m[2]] : []) : [l];
-    })
-    .join("\n");
-const opts = (c: Cfg): Record<string, boolean> => Object.fromEntries(Object.entries(c).map(([k, v]) => [`${k}-${v}`, true]));
 
 /* ------------------------------------------------------------------ 1. the key in the old commit */
 const keys: CloudProblem = {
@@ -938,11 +927,3 @@ const shipIt: CloudProblem = {
 };
 
 export const PROBLEMS: readonly CloudProblem[] = [keys, cold, burst, twice, poison, upload, standby, hot, nat, scan, shipIt];
-export const problem = (id: string): CloudProblem => {
-  const p = PROBLEMS.find((x) => x.id === id);
-  if (!p) throw new Error(`no problem ${id}`);
-  return p;
-};
-/** The first option of every setting. */
-export const startCfg = (p: CloudProblem): Cfg => Object.fromEntries(p.settings.map((s) => [s.key, s.options[0][0]]));
-export const billOf = (p: CloudProblem, c: Cfg): number | null => (p.bill ? total(p.bill(c)) : null);

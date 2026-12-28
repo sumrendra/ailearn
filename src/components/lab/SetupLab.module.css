@@ -1,4 +1,4 @@
-/* What the Cloud Lab adds to the look of the Design Lab: the bill, and the note about the other cloud. */
+/* What the set-up labs (Cloud, API) add to the look of the Design Lab: the bill, and a short note. */
 .bill {
   width: 100%;
   margin-top: 18px;
@@ -32,18 +32,18 @@
   padding-left: 10px;
 }
 
-.google {
+.note {
   margin-top: 22px;
   font-size: 13.5px;
   line-height: 1.5;
 }
 
-.google h4 {
+.note h4 {
   margin: 0 0 4px;
   font: 600 13.5px/1.4 var(--sans);
 }
 
-.google p {
+.note p {
   margin: 0;
   color: var(--ink-2);
 }

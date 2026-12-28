@@ -8,6 +8,7 @@ import { llmCases as llmServiceCases } from "@/engines/llmops/cases";
 import type { CaseTopic } from "@/engines/cases/cases";
 import { consumerCases } from "@/engines/consumer/cases";
 import { dbCases } from "@/engines/db/cases";
+import { apiCases } from "@/engines/api/cases";
 import { cloudCases } from "@/engines/cloud/cases";
 import { designCases } from "@/engines/design/cases";
 import { k8sCases } from "@/engines/k8s/cases";
@@ -25,6 +26,7 @@ import { SecurityLab } from "../SecurityLab";
 import { ArchitectureLab } from "../ArchitectureLab";
 import { ConsumerLab } from "../ConsumerLab";
 import { DatabaseLab } from "../DatabaseLab";
+import { ApiLab } from "../ApiLab";
 import { CloudLab } from "../CloudLab";
 import { DesignLab } from "../DesignLab";
 import { K8sClusterLab } from "../K8sClusterLab";
@@ -85,6 +87,19 @@ export function ThreadsRoom() {
       freeText="every class, with every way to write it. You are the scheduler, and choose which thread goes next."
       cases={threadCases}
       free={<ThreadsLab />}
+    />
+  );
+}
+
+export function ApiRoom() {
+  return (
+    <CaseRoom
+      topic="api-design"
+      name="API Lab"
+      intro="Fourteen weak spots in one food delivery API, in REST, GraphQL and gRPC. Change it, and see how 240 calls end: with bad networks, old apps, impatient people and strangers."
+      freeText="every part of the API, with every way to build it, and the requests or the code for it."
+      cases={apiCases}
+      free={<ApiLab />}
     />
   );
 }

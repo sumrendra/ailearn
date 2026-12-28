@@ -34,6 +34,8 @@ src/
   engines/auth/               One day of customers and attackers at a payments app (Login and API security)
   engines/cards.ts            Draws boxes, links and a verdict from data (Low-level design and Cloud diagrams)
   engines/design/             Small Java problems, each solved in several ways, and what the next wish costs (Low-level design)
+  engines/setups/             Shared by the Cloud Lab and the API Lab: what a problem is, how 240 cases run, how cases are asked
+  engines/api/                A food delivery API in REST, GraphQL and gRPC: 240 cases for each problem (API design)
   engines/cloud/              Small AWS and GCP set-ups: 240 cases each, and the bill for a month (Cloud services)
   engines/<topic>/            Pure TypeScript simulations with tests: no React, no DOM
   components/

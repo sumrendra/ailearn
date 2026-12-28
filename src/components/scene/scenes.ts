@@ -27,6 +27,9 @@ import { DbStoryScene } from "@/engines/db/story-scene";
 import { PoolScene } from "@/engines/threads/pool-scene";
 import { RunScene } from "@/engines/threads/run-scene";
 import { ThreadStoryScene } from "@/engines/threads/story-scene";
+import { ApiCardsScene } from "@/engines/api/cards-scene";
+import { PagesScene } from "@/engines/api/pages-scene";
+import { ApiStoryScene } from "@/engines/api/story-scene";
 import { CloudCardsScene } from "@/engines/cloud/cards-scene";
 import { CostScene } from "@/engines/cloud/cost-scene";
 import { CloudStoryScene } from "@/engines/cloud/story-scene";
@@ -340,6 +343,29 @@ export const SCENES: Record<SceneId, SceneDef> = {
     create: (o) => new ThreadStoryScene(o) as unknown as AnyEngine,
     bar: (e) => {
       const m = (e as unknown as ThreadStoryScene).metrics();
+      const done = m.stepIndex >= m.totalSteps;
+      return [
+        { label: "step", value: `${m.stepIndex}/${m.totalSteps}` },
+        { label: "result", value: done ? m.label : "…", tone: done && !m.ok ? "bad" : undefined },
+      ];
+    },
+  },
+  "api-cards": { create: (o) => new ApiCardsScene(o) as unknown as AnyEngine, bar: () => [] },
+  "api-pages": {
+    create: (o) => new PagesScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as PagesScene).metrics();
+      return [
+        { label: "page", value: m.done ? "2" : "1" },
+        { label: "rows read for it", value: String(m.read), tone: m.read > 4 ? "bad" : undefined },
+        { label: "seen twice", value: String(m.twice), tone: m.twice ? "bad" : undefined },
+      ];
+    },
+  },
+  "api-story": {
+    create: (o) => new ApiStoryScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as ApiStoryScene).metrics();
       const done = m.stepIndex >= m.totalSteps;
       return [
         { label: "step", value: `${m.stepIndex}/${m.totalSteps}` },
