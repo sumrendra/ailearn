@@ -9,6 +9,7 @@ import { CHALLENGES as MICRO } from "@/engines/micro/lab";
 import { CHALLENGES as PAYMENTS } from "@/engines/payments/lab";
 import { CHALLENGES as RAG } from "@/engines/rag/lab";
 import { CHALLENGES as API } from "@/engines/api/lab";
+import { CHALLENGES as PRODUCTION } from "@/engines/prod/lab";
 import { CHALLENGES as CLOUD } from "@/engines/cloud/lab";
 import { CHALLENGES as DESIGN } from "@/engines/design/lab";
 import { CHALLENGES as DATABASES } from "@/engines/db/lab";
@@ -28,6 +29,7 @@ export const LAB_CHALLENGES: Record<string, ReadonlyArray<{ id: string; title: s
   "spring-boot": SPRING,
   "java-concurrency": THREADS,
   "api-design": API,
+  production: PRODUCTION,
   cloud: CLOUD,
   "low-level-design": DESIGN,
   databases: DATABASES,

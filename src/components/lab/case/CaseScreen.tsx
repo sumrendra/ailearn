@@ -275,8 +275,9 @@ function RowText({ ok, text, note }: { ok: boolean; text: string; note: string }
   );
 }
 
-function LineChart({ c }: { c: Chart }) {
-  const pts = c.values.map((v, i) => `${(i / Math.max(1, c.values.length - 1)) * 100},${40 - Math.min(1, v / c.max) * 36}`);
+export function LineChart({ c }: { c: Chart }) {
+  const y = (v: number) => 40 - Math.min(1, v / c.max) * 36;
+  const pts = c.values.map((v, i) => `${(i / Math.max(1, c.values.length - 1)) * 100},${y(v)}`);
   return (
     <figure className={styles.chart}>
       <figcaption className={styles.stripHead}>
@@ -286,7 +287,7 @@ function LineChart({ c }: { c: Chart }) {
       <svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label={`${c.label}: ${c.now}${c.maxLabel ? `, ${c.maxLabel}` : ""}`}>
         <path className={styles.chartFill} d={`M0,40 L${pts.join(" L")} L100,40 Z`} />
         <path className={styles.chartLine} d={`M${pts.join(" L")}`} />
-        {c.maxLabel ? <path className={styles.chartMax} d="M0,4 H100" /> : null}
+        {c.maxLabel ? <path className={styles.chartMax} d={`M0,${y(c.line ?? c.max)} H100`} /> : null}
       </svg>
       <div className={styles.axis}>
         <span>{c.axis?.[0] ?? "0 s"}</span>

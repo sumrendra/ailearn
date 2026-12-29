@@ -27,6 +27,7 @@ import { DbStoryScene } from "@/engines/db/story-scene";
 import { PoolScene } from "@/engines/threads/pool-scene";
 import { RunScene } from "@/engines/threads/run-scene";
 import { ThreadStoryScene } from "@/engines/threads/story-scene";
+import { ProdScene } from "@/engines/prod/scene";
 import { ApiCardsScene } from "@/engines/api/cards-scene";
 import { PagesScene } from "@/engines/api/pages-scene";
 import { ApiStoryScene } from "@/engines/api/story-scene";
@@ -343,6 +344,18 @@ export const SCENES: Record<SceneId, SceneDef> = {
     create: (o) => new ThreadStoryScene(o) as unknown as AnyEngine,
     bar: (e) => {
       const m = (e as unknown as ThreadStoryScene).metrics();
+      const done = m.stepIndex >= m.totalSteps;
+      return [
+        { label: "step", value: `${m.stepIndex}/${m.totalSteps}` },
+        { label: "result", value: done ? m.label : "…", tone: done && !m.ok ? "bad" : undefined },
+      ];
+    },
+  },
+  prod: {
+    create: (o) => new ProdScene(o) as unknown as AnyEngine,
+    bar: (e) => {
+      const m = (e as unknown as ProdScene).story();
+      if (!m) return [];
       const done = m.stepIndex >= m.totalSteps;
       return [
         { label: "step", value: `${m.stepIndex}/${m.totalSteps}` },

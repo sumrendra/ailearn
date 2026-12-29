@@ -10,6 +10,7 @@ import { consumerCases } from "@/engines/consumer/cases";
 import { dbCases } from "@/engines/db/cases";
 import { apiCases } from "@/engines/api/cases";
 import { cloudCases } from "@/engines/cloud/cases";
+import { prodCases } from "@/engines/prod/cases";
 import { designCases } from "@/engines/design/cases";
 import { k8sCases } from "@/engines/k8s/cases";
 import { kafkaCases } from "@/engines/kafka/cases";
@@ -27,6 +28,8 @@ import { ArchitectureLab } from "../ArchitectureLab";
 import { ConsumerLab } from "../ConsumerLab";
 import { DatabaseLab } from "../DatabaseLab";
 import { ApiLab } from "../ApiLab";
+import { DRILL_HREF, IncidentDrill } from "../IncidentDrill";
+import { OnCallLab } from "../OnCallLab";
 import { CloudLab } from "../CloudLab";
 import { DesignLab } from "../DesignLab";
 import { K8sClusterLab } from "../K8sClusterLab";
@@ -246,6 +249,43 @@ export function KafkaRoom() {
       challenges={KAFKA_ALL}
       challenge={(p) => <CaseScreen topic="kafka" cases={isConsumer(p.id) ? CONSUMER_CASES : CLUSTER_CASES} {...p} />}
       free={<KafkaBoard />}
+    />
+  );
+}
+
+/* The On-Call Lab has a second board: incidents against the clock. */
+const PROD_BOARDS = [
+  { href: DRILL_HREF, label: "Take the pager", text: "Five incidents against the clock. Every look and every move costs minutes, and bookings. Find out what to do first." },
+  { href: "#free", label: "Open the full lab", text: "No challenge, just every set-up with every setting: alerts, traces, releases, retries." },
+];
+const PROD_SECTIONS = { average: "See it", rollback: "Get out of it", canary: "Don’t break it" };
+
+function ProdBoard() {
+  const drill = new URLSearchParams(useHash()).get("board") === "drill";
+  const tools = (
+    <span className={styles.boards}>
+      {PROD_BOARDS.map((b, i) => (
+        <a key={b.href} href={b.href} aria-current={drill === (i === 0) ? "page" : undefined}>
+          {i ? "Set-ups" : "Incidents"}
+        </a>
+      ))}
+    </span>
+  );
+  return drill ? <IncidentDrill tools={tools} /> : <OnCallLab tools={tools} />;
+}
+
+export function ProductionRoom() {
+  return (
+    <LabRoom
+      topic="production"
+      name="On-Call Lab"
+      intro="You’re on call for an app that sells cinema tickets. First see what’s wrong, then get out of it, then release so that it doesn’t happen. Something is badly set up in each challenge. Change it, and see how 240 cases go."
+      freeText=""
+      boards={PROD_BOARDS}
+      sections={PROD_SECTIONS}
+      challenges={prodCases.challenges}
+      challenge={(p) => <CaseScreen topic="production" cases={prodCases} {...p} />}
+      free={<ProdBoard />}
     />
   );
 }

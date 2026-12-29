@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { startCfg, usd, type Cfg, type SetupProblem } from "@/engines/setups/kit";
 import { RUNS, type SetupLabOf } from "@/engines/setups/lab";
 import { useSavedWins } from "@/lib/progress";
+import { LineChart } from "./case/CaseScreen";
 import { CodePanel } from "./shell/CodePanel";
 import { Spot } from "./shell/Controls";
 import { BoardWithHead, DiagnosisBox, HowToUse } from "./shell/Diagnosis";
@@ -29,10 +30,12 @@ interface Props<P extends SetupProblem> {
   note: (p: P) => { title: string; text: string };
   /** The last line of “how to use”: what to look at. */
   lookAt: string;
+  /** For a lab with a second board: the switch between them. */
+  tools?: ReactNode;
 }
 
 /** A set-up as text beside 240 cases, with its bill if it has one. Uses the look of the Design Lab. */
-export function SetupLab<P extends SetupProblem>({ topic, title, lab, note, lookAt }: Props<P>) {
+export function SetupLab<P extends SetupProblem>({ topic, title, lab, note, lookAt, tools }: Props<P>) {
   const { problems, problem, challenges, diagnose, report, rowsOf, stepsOf } = lab;
   const fresh = (id: string, cfg: Cfg = startCfg(problem(id))): Board => ({ id, cfg, pick: diagnose(id, cfg).n });
   const [b, setB] = useState<Board>(() => fresh(problems[0].id));
@@ -47,6 +50,7 @@ export function SetupLab<P extends SetupProblem>({ topic, title, lab, note, look
   const r = report(b.id, b.cfg);
   const d = diagnose(b.id, b.cfg);
   const bill = p.bill?.(b.cfg);
+  const chart = p.chart?.(b.cfg);
   const rows = useMemo(() => rowsOf(b.id, b.cfg), [rowsOf, b.id, b.cfg]);
   const shown = b.pick === null ? null : stepsOf(b.id, b.cfg, b.pick);
   useSavedWins(topic, won);
@@ -83,15 +87,18 @@ export function SetupLab<P extends SetupProblem>({ topic, title, lab, note, look
       onReset={() => start(fresh(b.id))}
       nextLabel="Show the next case that goes wrong"
       extraTools={
-        challenge ? null : (
-          <select className={pipe.select} aria-label="Which set-up" value={b.id} onChange={(e) => start(fresh(e.target.value))}>
-            {problems.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.title}
-              </option>
-            ))}
-          </select>
-        )
+        <>
+          {tools}
+          {challenge ? null : (
+            <select className={pipe.select} aria-label="Which set-up" value={b.id} onChange={(e) => start(fresh(e.target.value))}>
+              {problems.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.title}
+                </option>
+              ))}
+            </select>
+          )}
+        </>
       }
       board={
         <BoardWithHead head={<DiagnosisBox d={d} fixLabel={d.fix} onFix={d.key ? () => setFocusKey(d.key) : undefined} />}>
@@ -107,6 +114,11 @@ export function SetupLab<P extends SetupProblem>({ topic, title, lab, note, look
               <div>
                 <h3 className={styles.sub}>The set-up{rows.some((x) => x.changed) ? ". Marked: what you changed" : ""}</h3>
                 <CodePanel rows={rows} label="The set-up" />
+                {chart ? (
+                  <div className={own.chart}>
+                    <LineChart c={chart} />
+                  </div>
+                ) : null}
               </div>
               <div>
                 <h3 className={styles.sub}>

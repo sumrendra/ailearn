@@ -1,6 +1,6 @@
 # Courses and menu: review (2026-12-23)
 
-> Status: the menu (section 2) is built, 2026-12-23. Of the courses (section 1), Databases, the deeper Kafka course, Java concurrency and LLM features in production are built; login and API security followed the same day. Low-level design, Cloud services and API design were added 2026-12-28 after a second gap analysis, GAPS-2026-12.
+> Status: the menu (section 2) is built, 2026-12-23. Of the courses (section 1), Databases, the deeper Kafka course, Java concurrency and LLM features in production are built; login and API security followed the same day. Low-level design, Cloud services and API design were added 2026-12-28 after a second gap analysis, GAPS-2026-12, and Running it in production 2026-12-29.
 
 Written for: senior, SDE-3 or staff backend roles (Java/Spring, Kafka, Kubernetes, fintech) with production GenAI.
 
@@ -51,7 +51,7 @@ Leave the other courses as they are. This page first left low-level design out, 
 - **Header, everywhere:** Courses, Labs, Interview, then search. It never grows.
 - **Courses** opens a panel with three groups, each course with its progress:
   - *Java, databases and security*: Spring Boot, Java concurrency, Low-level design, Databases, Login and security
-  - *Distributed systems*: System design, AWS and GCP, Microservices, Kafka, Payments, Kubernetes
+  - *Distributed systems*: System design, AWS and GCP, Microservices, Kafka, Payments, Kubernetes, Running it in production
   - *AI engineering*: LLM internals, RAG, AI agents, LLM in production
 - **Labs:** all challenges on one page, by course and by kind of problem, with what's solved.
 - **Interview:** all drills on one page (`/interview-prep`), for the evening before.

@@ -40,6 +40,7 @@ export function setupCases(lab: Pick<SetupLabOf, "problem" | "challenges" | "rep
         won: r.won,
         checks: r.goals.map((g) => ({ ...g, now: g.ok ? undefined : g.now })),
         strips: [stripOf(`${RUNS} ${lab.problem(id).cases}`, ALL, bad, RUNS), ...(bill?.rows?.length ? [bill] : [])],
+        chart: lab.problem(id).chart?.(cfg),
         code: lab.rowsOf(id, cfg),
         ...advise(specs[id], moves, applied, why),
         example: why.find((t) => t.n !== null)?.n ?? r.troubles[0]?.n ?? null,

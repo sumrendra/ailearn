@@ -73,6 +73,17 @@ export const TOPICS: readonly TopicMeta[] = [
     labName: "Cloud Lab",
   },
   {
+    slug: "production",
+    title: "Running it in production",
+    short: "Production",
+    summary:
+      "The part after “it works”: p99 and the four golden signals, SLOs and error budgets, alerts that only ring when it matters, logs and traces, the first minutes of an incident, canaries, feature flags and releases you can undo.",
+    model:
+      "Measure what customers feel, promise a number for it, and wake somebody only when the promise is in danger. When it breaks, stop the harm first and look for the reason afterwards. And release so that a mistake reaches few people and can be undone.",
+    minutes: 45,
+    labName: "On-Call Lab",
+  },
+  {
     slug: "kubernetes",
     title: "How Kubernetes runs your app",
     short: "Kubernetes",
@@ -198,7 +209,7 @@ export const TOPICS: readonly TopicMeta[] = [
 /** The menu: every topic in one group, in study order. A group past about 8 topics should be split. */
 export const GROUPS: ReadonlyArray<{ title: string; slugs: readonly string[] }> = [
   { title: "Java, databases and security", slugs: ["spring-boot", "java-concurrency", "low-level-design", "databases", "login-security"] },
-  { title: "Distributed systems", slugs: ["system-design", "api-design", "cloud", "microservices", "kafka", "payments", "kubernetes"] },
+  { title: "Distributed systems", slugs: ["system-design", "api-design", "cloud", "microservices", "kafka", "payments", "kubernetes", "production"] },
   { title: "AI engineering", slugs: ["llm-internals", "rag", "agents", "llm-production"] },
 ];
 

@@ -1,4 +1,8 @@
-/* What the set-up labs (Cloud, API) add to the look of the Design Lab: the bill, and a short note. */
+/* What the set-up labs (Cloud, API, On-Call) add to the look of the Design Lab: the bill, a chart, and a short note. */
+.chart {
+  margin-top: 20px;
+}
+
 .bill {
   width: 100%;
   margin-top: 18px;

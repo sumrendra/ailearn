@@ -52,8 +52,17 @@ export const KINDS: readonly Kind[] = [
       microservices: ["email-down"],
       kafka: ["lose", "failsafe", "twodown", "outage"],
       kubernetes: ["node-failure"],
+      production: ["rollback", "storm", "again"],
       agents: ["flaky"],
       "llm-production": ["outage"],
+    },
+  },
+  {
+    id: "blind",
+    title: "Nobody noticed, or nobody knows why",
+    note: "The graphs are green, the pager is wrong, or the reason can’t be found.",
+    items: {
+      production: ["average", "sli", "page", "burn", "labels", "trace"],
     },
   },
   {
@@ -92,6 +101,7 @@ export const KINDS: readonly Kind[] = [
     items: {
       kubernetes: ["zero-downtime", "bad-deploy", "graceful-shutdown", "drain-safely", "slow-start", "no-endpoints", "oom-kills"],
       microservices: ["renamed"],
+      production: ["canary", "flag", "schema"],
       "api-design": ["change", "proto"],
       kafka: ["rebalance", "schema"],
       "spring-boot": ["leak", "small-heap", "oom-killed"],
@@ -148,6 +158,7 @@ export const KINDS: readonly Kind[] = [
     items: {
       "system-design": ["url-shortener", "news-feed", "notifications"],
       "api-design": ["ship-it"],
+      production: ["ship-it"],
       cloud: ["ship-it"],
       "low-level-design": ["plan", "ship-it"],
       "spring-boot": ["ship-it"],

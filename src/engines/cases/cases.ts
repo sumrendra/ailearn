@@ -50,7 +50,9 @@ export interface Chart {
   label: string;
   values: readonly number[];
   max: number;
+  /** What the dashed line means. It's at `line`, or at `max` when that is left out. */
   maxLabel?: string;
+  line?: number;
   now: string;
   /** The seconds it covers; 60 unless said otherwise. */
   seconds?: number;

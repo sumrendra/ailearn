@@ -1,0 +1,184 @@
+/* The incident drill. Shares its frame with the one-question screens (case.module.css) and their four text sizes. */
+.page {
+  background: var(--bad-soft);
+  border-radius: 10px;
+  padding: 13px 16px;
+  margin: 4px 0 16px;
+}
+.page b {
+  font-size: 12.5px;
+  color: var(--bad);
+}
+.page p {
+  margin: 2px 0 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.task {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-2);
+  margin: 0 0 16px;
+}
+.group {
+  border: 0;
+  margin: 0 0 18px;
+  padding: 0;
+  min-width: 0;
+}
+.group legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font: 600 14px/1.4 var(--sans);
+}
+.act {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.4;
+  padding: 9px 13px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  transition: background 140ms;
+}
+.act + .act {
+  border-top: 0;
+}
+.act:first-of-type {
+  border-radius: 10px 10px 0 0;
+}
+.act:last-of-type {
+  border-radius: 0 0 10px 10px;
+}
+.act:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+.act[aria-pressed="true"] {
+  background: var(--accent-soft);
+}
+.act:disabled {
+  opacity: 1;
+  color: var(--muted);
+  background: var(--sunken);
+  cursor: default;
+}
+.act small {
+  flex: none;
+  font-size: 12.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.here {
+  display: none;
+}
+.result {
+  scroll-margin-top: 130px;
+}
+.top {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin: 0 0 22px;
+}
+.top dt {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.top dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.top .bad {
+  color: var(--bad);
+}
+.top .ok {
+  color: var(--ok);
+}
+.charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 28px;
+}
+.sub {
+  font: 600 14px/1.4 var(--sans);
+  margin: 0 0 8px;
+}
+.quiet {
+  font-size: 14px;
+  color: var(--ink-2);
+  margin: 0;
+}
+.log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.log li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+.log span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.log p {
+  margin: 0;
+  color: var(--ink-2);
+}
+.log b {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+}
+.better {
+  margin: 18px 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.better ol {
+  margin: 0 0 8px;
+  padding-left: 20px;
+}
+.better p {
+  margin: 0;
+}
+@media (max-width: 860px) {
+  .here {
+    display: block;
+    margin-top: 3px;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .here b {
+    font-weight: 600;
+    color: var(--ink);
+  }
+}
+@media (max-width: 560px) {
+  .nav {
+    flex-wrap: wrap;
+    white-space: nowrap;
+  }
+  .top {
+    grid-template-columns: repeat(2, auto);
+    justify-content: start;
+    column-gap: 40px;
+  }
+  .charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

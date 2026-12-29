@@ -1,4 +1,5 @@
-/** What a problem is made of in a lab that shows a set-up as text, and 240 cases that run into it. The Cloud Lab and the API Lab use it. */
+/** What a problem is made of in a lab that shows a set-up as text, and 240 cases that run into it. The Cloud Lab, the API Lab and the On-Call Lab use it. */
+import type { Chart } from "../cases/cases.ts";
 import { good, wrong, type Cfg, type Goal, type Outcome, type Setting, type Step } from "../design/kit.ts";
 
 export { good, wrong };
@@ -35,6 +36,8 @@ export interface SetupProblem {
   /** Up to four numbers that matter for this problem. */
   kpis: (c: Cfg) => Kpi[];
   bill?: (c: Cfg) => BillLine[];
+  /** One value over time, where its shape says more than the cases. */
+  chart?: (c: Cfg) => Chart;
 }
 
 export const usd = (x: number): string => (x > 0 && x < 10 ? `$${x.toFixed(2)}` : `$${Math.round(x).toLocaleString("en-US")}`);

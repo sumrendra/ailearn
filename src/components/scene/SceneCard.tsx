@@ -29,6 +29,7 @@ const VIEWBOX: Record<SceneId, string> = {
   "kafka-group": "0 0 720 420",
   "kafka-story": "0 0 720 420",
   "threads-run": "0 0 720 420",
+  prod: "0 0 720 420",
   "api-cards": "0 0 720 420",
   "api-pages": "0 0 720 420",
   "api-story": "0 0 720 420",
